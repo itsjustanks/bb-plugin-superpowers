@@ -1,0 +1,974 @@
+/* Colour does one job here: it says what an agent is doing. One hue per
+ * lane, mixed into currentColor for text so it reads in light and dark
+ * themes alike; everything else stays on bb's theme tokens. */
+.superpowers {
+  --chat-attention: #e8a317;
+  --chat-working: #3987e5;
+  --chat-done: #1f9d55;
+  --chat-error: #e5484d;
+}
+.superpowers [data-lane="attention"],
+[data-bb-plugin="superpowers"] [data-lane="attention"] {
+  --chat-lane: var(--chat-attention, #e8a317);
+}
+.superpowers [data-lane="working"],
+[data-bb-plugin="superpowers"] [data-lane="working"] {
+  --chat-lane: var(--chat-working, #3987e5);
+}
+.superpowers [data-lane="done"],
+[data-bb-plugin="superpowers"] [data-lane="done"] {
+  --chat-lane: var(--chat-done, #1f9d55);
+}
+.chat-lane-text {
+  color: color-mix(in oklab, var(--chat-lane) 75%, currentColor);
+}
+.chat-lane-dot {
+  background-color: var(--chat-lane, color-mix(in srgb, currentColor 35%, transparent));
+}
+.chat-unread {
+  background-color: var(--chat-working);
+}
+
+/* Row statuses set by other plugins carry a tone. */
+.chat-tone-text[data-tone="running"] {
+  color: color-mix(in oklab, var(--chat-working) 75%, currentColor);
+}
+.chat-tone-text[data-tone="success"] {
+  color: color-mix(in oklab, var(--chat-done) 75%, currentColor);
+}
+.chat-tone-text[data-tone="error"] {
+  color: color-mix(in oklab, var(--chat-error) 80%, currentColor);
+}
+.chat-tone-text[data-tone="default"] {
+  color: var(--muted-foreground, currentColor);
+}
+
+/* Working: a spinning ring, like bb's own. */
+.chat-spinner {
+  border: 1.5px solid color-mix(in srgb, var(--chat-lane) 30%, transparent);
+  border-top-color: var(--chat-lane);
+  animation: chat-spin 0.9s linear infinite;
+}
+@keyframes chat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Working and waiting avatars pulse softly. */
+.chat-pulse {
+  position: relative;
+}
+.chat-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--chat-lane);
+  animation: chat-pulse 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes chat-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+/* Never float a control over the thread beneath it. Keep the focus target
+   mounted while it leaves the strip so keyboard focus can return safely. */
+.chat-to-top:not([data-visible]) { display: none; }
+.chat-to-top[data-visible] { background: var(--sidebar-accent); color: var(--foreground); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-spinner,
+  .chat-pulse::after {
+    animation: none;
+  }
+}
+
+/* The tab strip fades an edge while there is more to scroll that way. The
+ * fade is wide enough that a half-visible chip reads as "more this way". */
+.chat-tab-strip {
+  --chat-fade: 2.5rem;
+  /* A tab scrolled into view stops clear of the fade, not under it. */
+  scroll-padding-inline: var(--chat-fade);
+}
+.chat-tab-strip[data-fade-end] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--chat-fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--chat-fade)), transparent);
+}
+.chat-tab-strip[data-fade-start] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--chat-fade)), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--chat-fade)), transparent);
+}
+.chat-tab-strip[data-fade-start][data-fade-end] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--chat-fade),
+    #000 calc(100% - var(--chat-fade)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--chat-fade),
+    #000 calc(100% - var(--chat-fade)),
+    transparent
+  );
+}
+
+/* Phone: the tabs and their icon buttons are 32px; an invisible 44px target sits around each. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .chat-tab-hit::before {
+    content: "";
+    position: absolute;
+    inset: -0.375rem -0.1875rem;
+  }
+  .chat-tab-hit-square::before {
+    inset: -0.375rem;
+  }
+  .chat-tab-hit-tight {
+    /* Above the tab strip below it, so the halo is not covered. */
+    z-index: 1;
+  }
+  .chat-tab-hit-tight::before {
+    inset: -0.125rem;
+  }
+}
+
+/* Keep the list's search and edit controls outside the horizontally
+   scrolling tabs. Phone controls take their own space, without hit halos. */
+.sp-strip {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 2px;
+  margin: 0 6px 5px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--sidebar-border);
+}
+.sp-strip-button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  color: var(--muted-foreground);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.sp-strip-button:hover, .sp-strip-button[aria-expanded="true"] {
+  color: var(--foreground);
+  background: var(--sidebar-accent);
+}
+.sp-strip-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.sp-search-trail {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .25rem;
+  margin-top: .125rem;
+  font-size: .75rem;
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+.sp-provider { flex: none; display: inline-flex; }
+.sp-child { min-width: 0; container-type: inline-size; flex: 1; }
+.sp-main-label {
+  flex: none;
+  color: var(--sidebar-foreground);
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 15px;
+  font-weight: 500;
+}
+@container (max-width: 205px) {
+  .sp-child-time { display: none; }
+}
+@media (pointer: coarse), (max-width: 480px) {
+  .sp-strip-button { width: 44px; height: 44px; }
+  .sp-strip .chat-tab-strip { min-height: 44px; }
+  .sp-child { min-height: 36px; }
+}
+
+.sp-status {
+  border-radius: 999px;
+  padding: 1px 5px;
+  font-size: 10.5px;
+  line-height: 14px;
+  background-color: color-mix(in srgb, var(--chat-lane) 11%, transparent);
+}
+.sp-compact { container-type: inline-size; }
+.sp-compact-info { max-width: 48%; min-width: 0; }
+.sp-compact-info[data-urgent] { max-width: 67%; }
+.sp-compact-time { flex-shrink: 0; }
+@container (max-width: 340px) {
+  .sp-compact-info[data-urgent] .sp-compact-time { display: none; }
+}
+@container (max-width: 239px) {
+  .sp-compact-time, .sp-compact-info .sp-busy-count { display: none; }
+  .sp-compact-info { gap: 3px; }
+}
+
+/* Header rows also render in split panes. Size against the pane, not the window. */
+.sp-child-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  container-type: inline-size;
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.sp-child-bar > * { display: inline-flex; gap: 6px; align-items: center; }
+.sp-child-bar > button, .sp-archive-footer > button {
+  justify-content: center;
+  border-radius: 8px;
+  min-height: 30px;
+  padding: 0 9px;
+  color: var(--foreground);
+  font-weight: 500;
+}
+.sp-child-bar button:hover, .sp-archive-footer button:first-child:hover { background: var(--muted); }
+.sp-child-bar button:focus-visible { outline: 2px solid var(--ring); outline-offset: -3px; }
+.sp-archive-review :focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.sp-archive-review {
+  display: flex;
+  flex-direction: column;
+  width: min(29rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 36px);
+  overflow: auto;
+  font-size: 13px;
+}
+.sp-archive-rows { max-height: min(42dvh, 22rem); overflow: auto; overscroll-behavior: contain; min-height: 62px; }
+.sp-archive-row, .sp-archive-check label {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.sp-archive-row { padding: 11px 20px; align-items: center; }
+.sp-archive-row + .sp-archive-row { border-top: 1px solid var(--border); }
+.sp-archive-row[data-blocked="false"]:hover { background-color: var(--muted); }
+.sp-archive-row[data-blocked="true"] { cursor: default; }
+.sp-archive-row > span { min-width: 0; flex: 1; }
+.sp-archive-row strong { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-archive-row small, .sp-archive-check p { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
+.sp-archive-review input[type="checkbox"] { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--primary); }
+.sp-archive-check { padding: 13px 20px 5px; border-top: 1px solid var(--border); }
+.sp-archive-check p { margin: 6px 0 0 27px; overflow-wrap: anywhere; }
+.sp-archive-check [role="alert"] { color: var(--destructive); }
+.sp-archive-footer { display: flex; justify-content: flex-end; gap: 8px; flex-direction: row; padding: 10px 18px 14px; }
+.sp-archive-footer > button { min-height: 36px; padding: 0 13px; }
+.sp-archive-footer > button:last-child { color: var(--primary-foreground); background: var(--primary); }
+.sp-archive-footer > button:disabled { opacity: 0.5; cursor: default; }
+@media (pointer: coarse), (max-width: 540px) {
+  .sp-child-bar > button, .sp-archive-footer > button { min-height: 44px; }
+  .sp-child-bar { padding: 0 6px; }
+}
+
+/* On phones BB supplies the inset shell around the drawer body. */
+.sp-archive-review:not([data-bb-portaled-overlay]) { width: 100%; }
+@media (max-height: 620px) {
+  .sp-archive-row { padding-block: 6px; min-height: 48px; }
+  .sp-archive-check { padding-block: 10px 2px; }
+  .sp-archive-footer { padding-block: 6px 10px; }
+}
+
+/* Use independent controls. A drag or tap on a disclosure is never a link. */
+.superpowers [data-chat-row]:has(> .sp-disclosure, > .sp-profile-open) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.superpowers [data-chat-row] > [data-chat-anchor] { flex: 1; min-width: 0; }
+.sp-child-row { display: flex; align-items: center; min-width: 0; }
+.sp-child-row > .sp-child { min-height: 28px; }
+.sp-disclosure, .sp-archive-one {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  min-width: 36px;
+  height: 28px;
+  cursor: pointer;
+  color: var(--muted-foreground);
+}
+.sp-archive-one { min-width: 28px; }
+.sp-disclosure svg, .sp-archive-one svg { flex-shrink: 0; }
+.sp-disclosure[aria-expanded=true], .sp-disclosure:hover, .sp-archive-one:hover {
+  background: var(--sidebar-accent);
+  color: var(--sidebar-foreground);
+}
+.superpowers :is([data-chat-row], .sp-child-row):has(> .sp-disclosure) > [data-chat-quick-actions] { right: 42px; }
+.sp-child-row[data-archive-action] > [data-chat-quick-actions] { right: 31px; }
+.sp-disclosure:focus-visible, .sp-archive-one:focus-visible, .sp-children-dialog :focus-visible,
+.sp-nav-button:focus-visible, .sp-nav-drawer :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.sp-assistant {
+  margin: 0 .375rem;
+  padding: .375rem 0;
+  border-bottom: 1px solid var(--sidebar-border);
+}
+.sp-assistant [data-chat-row] { background: var(--sidebar); border-radius: .75rem; }
+.sp-assistant [data-chat-row]:has([aria-current="page"]) { background: var(--sidebar-accent); }
+.sp-assistant [data-chat-anchor]:hover { background-color: color-mix(in srgb, var(--sidebar-foreground) 5%, transparent); }
+.sp-child-bar > button { white-space: nowrap; flex: none; cursor: pointer; min-width: 0; }
+.sp-child-bar > .sp-return-parent { flex: 0 1 auto; justify-content: flex-start; }
+.sp-child-bar > .sp-review-children { margin-left: auto; color: var(--muted-foreground); }
+.sp-child-bar > .sp-browse-children { font-variant-numeric: tabular-nums; }
+@container (max-width: 450px) {
+  .sp-wide-label { display: none; }
+  .sp-child-bar > button { font-size: .8125rem; padding-inline: 8px; }
+}
+@container (max-width: 340px) {
+  .sp-child-bar:has(.sp-return-parent) .sp-review-children > span { display: none; }
+  .sp-child-bar .sp-review-children { min-width: 44px; }
+}
+@container (max-width: 235px) or (max-width: 15rem) {
+  .sp-child-bar .sp-review-children > span, .sp-child-bar .sp-return-parent > span { display: none; }
+  .sp-child-bar > button { min-width: 44px; padding-inline: .25rem; }
+  .sp-child-bar > button svg { max-width: 20px; }
+  .sp-child-bar .sp-return-parent { justify-content: center; }
+}
+.sp-children-dialog, .sp-nav-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, calc(100vw - 24px));
+  max-height: min(38rem, calc(100dvh - 34px));
+  min-height: 0;
+  overflow: hidden;
+}
+.sp-children-dialog:not([data-bb-portaled-overlay]), .sp-nav-drawer:not([data-bb-portaled-overlay]) { width: 100%; }
+.sp-child-links, .sp-nav-scroll {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  min-height: 0;
+  padding: .375rem;
+}
+.sp-child-link {
+  display: flex;
+  gap: min(.75rem, 14px);
+  align-items: center;
+  padding: min(.625rem, 14px) min(.75rem, 12px);
+  color: var(--foreground);
+  border-radius: .75rem;
+  text-decoration: none;
+  min-height: 52px;
+}
+.sp-child-link:hover, .sp-child-link[aria-current] { background: var(--muted); }
+.sp-child-mark {
+  width: min(2rem, 40px);
+  height: min(2rem, 40px);
+  border-radius: 50%;
+  flex: none;
+  background: var(--muted);
+  display: grid;
+  place-content: center;
+}
+.sp-child-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.sp-child-detail {
+  display: flex;
+  align-items: center;
+  gap: min(.375rem, 8px);
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  margin-top: .2rem;
+}
+.sp-child-detail > :not(.truncate) { flex: none; }
+.sp-child-link > svg { max-width: 20px; }
+.sp-child-links { container-type: inline-size; }
+@container (max-width: 13rem) {
+  .sp-child-mark { display: none; }
+  .sp-child-detail { flex-wrap: wrap; }
+  .sp-child-detail .truncate { max-width: 100%; }
+  .sp-child-link { padding-inline: .25rem; }
+}
+.sp-child-detail .chat-lane-dot { background-color: var(--chat-lane, currentColor); }
+.sp-browser-foot {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding: .375rem .75rem;
+}
+.sp-browser-foot button { min-height: 44px; padding-inline: .875rem; border-radius: .5rem; cursor: pointer; font-size: .875rem; }
+.sp-browser-foot button:hover { background: var(--muted); }
+.superpowers[data-phone] [data-chat-anchor] { min-height: 44px; }
+.superpowers[data-phone] .sp-child { font-size: .8125rem; }
+.superpowers[data-phone] :is(.sp-archive-one, .sp-disclosure, .sp-strip-button, .chat-to-top) { min-width: 44px; min-height: 44px; }
+.superpowers[data-phone] .sp-strip { margin-bottom: 2px; padding-bottom: 3px; }
+.superpowers[data-phone] .sp-strip .chat-tab-strip { min-height: 44px; }
+.superpowers[data-phone] .chat-tab-strip {
+  --chat-fade: 10px;
+  container-type: inline-size;
+}
+.superpowers[data-phone] .chat-tab-strip .chat-tab-hit[aria-pressed] {
+  max-width: min(10rem, 100cqi - 12px);
+  padding-inline: min(.75rem, 12px);
+}
+.superpowers[data-phone] .sp-child-row[data-archive-action] > [data-chat-quick-actions],
+.superpowers[data-phone] :is([data-chat-row], .sp-child-row):has(> .sp-disclosure) > [data-chat-quick-actions] { right: 46px; }
+.superpowers[data-phone] input[type="search"] { min-height: 40px; font-size: max(16px, 1rem); }
+@media (pointer: coarse) {
+  .superpowers[data-phone] [data-chat-quick-actions] { display: none; }
+}
+
+/* A single horizontal row frees the drawer for chats. The More drawer
+   includes every destination, with the order and badges supplied by BB. */
+.sp-phone-nav { container-type: inline-size; min-width: 0; padding: 2px .375rem; border-bottom: 1px solid var(--sidebar-border); }
+.sp-nav-line { display: flex; align-items: center; gap: 3px; }
+.sp-nav-button {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 .5rem;
+  color: var(--sidebar-foreground);
+  border-radius: .625rem;
+  cursor: pointer;
+  font-size: .875rem;
+  line-height: 1.3;
+}
+.sp-nav-button[data-mode="create"] { flex: 1; justify-content: flex-start; font-weight: 550; min-width: 44px; }
+.sp-nav-line .sp-nav-button:not([data-mode="create"]) { width: max(44px, 1.5rem); padding-inline: 0; }
+.sp-nav-line .sp-nav-button[data-mode="create"] { padding-inline: .375rem; gap: .375rem; }
+.sp-nav-line .sp-nav-button svg { max-width: 26px; max-height: 26px; }
+.sp-nav-button[data-mode="row"] { display: flex; width: 100%; gap: .875rem; padding: .375rem .75rem; color: var(--foreground); }
+.sp-nav-button:disabled { opacity: .5; cursor: default; }
+.sp-nav-button:enabled:hover, .sp-nav-button[aria-current] { background-color: var(--sidebar-accent); }
+.sp-nav-button:active { background: var(--muted); }
+.sp-nav-dot { width: 7px; height: 7px; flex: none; background: var(--foreground); border-radius: 50%; }
+.sp-nav-line .sp-nav-dot { position: absolute; top: 6px; right: 6px; border: 1px solid var(--sidebar); }
+.sp-nav-dot[data-tone="critical"] { background-color: var(--destructive); }
+.sp-nav-dot[data-tone="warning"] { background-color: #ca7400; }
+.sp-nav-badge { color: var(--foreground); background: var(--muted); border-radius: 999px; font-size: .75rem; padding: .125rem .5rem; }
+.sp-nav-badge[data-tone="critical"] { color: var(--destructive); }
+.sp-nav-key { font-size: .6875rem; color: var(--muted-foreground); }
+.sp-nav-line .sp-nav-key { position: absolute; bottom: 0; right: 2px; }
+.sp-nav-drawer .sp-nav-top {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0 .75rem;
+  padding: .25rem min(1.125rem, 20px);
+}
+.sp-nav-heading, .sp-phone-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: .8125rem;
+  padding: .25rem .75rem;
+  min-height: 36px;
+}
+.sp-nav-top > button, .sp-phone-bottom > button {
+  color: var(--foreground); min-height: 44px; min-width: 44px; cursor: pointer; border-radius: .5rem; font-size: .8125rem; font-weight: 500;
+}
+.sp-nav-top > button:hover, .sp-phone-bottom > button:hover { text-decoration: underline; }
+.sp-nav-heading:not(:first-child) { border-top: 1px solid var(--border); margin-top: .5rem; padding-top: .75rem; }
+.sp-nav-heading:first-child { padding-block: 0; }
+.sp-app-search { padding: .375rem .5rem .5rem; }
+.sp-app-search input { font-size: max(16px, 1rem); min-height: 44px; }
+.sp-nav-device { border-top: 1px solid var(--border); padding: .5rem .75rem; margin-top: .5rem; }
+.sp-phone-bottom {
+  flex: none;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-inline: 1.125rem;
+}
+.sp-phone-choice {
+  color: var(--foreground);
+  display: inline-flex;
+  cursor: pointer;
+  align-items: center;
+  gap: .625rem;
+  min-height: 44px;
+  font-size: .8125rem;
+  font-weight: 450;
+}
+.sp-phone-choice input {
+  appearance: none;
+  width: 2rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  padding: .125rem;
+  flex: none;
+  cursor: pointer;
+}
+.sp-phone-choice input::before {
+  display: block;
+  content: "";
+  width: .875rem;
+  height: .875rem;
+  border-radius: 50%;
+  background: var(--background);
+}
+.sp-phone-choice input:checked { background: var(--primary); }
+.sp-phone-choice input:checked::before { margin-inline-start: auto; background: var(--primary-foreground); }
+@media (forced-colors: active) {
+  .sp-phone-choice input { appearance: auto; }
+  .sp-phone-choice input::before { display: none; }
+}
+@container (max-width: 278px) or (max-width: 15.5rem) {
+  .sp-nav-line .sp-new-text { display: none; }
+  .sp-nav-line .sp-nav-button[data-mode="create"] { justify-content: center; }
+}
+@container (max-width: 232px) {
+  .sp-nav-button[data-mode="quick"]:nth-of-type(n+4) { display: none; }
+}
+@container (max-width: 185px) {
+  .sp-nav-button[data-mode="quick"] { display: none; }
+}
+
+.sp-child-find { padding: .75rem .875rem .25rem; }
+.sp-child-find input { height: 2.25rem; font-size: .875rem; }
+@media (pointer: coarse) {
+  .sp-child-find input { min-height: 44px; font-size: max(1rem, 16px); }
+  .sp-child-row > .sp-child { min-height: 44px; }
+}
+
+/* Provider history and Assistant controls share BB's own drawer and theme. */
+.sp-provider-caption { container-type: inline-size; min-width: 0; display: flex; flex: 1; align-items: center; gap: .25rem; color: var(--muted-foreground); }
+@container (max-width: 8.25rem) { .sp-previous-count { display: none; } }
+.sp-previous-count { flex: none; padding-inline-start: .25rem; border-left: 1px solid var(--sidebar-border); }
+.sp-earlier { flex: none; font-size: .6875rem; line-height: 1.4; color: var(--muted-foreground); }
+.sp-profile-open { margin-inline-end: .125rem; }
+.sp-assistant-dialog { font-size: .875rem; max-height: min(45rem, calc(100dvh - 48px)); }
+.sp-assistant-form { display: flex; flex-direction: column; min-height: 0; }
+.sp-assistant-fields {
+  min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: .875rem 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem;
+}
+.sp-assistant-example {
+  display: flex; gap: .75rem; align-items: center; min-width: 0;
+  padding: .625rem .75rem; border: 1px solid var(--sidebar-border);
+  background: var(--sidebar); color: var(--sidebar-foreground); border-radius: .875rem;
+}
+.sp-sample-icon { display: grid; place-items: center; flex: none; border-radius: 50%; width: 2.25rem; height: 2.25rem; color: white; }
+.sp-assistant-fields fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+.sp-assistant-fields legend { padding: 0; margin-bottom: .25rem; }
+.sp-profile-options { display: flex; flex-wrap: wrap; gap: .25rem; }
+.sp-profile-options button {
+  display: grid; place-items: center; padding: .375rem; border-radius: .625rem;
+  cursor: pointer; min-width: 2.25rem; min-height: 2.25rem; color: var(--muted-foreground);
+}
+.sp-profile-options button:hover { background: var(--muted); }
+.sp-profile-options button[aria-pressed=true] { color: var(--foreground); background: var(--muted); box-shadow: inset 0 0 0 1px var(--ring); }
+.sp-swatches button span { width: 1.125rem; height: 1.125rem; border-radius: 50%; }
+.sp-profile-line button { font-size: .8125rem; flex: auto; }
+.sp-assistant-checks label { display: flex; align-items: center; gap: .5rem; min-height: 2rem; cursor: pointer; }
+.sp-assistant-checks input { width: 1rem; height: 1rem; }
+.sp-assistant-dialog button[type=submit] { background: var(--primary); color: var(--primary-foreground); font-weight: 500; }
+.sp-assistant-dialog button:disabled { opacity: .5; cursor: default; }
+.sp-assistant-dialog .sp-browser-foot { flex-wrap: wrap; gap: .25rem; }
+.sp-assistant-dialog input:not([type=checkbox]) { min-width: 0; min-height: 2.25rem; }
+@media (pointer: coarse) {
+  .sp-assistant-dialog input:not([type=checkbox]) { font-size: max(1rem, 16px); min-height: 44px; }
+  .sp-assistant-checks label, .sp-profile-options button { min-height: 44px; min-width: 44px; }
+  .sp-profile-line button { padding-inline: .125rem; }
+  .sp-profile-options.sp-swatches { gap: 0; }
+}
+
+.sp-session { padding: .25rem 0; }
+.sp-session + .sp-session { border-top: 1px solid var(--border); }
+.sp-session-choice { display: block; padding: .375rem .75rem; min-height: 44px; border-radius: .5rem; margin-inline-start: auto;
+  font-size: .8125rem; color: var(--muted-foreground); cursor: pointer; }
+.sp-session-choice:hover { background: var(--muted); color: var(--foreground); }
+.sp-child-bar .sp-sessions-button { font-variant-numeric: tabular-nums; }
+.sp-child-bar:has(.sp-sessions-button) { justify-content: flex-start; }
+@container (max-width: 440px) or (max-width: 27rem) {
+  .sp-child-bar:has(.sp-sessions-button) .sp-review-children > span,
+  .sp-child-bar:has(.sp-return-parent) .sp-sessions-button:has(~ .sp-browse-children) > span { display: none; }
+  .sp-child-bar .sp-sessions-button { gap: .25rem; }
+  .sp-child-bar:has(.sp-sessions-button) .sp-review-children { min-width: 44px; }
+}
+
+@container (max-width: 18rem) {
+  .sp-sessions-button:has(~ .sp-browse-children) > span { display: none; }
+}
+@container (max-width: 15rem) {
+  .sp-child-bar:has(.sp-sessions-button) .sp-browse-children > svg:last-child { display: none; }
+}
+
+
+/* Only the compact family controls live in the pane's action group.
+   The native title, including its rename gesture, stays in place. */
+.sp-child-bar[data-inline] {
+  container-type: normal;
+  flex: none;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  color: var(--foreground);
+}
+.sp-child-bar[data-inline] > button {
+  min-height: 44px;
+  min-width: 44px;
+  gap: .25rem;
+  padding: 0 .125rem;
+  font-size: .8125rem;
+  touch-action: manipulation;
+}
+.sp-child-bar[data-inline] > .sp-browse-children {
+  min-width: max(50px, 4rem);
+  width: max-content;
+}
+.sp-child-bar[data-inline] > :is(.sp-sessions-button, .sp-return-parent) > span { display: none; }
+.sp-family {
+  display: inline-flex;
+  align-items: center;
+  gap: .3125rem;
+  padding: .22rem .5rem;
+  border-radius: 99px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: .8125rem;
+  font-weight: 500;
+}
+.sp-family i {
+  width: .5rem;
+  height: .5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--chat-working, #3272cb);
+  border-right-color: transparent;
+}
+.sp-family i[data-waiting] { background: #d48b12; border: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sp-family i:not([data-waiting]) { animation: sp-in-flight 1.1s linear infinite; }
+}
+@keyframes sp-in-flight { to { transform: rotate(360deg); } }
+
+.sp-duo-related { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-inline: .5rem; }
+.sp-duo-related button, .sp-duo-review {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  min-height: 44px;
+  padding-inline: .625rem;
+  font-size: .875rem;
+  cursor: pointer;
+  border-radius: .5rem;
+}
+.sp-duo-related button:hover { background: var(--muted); }
+.sp-duo-review { margin-inline-end: auto; color: var(--muted-foreground); }
+.sp-browser-foot:has(.sp-duo-review) { flex-wrap: wrap; justify-content: space-between; }
+@media (pointer: coarse) and (max-width: 1024px) and (max-height: 430px) {
+  .sp-assistant { margin-block: 0; padding-block: .15rem; }
+  .sp-child-link { padding-block: .25rem; min-height: 48px; }
+  .sp-children-dialog .sp-browser-foot { padding-block: .125rem; }
+  @media (min-width: 460px) {
+    .sp-children-dialog .sp-duo-child-heading {
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
+      gap: .75rem;
+      padding-block: .5rem;
+      text-align: left;
+    }
+    .sp-duo-child-heading > :first-child { flex: none; }
+    .sp-duo-child-heading > :nth-child(2) { min-width: 0; }
+  }
+}
+
+/* Chat tools take trailing space on the existing model line. The two
+   destinations also share a picker when the composer only fits one icon. */
+.sp-duo-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+}
+.sp-duo-tools button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: max(44px, 2.5rem);
+  height: max(44px, 2.5rem);
+  border-radius: .625rem;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sp-duo-tools button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -3px;
+}
+.sp-duo-tools button:is(:hover, :active) {
+  color: var(--foreground);
+  background: var(--muted);
+}
+.sp-duo-tools svg { width: max(18px, 1.1rem); height: max(18px, 1.1rem); }
+.sp-duo-tools button[data-tool="messages"] { display: none; }
+@container duo-model (min-width: 328px) and (min-width: 20rem) {
+  .sp-duo-tools button[data-tool="messages"] { display: grid; }
+}
+.sp-duo-dialog { gap: 0; }
+.sp-duo-dialog:not([data-bb-portaled-overlay]) { position: relative; }
+.sp-duo-dismiss {
+  position: absolute;
+  inset-inline-end: .25rem;
+  top: .25rem;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted-foreground);
+  border-radius: .625rem;
+}
+.sp-duo-dismiss:hover { background: var(--muted); color: var(--foreground); }
+.sp-duo-title { flex: none; min-height: 52px; padding: .9rem 3rem .65rem 1rem; text-align: start; }
+.sp-duo-segments {
+  flex: none;
+  display: flex;
+  background: var(--muted);
+  padding: 3px;
+  margin: 0 .75rem .5rem;
+  border-radius: .8rem;
+  gap: 2px;
+}
+.sp-duo-segments button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .375rem;
+  min-width: 0;
+  flex: 1;
+  min-height: 44px;
+  border-radius: .625rem;
+  color: var(--muted-foreground);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.sp-duo-segments button[aria-pressed="true"] {
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 1px 3px #0001, 0 0 0 1px #00000008;
+}
+.sp-duo-segments button span { font-variant-numeric: tabular-nums; color: var(--muted-foreground); font-size: .8rem; }
+.sp-duo-dialog button { cursor: pointer; touch-action: manipulation; }
+.sp-duo-items {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  min-height: 0;
+  padding: .125rem .5rem .5rem;
+  scroll-padding: .25rem;
+}
+.sp-duo-items > button, .sp-duo-hide {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .625rem .75rem;
+  text-align: start;
+  font-size: .9rem;
+  line-height: 1.35;
+  color: var(--foreground);
+  border-radius: .7rem;
+}
+.sp-duo-hide {
+  font-weight: 500;
+  font-size: .875rem;
+  justify-content: center;
+  flex: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+}
+.sp-duo-items > button:is(:hover,:active,[aria-current]), .sp-duo-hide:is(:hover,:active) {
+  background: var(--muted);
+}
+.sp-duo-icon { display: grid; place-items: center; flex: none; width: 1.25rem; }
+.sp-duo-icon svg { width: 1.125rem; height: 1.125rem; }
+.sp-duo-label { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.sp-duo-label > span, .sp-duo-label small {
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.sp-duo-label small { font-size: .8rem; color: var(--muted-foreground); }
+.sp-duo-label strong { margin-inline-start: .625rem; color: var(--foreground); font-weight: 500; }
+.sp-duo-items > p { padding: .75rem; font-size: .875rem; color: var(--muted-foreground); }
+.sp-duo-dialog .sp-child-find { padding: 0 .75rem .5rem; }
+.sp-duo-dialog .sp-child-find input { font-size: max(16px, 1rem); min-height: 44px; }
+@media (max-height: 450px) {
+  .sp-duo-title { position: absolute; clip-path: inset(50%); min-height: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; }
+  .sp-duo-segments { margin: .375rem 3.125rem .25rem .5rem; }
+  .sp-duo-items > button { padding-block: .4rem; }
+}
+
+/* BB can mount plugin settings in a narrow column even on desktop. */
+.sp-setup {
+  width: 100%;
+  min-width: 0;
+  font-size: .875rem;
+  line-height: 1.45;
+  container-type: inline-size;
+}
+.sp-setup dl { margin: 0; }
+.sp-setup dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  flex-wrap: wrap;
+  padding-block: .625rem;
+  border-bottom: 1px solid var(--border);
+}
+.sp-setup dd { margin: 0; color: var(--muted-foreground); }
+.sp-setup dd[data-selected="true"] { font-weight: 500; color: var(--foreground); }
+.sp-setup p { color: var(--muted-foreground); margin: .75rem 0 0; text-wrap: pretty; }
+.sp-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  margin-top: .875rem;
+}
+.sp-setup-actions button {
+  padding-inline: .75rem;
+  min-height: 2.125rem;
+  font-weight: 500;
+  font-size: .8125rem;
+  border-radius: .625rem;
+}
+.sp-setup-actions button:first-child { background: var(--primary); color: var(--primary-foreground); }
+.sp-setup-actions button[aria-disabled=true] { color: var(--muted-foreground); }
+.sp-setup-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (hover: hover) {
+  .sp-setup-actions button:first-child:hover { opacity: .9; }
+  .sp-setup-actions button + button:hover { background: var(--muted); }
+}
+@media (pointer: coarse) {
+  .sp-setup-actions button { min-height: max(44px, 2.75rem); }
+}
+@container (width < 15rem) {
+  .sp-setup-actions button { flex: 1 0 100%; }
+}
+
+/* Use BB’s device scale for titles. Cap decorative sizes so they leave the
+   name and status readable on a narrow drawer at large text sizes. */
+.superpowers[data-phone] .sp-roomy {
+  container: sp-chat / inline-size;
+  font-size: max(13.5px, .84375rem);
+  gap: min(.75rem, 12px);
+  padding: min(.5rem, 9px);
+}
+.superpowers[data-phone] .sp-compact {
+  font-size: max(13px, .8125rem);
+  column-gap: min(.5rem, 8px);
+  padding-inline: min(.5rem, 9px);
+}
+.superpowers[data-phone] [data-sp-avatar="md"] {
+  max-width: 42px;
+  max-height: 42px;
+  font-size: min(.875rem, 18px);
+}
+.superpowers[data-phone] [data-sp-avatar="sm"] { max-width: 28px; max-height: 28px; }
+.superpowers[data-phone] [data-sp-avatar] > svg { max-width: 24px; max-height: 24px; }
+.superpowers[data-phone] [data-sp-avatar] [data-lane] { max-width: 18px; max-height: 18px; }
+.superpowers[data-phone] [data-sp-avatar="sm"] [data-lane] { max-width: 12px; max-height: 12px; }
+.superpowers[data-phone] [data-sp-avatar] .chat-lane-dot { max-width: 10px; max-height: 10px; }
+.superpowers[data-phone] .sp-identity { gap: min(.375rem, 6px); }
+.superpowers[data-phone] .sp-location { gap: min(.375rem, 6px); height: min(1rem, 22px); }
+.superpowers[data-phone] :is(.sp-location, .sp-identity, .sp-compact-info) svg {
+  max-width: 15px;
+  max-height: 15px;
+}
+.superpowers[data-phone] .sp-location .sp-status { gap: 4px; flex-shrink: 0; max-width: 100%; }
+
+/* Only an urgent compact parent can wrap. Its status aligns with the title,
+   leaving nested children on a single line. */
+.superpowers[data-phone] .sp-compact:has(.sp-compact-info[data-urgent]) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  height: auto;
+  padding-block: 4px;
+}
+@container (width < 12rem) {
+  .superpowers[data-phone] .sp-compact-info[data-urgent] {
+    max-width: 100%;
+    flex-basis: 100%;
+    padding-inline-start: calc(min(1.25rem, 28px) + min(.5rem, 8px));
+  }
+}
+
+/* A small BB drawer can have less than 150px of text space beside the
+   avatar and disclosure. Keep the first line for the name and pin. */
+@container sp-chat (width < 224px) or (width < 12.5rem) {
+  [data-stack-time] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .25rem .375rem;
+  }
+  [data-stack-time] .sp-title-line { display: contents; }
+  [data-stack-time] .sp-identity {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: .375rem;
+    grid-column: 1 / -1;
+  }
+  [data-stack-time] .sp-location { grid-area: 2 / 1; min-width: 0; margin-top: 0; }
+  [data-stack-time] .sp-chat-time { grid-area: 2 / 2; }
+  /* Let status and drafts use the full line. Keep time accessible. */
+  [data-stack-time]:has(.sp-status, .chat-tone-text, .text-destructive) .sp-location { grid-column: 1 / -1; }
+  [data-stack-time]:has(.sp-status, .chat-tone-text, .text-destructive) .sp-chat-time {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@container (width < 245px) or (width < 13.5rem) {
+  .superpowers[data-phone] .sp-child .sp-child-time {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

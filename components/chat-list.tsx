@@ -1,0 +1,574 @@
+import { useTouchLayout } from "@/hooks/use-touch-layout";
+// The sidebar thread list, as a messenger: search, folders, and chats.
+//
+// bb keeps the New-thread button, the navigation rail, and the footer; this
+// component owns the scrolling list only. Opening a chat routes through bb's
+// own `toThread`, so splits, pane focus, and the mobile drawer behave as in
+// bb's list.
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
+import {
+  experimental_useProviders,
+  experimental_useSidebarThreads,
+  useBbNavigate,
+  type PluginThreadListProps,
+} from "@get-bb/plugin-sdk/app";
+
+import { DndContext } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+
+import { useMessageSearch } from "@/hooks/use-message-search";
+import { MutedRefreshProvider, useMutedThreads } from "@/hooks/use-muted";
+import { usePaging } from "@/hooks/use-paging";
+import { usePinnedOrder } from "@/hooks/use-pinned-order";
+import { useChatTree } from "@/hooks/use-chat-tree";
+import { useScrollArea } from "@/hooks/use-scroll-area";
+import { useReorderDnd } from "@/hooks/use-sortable";
+import {
+  buildChats,
+  buildFolders,
+  groupByProject,
+  isQuiet,
+  projectsByUse,
+  type Chat,
+  type FolderId,
+} from "@/lib/model";
+import { parseStringArray, readStored, writeStored } from "@/lib/storage";
+import { cn } from "@/lib/utils";
+import { searchChats } from "@/lib/search";
+import { ArchivedHits } from "./archived-hits";
+import { BackToTop } from "./back-to-top";
+import { ChatProvider, useChat } from "./chat-context";
+import { AssistantSettings, useAssistant } from "./assistant-settings";
+import { defaultProfile } from "@/lib/assistant";
+import { sessionIds } from "@/lib/provider-sessions";
+import { useProviderSessions } from "@/hooks/use-provider-sessions";
+import { ChatIconsProvider } from "./chat-icons";
+import { ChatRow, SortableChatRow, type ProviderSummary } from "./chat-row";
+import { FolderEditor } from "./folder-editor";
+import { FolderRail } from "./folder-rail";
+import { FolderTabs } from "./folder-tabs";
+import { useFolderLabel } from "./folder-menu";
+import { FoldersProvider, useFolders } from "./folders-context";
+import { GroupHeader } from "./group-header";
+import { NewChatButton } from "./new-chat-button";
+import { FolderImagesProvider } from "./folder-images";
+import { ProjectColorsProvider } from "./project-colors";
+import { RowActionsProvider } from "./row-actions";
+import { SearchBar } from "./search-bar";
+import { MainChatProvider, useMainChats } from "./main-chats";
+import { alphabetizePins } from "@/lib/main-chat";
+import { Icon } from "./ui/icon";
+import { SubThreadRows } from "./sub-threads";
+import { SidebarArchiveReview } from "./child-archive";
+import type { Parent } from "@/lib/child-archive";
+import { publishFolderBridge } from "./thread-actions";
+
+const PAGE_SIZE = 60;
+const NO_DRAG: never[] = [];
+
+function focusAfterReview({ button, fallback }: { button: HTMLElement; fallback: HTMLElement | null }) {
+  const node = button.isConnected ? button : fallback;
+  if (node?.isConnected && !node.closest('[aria-hidden="true"], [inert]')) node.focus({ preventScroll: true });
+}
+const DAY = 86_400_000;
+const FOLDER_KEY = "superpowers/folder";
+const COLLAPSED_KEY = "superpowers/collapsed-groups";
+const ACTIVE_ONLY = { experimental_lifecycles: ["active"] } as const;
+const WITH_ARCHIVE = {
+  experimental_lifecycles: ["active", "archived"],
+} as const;
+
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/** The height of an element, kept current. */
+function useHeight(ref: RefObject<HTMLElement | null>): number {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element === null) return;
+    const measure = () => setHeight(element.getBoundingClientRect().height);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return height;
+}
+
+export function ChatList(props: PluginThreadListProps) {
+  return (
+    <ChatProvider>
+      <FoldersProvider>
+        <RowActionsProvider>
+          <ChatIconsProvider>
+            <ChatListView {...props} />
+          </ChatIconsProvider>
+        </RowActionsProvider>
+      </FoldersProvider>
+    </ChatProvider>
+  );
+}
+
+function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimental_scrollElement: scroller }: PluginThreadListProps) {
+  const touch = useTouchLayout() || isCompactViewport;
+  const { settings, i18n } = useChat();
+  const { t } = i18n;
+  const { layout, setLayout, updateEntry, openEditor } = useFolders();
+  const folderLabel = useFolderLabel();
+  const [folder, setFolderState] = useState<FolderId>(() =>
+    readStored<FolderId>(FOLDER_KEY, (raw) => raw as FolderId, "all"),
+  );
+  // bb sends the archive in pages and only on request: load it while open.
+  const archiveMode = folder === "archive" && layout.entries.some((entry) => entry.kind === "archive" && !entry.hidden);
+  const {
+    status,
+    threads,
+    projects,
+    sections,
+    experimental_hosts: hosts,
+    experimental_archived: archivePages,
+  } = experimental_useSidebarThreads(archiveMode ? WITH_ARCHIVE : ACTIVE_ONLY);
+  const navigate = useBbNavigate();
+  const { providers } = experimental_useProviders();
+  const now = useNow(30_000);
+  const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [archive, setArchive] = useState<{ parent: Parent; childId: string; button: HTMLButtonElement; fallback: HTMLElement | null } | null>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  const [showQuiet, setShowQuiet] = useState(false);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(readStored(COLLAPSED_KEY, parseStringArray, [])),
+  );
+  // On phones bb's rail already takes the left edge; tabs unless told otherwise.
+  const rail = settings.folderLayout === "rail" && !(touch && settings.phoneFolderLayout === "tabs");
+  const compactSearch = settings.compactSearch && !rail;
+  const showSearch = !compactSearch || searchOpen || query !== "";
+  const closeSearch = () => {
+    setQuery("");
+    setSearchOpen(false);
+    searchToggle.current?.focus({ preventScroll: true });
+  };
+  const listRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  // Sticky project headings sit right under the search bar and tabs.
+  const topHeight = useHeight(topRef);
+  const { treeRef, expanded, folded, toggleChat, toggleBranch, onTreeKeyDown } = useChatTree(scroller, topHeight);
+  const scrollArea = useScrollArea(scroller, rail, touch, topHeight);
+  const focusTop = () => {
+    // Do not open the software keyboard or shift the host drawer.
+    const target = searchToggle.current ??
+      topRef.current?.querySelector<HTMLElement>('button[aria-pressed="true"]') ??
+      listRef.current?.querySelector<HTMLElement>("[data-chat-anchor]") ?? listRef.current;
+    target?.focus({ preventScroll: true });
+  };
+
+  const setFolder = (next: FolderId) => {
+    setFolderState(next);
+    writeStored(FOLDER_KEY, next);
+  };
+  const toggleGroup = (key: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      writeStored(COLLAPSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  const open = (threadId: string, split: boolean) => {
+    navigate.toThread(threadId, { split });
+    onNavigate();
+  };
+
+  const sessionGrouping = settings.groupProviderSwitches && settings.foldChildren;
+  const { projected } = useProviderSessions(threads, sessionGrouping);
+  const assistantTools = useAssistant(settings.assistantThreadId);
+  const profile = assistantTools.state?.profile ?? defaultProfile;
+  const [editor, setEditor] = useState<{ id: string; trigger: HTMLButtonElement } | null>(null);
+  const restoreAssistantFocus = () => {
+    if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
+  };
+  const closeAssistant = () => {
+    setEditor(null);
+    window.requestAnimationFrame?.(() => {
+      if (document.activeElement === document.body) restoreAssistantFocus();
+    });
+  };
+  const baseChats = useMemo(
+    () => buildChats(projected, projects, { foldChildren: settings.foldChildren }),
+    [projected, projects, settings.foldChildren],
+  );
+  const { rows: chats, change, protection } = useMainChats(baseChats, settings.foldChildren && settings.mainChats);
+  const archivedChats = useMemo(
+    () =>
+      archiveMode
+        ? buildChats(threads, projects, {
+            lifecycle: "archived",
+            foldChildren: settings.foldChildren,
+          })
+        : [],
+    [archiveMode, threads, projects, settings.foldChildren],
+  );
+  // "Add to folder" in bb's thread menus reads the folders through this
+  // bridge, so it works in the thread header's menu too while the list is up.
+  useEffect(() => {
+    const rows = new Map<string, Chat>();
+    for (const chat of chats) {
+      rows.set(chat.thread.id, chat);
+      for (const child of chat.children) rows.set(child.id, chat);
+    }
+    publishFolderBridge({
+      t,
+      layout,
+      rowOf: (threadId) => rows.get(threadId),
+      label: folderLabel,
+      updateEntry,
+      setLayout,
+      openEditor,
+    });
+  }, [chats, layout, t, folderLabel, updateEntry, setLayout, openEditor]);
+  useEffect(() => () => publishFolderBridge(null), []);
+
+  // Automatic colours go to projects that have chats, so a few busy projects
+  // are not pushed into the in-between hues by empty ones.
+  const projectsInUse = useMemo(() => projectsByUse(chats, projects), [chats, projects]);
+  const { muted, refresh: refreshMuted } = useMutedThreads(threads);
+  const folders = useMemo(
+    () => buildFolders(chats, projects, sections, layout, now, (row) => muted.has(row.thread.id)),
+    [chats, projects, sections, layout, now, muted],
+  );
+  // A remembered folder that no longer exists falls back to All.
+  const currentFolder = folders.find((item) => item.id === folder) ?? folders[0] ?? null;
+  const activeFolder: FolderId = currentFolder?.id ?? "all";
+
+  const { ordered: manual, movePin } = usePinnedOrder(chats, t("toast.reorderFailed"));
+  const ordered = useMemo(
+    () => settings.alphabeticalPins ? alphabetizePins(chats, i18n.locale) : manual,
+    [chats, i18n.locale, manual, settings.alphabeticalPins],
+  );
+  const pinDnd = useReorderDnd({ axis: "vertical", onMove: movePin });
+  const [draggingPin, setDraggingPin] = useState(false);
+
+  const needle = query.trim().toLocaleLowerCase();
+  const messageSearch = useMessageSearch(query);
+  const assistantRow = useMemo(() => settings.assistantThreadId && status === "ready"
+    ? chats.find(chat => sessionIds(chat.thread).includes(settings.assistantThreadId) && !chat.thread.isHidden &&
+        !chat.thread.isArchived && !chat.thread.parentThreadId && !chat.thread.lifecycleOwnerThreadId)
+    : undefined, [chats, settings.assistantThreadId, status]);
+  // Match either name and keep the same BB identity, including after a handoff.
+  const search = useMemo(() => needle
+    ? searchChats(ordered, projects, needle, messageSearch.matches, currentFolder,
+        assistantRow && profile.name ? { id: assistantRow.thread.id, name: profile.name } : undefined)
+    : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistantRow, profile.name]);
+  const assistant = (profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen
+    ? assistantRow : undefined;
+  useEffect(() => {
+    if (editor && (editor.id !== settings.assistantThreadId || !assistant)) setEditor(null);
+  }, [editor, settings.assistantThreadId, assistant]);
+  const matched = search?.rows ?? (archiveMode ? archivedChats : ordered).filter(chat =>
+    chat.thread.id !== assistant?.thread.id && (archiveMode || !currentFolder || currentFolder.matches(chat)),
+  );
+  // Quiet old chats hide behind one button; search and Attention see all.
+  const cutoff = settings.hideQuietAfterDays > 0 ? now - settings.hideQuietAfterDays * DAY : null;
+  const hidesQuiet =
+    cutoff !== null && !showQuiet && needle === "" && !archiveMode && currentFolder?.kind !== "attention";
+  const shown = hidesQuiet ? matched.filter((chat) => !isQuiet(chat, cutoff)) : matched;
+  const hiddenQuiet = matched.length - shown.length;
+
+  // Archive hits go under the results; in the archive folder, only those its loaded pages do not show.
+  const shownIds = new Set(shown.map((chat) => chat.thread.id));
+  const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
+
+  const paging = usePaging(shown.length, PAGE_SIZE, `${activeFolder}\n${needle}`, scroller,
+    touch && !needle && !archiveMode ? activeFolder : null, status === "ready");
+  const visible = shown.slice(0, paging.limit);
+
+  const providerById = useMemo(
+    () => new Map<string, ProviderSummary>(providers.map((provider) => [provider.id, provider])),
+    [providers],
+  );
+  const grouped = settings.projects === "headers" && !archiveMode && needle === "";
+  const showProject = needle !== "" || !activeFolder.startsWith("project:") && !grouped;
+  const showHost = (hosts?.length ?? 0) > 1;
+  const pinDragAllowed = !settings.alphabeticalPins && !archiveMode && needle === "";
+
+  const pinnedIds = useMemo(
+    () => (pinDragAllowed ? visible.filter((chat) => chat.thread.isPinned).map((chat) => chat.thread.id) : []),
+    [pinDragAllowed, visible],
+  );
+
+  const expandable = !search && settings.foldChildren && settings.expandChildren;
+  const renderRow = (chat: Chat) => {
+    const { id } = chat.thread;
+    const isAssistant = assistant?.thread.id === id;
+    const hasChildren = expandable && chat.children.length > 0;
+    const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
+    // An open chat shows where you are among its children, so it lets go of the highlight.
+    const isOpen = hasChildren && expanded.has(id);
+    const props = {
+      row: chat,
+      active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
+      subThreads: hasChildren ? { expanded: isOpen, onToggle: () => toggleChat(id) } : null,
+      now,
+      provider: providerById.get(chat.thread.providerId) ?? null,
+      showProject,
+      showHost,
+      snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
+      parentTitle: search?.byId.get(id)?.parent,
+      aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
+      assistant: isAssistant ? {
+        profile,
+        edit: (trigger: HTMLButtonElement) => setEditor({ id: settings.assistantThreadId, trigger }),
+      } : undefined,
+      onOpen: assistantRow?.thread.id === id && profile.split && !isCompactViewport
+        ? (target: string, split: boolean) => open(target, target === id || split) : open,
+    };
+    const chatRow =
+      pinDragAllowed && chat.thread.isPinned && chat.thread.id !== assistant?.thread.id ? (
+        <SortableChatRow {...props} />
+      ) : (
+        <ChatRow {...props} sortable={null} />
+      );
+    return (
+      <Fragment key={id}>
+        {chatRow}
+        {isOpen ? (
+          <SubThreadRows
+            row={chat}
+            protection={protection}
+            folded={folded}
+            toggleBranch={toggleBranch}
+            onArchive={(parent, childId, button) => {
+              const fallback = button.closest("li")?.previousElementSibling?.querySelector<HTMLElement>("[data-chat-anchor]") ?? null;
+              setArchive({ parent, childId, button, fallback });
+            }}
+            providers={settings.childProviders ? providerById : undefined}
+            activeThreadId={activeThreadId}
+            now={now}
+            compact={settings.density === "compact"}
+            onOpen={open}
+          />
+        ) : null}
+      </Fragment>
+    );
+  };
+
+
+  const emptyText =
+    needle !== ""
+      ? messageSearch.loading
+        ? t("search.searching")
+        : archivedHits.length > 0
+          ? t("search.onlyArchived")
+          : messageSearch.error ? t("search.error") : t("search.nothing", { query: query.trim() })
+      : archiveMode
+        ? archivePages?.status === "loading"
+          ? t("list.archiveLoading")
+          : t("list.archiveEmpty")
+        : currentFolder?.kind === "attention"
+          ? t("list.emptyAttention")
+          : t("list.empty");
+  const note = (text: string) => <p className="px-3 py-6 text-center text-xs text-muted-foreground">{text}</p>;
+  const newChat = (
+    <NewChatButton
+      folder={currentFolder}
+      projects={projectsInUse}
+      onNavigate={onNavigate}
+      // On the icons-only rail it matches the folders' squares.
+      className={rail && !settings.folderNames ? "size-10 rounded-[13px] bg-sidebar-accent text-foreground [&_svg]:size-5" : undefined}
+    />
+  );
+
+  const toTop = <BackToTop visible={scrollArea.farFromTop && !draggingPin}
+    onClick={scrollArea.scrollToTop} focusTop={focusTop} />;
+  const searchTools = showSearch ? (
+    <div className={cn("flex items-center gap-1.5 px-2", (rail || compactSearch) && "pb-2")}>
+      <SearchBar
+        query={query}
+        onChange={setQuery}
+        onClose={compactSearch ? closeSearch : undefined}
+        onSubmit={() => {
+          const first = shown[0];
+          if (first !== undefined) open(first.thread.id, false);
+          else if (archivedHits[0] !== undefined) open(archivedHits[0].id, false);
+        }}
+        onArrowDown={() => listRef.current?.querySelector<HTMLElement>("[data-chat-anchor]")?.focus()}
+      />
+      {!compactSearch && toTop}
+      {rail ? null : newChat}
+    </div>
+  ) : null;
+  const searchButton = compactSearch ? (
+    <button
+      type="button"
+      ref={searchToggle}
+      title={t(showSearch ? "search.close" : "search.label")}
+      aria-label={t(showSearch ? "search.close" : "search.label")}
+      aria-expanded={showSearch}
+      onClick={() => showSearch ? closeSearch() : setSearchOpen(true)}
+      className="sp-strip-button"
+    >
+      <Icon name={showSearch ? "X" : "Search"} className="size-4" />
+    </button>
+  ) : null;
+
+  return (
+    <MainChatProvider value={change}>
+    <MutedRefreshProvider value={refreshMuted}>
+      <ProjectColorsProvider projects={projectsInUse} threads={threads}>
+        <FolderImagesProvider>
+        <div className="flex min-h-full shrink-0 flex-col">
+        <div
+          className={cn(
+            // bb's scroll area is a flex column: without shrink-0 the list is
+            // squeezed to one screen and the sticky search scrolls away with it.
+            "superpowers flex flex-1 shrink-0",
+            draggingPin && "select-none",
+          )}
+          style={{ "--chat-top": `${topHeight}px` } as CSSProperties}
+          data-phone={touch || undefined}
+        >
+          {rail ? (
+            <FolderRail
+              folders={folders}
+              rows={chats}
+              active={activeFolder}
+              height={scrollArea.viewportHeight}
+              onSelect={setFolder}
+              top={newChat}
+            />
+          ) : null}
+          <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
+            <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
+            {assistant && <ul className="sp-assistant" aria-label="Assistant shortcut">{renderRow(assistant)}</ul>}
+            <div ref={topRef} className="sticky top-0 z-10 bg-sidebar pt-1.5">
+              {compactSearch ? null : searchTools}
+              {rail ? null : (
+                <FolderTabs
+                  leading={searchButton}
+                  trailing={compactSearch ? toTop : undefined}
+                  compact={touch}
+                  folders={folders}
+                  rows={chats}
+                  active={activeFolder}
+                  onSelect={setFolder}
+                />
+              )}
+              {compactSearch && searchTools}
+            </div>
+
+            <div
+              ref={listRef}
+              tabIndex={-1}
+              role="region"
+              aria-label={t("list.label")}
+              className="px-1.5 pb-2"
+            >
+              <DndContext
+                {...pinDnd.dndContextProps}
+                sensors={pinnedIds.length ? pinDnd.dndContextProps.sensors : NO_DRAG}
+                onDragStart={(event) => {
+                  setDraggingPin(true);
+                  pinDnd.dndContextProps.onDragStart?.(event);
+                }}
+                onDragCancel={(event) => {
+                  setDraggingPin(false);
+                  pinDnd.dndContextProps.onDragCancel?.(event);
+                }}
+                onDragEnd={(event) => {
+                  setDraggingPin(false);
+                  pinDnd.dndContextProps.onDragEnd?.(event);
+                }}
+              >
+                <SortableContext items={pinnedIds} strategy={verticalListSortingStrategy}>
+                  {status === "loading" ? (
+                    note(t("list.loading"))
+                  ) : status === "error" && chats.length === 0 ? (
+                    note(t("list.error"))
+                  ) : shown.length === 0 ? (
+                    note(emptyText)
+                  ) : grouped ? (
+                    groupByProject(visible, projects).map((group) => (
+                      <section key={group.key} className="mb-1">
+                        <GroupHeader
+                          group={group}
+                          collapsed={collapsed.has(group.key)}
+                          sticky={settings.stickyHeadings}
+                          onToggle={() => toggleGroup(group.key)}
+                        />
+                        {collapsed.has(group.key) ? null : <ul className="space-y-px">{group.chats.map(renderRow)}</ul>}
+                      </section>
+                    ))
+                  ) : (
+                    <ul className="space-y-px">{visible.map(renderRow)}</ul>
+                  )}
+                </SortableContext>
+              </DndContext>
+              {paging.hasMore ? <div ref={paging.endRef} className="h-8" aria-hidden="true" /> : null}
+              {hiddenQuiet > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowQuiet(true)}
+                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+                >
+                  {t("list.hiddenQuiet", { count: hiddenQuiet })}
+                </button>
+              ) : null}
+              <ArchivedHits hits={archivedHits} projects={projects} now={now} onOpen={open} />
+              {needle !== "" && (shown.length > 0 || archivedHits.length > 0) && messageSearch.error ? note(t("search.error")) : null}
+              {needle !== "" && messageSearch.truncated ? note(t("search.truncated")) : null}
+            {needle === "" && archiveMode && archivePages?.hasNextPage ? (
+                <button
+                  type="button"
+                  disabled={archivePages.isFetchingNextPage}
+                  onClick={() => void archivePages.fetchNextPage()}
+                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-50"
+                >
+                  {archivePages.isFetchingNextPage ? t("list.loadingMore") : t("list.loadMore")}
+                </button>
+              ) : null}
+            </div>
+
+          </div>
+        </div>
+        <div aria-hidden="true" className="pointer-events-none sticky bottom-0 z-10 h-0 shrink-0">
+          <div className="absolute inset-x-0 bottom-0 h-px bg-sidebar-border" />
+        </div>
+        </div>
+        <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
+        {editor && editor.id === settings.assistantThreadId && assistant &&
+          <AssistantSettings key={editor.id} assistant={assistantTools} row={assistant}
+            provider={providerById.get(assistant.thread.providerId)?.displayName ?? assistant.thread.providerId}
+            project={assistant.project?.name || assistant.thread.environment?.name || "Personal"}
+            close={closeAssistant} restoreFocus={restoreAssistantFocus} />}
+        {archive && <SidebarArchiveReview threadId={archive.parent.id} projectId={archive.parent.projectId}
+          childId={archive.childId}
+          restoreFocus={() => focusAfterReview(archive)}
+          close={() => {
+            setArchive(null);
+            window.requestAnimationFrame?.(() => {
+              if (document.activeElement === document.body) focusAfterReview(archive);
+            });
+          }} />}
+        </FolderImagesProvider>
+      </ProjectColorsProvider>
+    </MutedRefreshProvider>
+    </MainChatProvider>
+  );
+}

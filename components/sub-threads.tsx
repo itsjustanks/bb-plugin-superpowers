@@ -1,0 +1,295 @@
+// Folded sub-agents, opened under their chat (the "Expandable sub-agents"
+// setting). The chat's row gets an arrow with the count; open, the children
+// follow as small rows, each nested under the thread that started it, so a
+// lead and its workers read as one tree.
+//
+// Child rows are anchors on the thread's href, reached with the arrow keys
+// like any row, but without bb's ⌘1…9 target: those numbers belong to the
+// chats, and children appearing would renumber them. Each has bb's own thread
+// menu (archive, delete, rename, …) plus "Make a separate chat", and the row's
+// quick actions on hover.
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import {
+  ThreadTitle,
+  experimental_ProviderIcon as ProviderIcon,
+  experimental_ThreadActionsContextMenu as ThreadActionsContextMenu,
+  experimental_THREAD_ACTION_GROUPS as GROUPS,
+  experimental_useSidebarThreadSplit,
+  useSdk,
+  type PluginThreadActionsInlineItem,
+} from "@get-bb/plugin-sdk/app";
+
+import { Icon } from "@/components/ui/icon";
+import type { ProviderSummary } from "./chat-row";
+import { childTree, type Chat, type ChildNode } from "@/lib/model";
+import { sidebarReason, type Parent } from "@/lib/child-archive";
+import { earlier, sessionOf } from "@/lib/provider-sessions";
+import { laneOf, statusMessage } from "@/lib/status";
+import { formatChatTime } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import { useChat } from "./chat-context";
+import { RenameInput } from "./rename-input";
+import { RowQuickActions } from "./row-actions";
+import { toActionTarget } from "./thread-actions";
+
+/** Deeper levels stop indenting: the sidebar is narrow. */
+const MAX_INDENT = 4;
+
+/** The arrow and count on a chat with sub-agents. A separate control keeps the link and drag targets distinct. */
+export function SubThreadToggle({
+  count,
+  mixed,
+  name,
+  expanded,
+  onToggle,
+}: {
+  count: number;
+  mixed?: boolean;
+  name?: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useChat().i18n;
+  const action = mixed ? (expanded ? "Hide threads" : "Show " + count + (count === 1 ? " thread" : " threads")) : expanded ? t("row.hideSubAgents") : t("row.showSubAgents", { count });
+  const label = name ? action + " · " + name : action;
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-label={label}
+      title={label}
+      onPointerDown={event => event.stopPropagation()}
+      onMouseDown={event => event.stopPropagation()}
+      onTouchStart={event => event.stopPropagation()}
+      onDoubleClick={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        onToggle();
+      }}
+      className={cn(
+        "sp-disclosure flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 text-[10.5px] tabular-nums text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+        expanded && "bg-background/50 text-foreground",
+      )}
+    >
+      <Icon name={expanded ? "ChevronDown" : "ChevronRight"} className="size-3" />
+      {count}
+    </button>
+  );
+}
+
+function ChildStatus({ node }: { node: ChildNode }) {
+  const { t } = useChat().i18n;
+  const lane = laneOf(node.thread);
+  if (lane === null) return <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />;
+  const [key, params] = statusMessage(node.thread, lane);
+  const detail = t(key, params);
+  return lane === "working" ? (
+    <span data-lane={lane} title={detail} className="chat-spinner size-2 shrink-0 rounded-full" />
+  ) : (
+    <span data-lane={lane} title={detail} className="chat-lane-dot size-1.5 shrink-0 rounded-full" />
+  );
+}
+
+function ChildRow({
+  main, provider, parentId, disclosure,
+  onArchive,
+  node,
+  active,
+  now,
+  onOpen,
+}: {
+  main: boolean;
+  parentId: string;
+  disclosure: { count: number; expanded: boolean; onToggle: () => void } | null;
+  onArchive?: (button: HTMLButtonElement) => void;
+  provider: ProviderSummary | null | undefined;
+  node: ChildNode;
+  active: boolean;
+  now: number;
+  onOpen: (threadId: string, split: boolean) => void;
+}) {
+  const { i18n } = useChat();
+  const { t } = i18n;
+  const sdk = useSdk();
+  const { thread } = node;
+  const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
+  const target = useMemo(() => toActionTarget(thread), [thread]);
+  // Detaching clears the parent link: the thread leaves the tree, takes its
+  // own children along, and stops reporting to its former parent. A thread
+  // held only by a lifecycle owner (no parent) has nothing to detach.
+  const inline: PluginThreadActionsInlineItem[] =
+    thread.parentThreadId === null || !!sessionOf(thread)
+      ? []
+      : [
+          {
+            key: "detach",
+            group: GROUPS.organize,
+            action: {
+              label: t("menu.detach"),
+              icon: "Unlink",
+              run: async () => {
+                try {
+                  await sdk.threads.update({ threadId: thread.id, parentThreadId: null });
+                } catch {
+                  toast.error(t("toast.detachFailed"));
+                }
+              },
+            },
+          },
+        ];
+  const [renaming, setRenaming] = useState(false);
+  const attention = laneOf(thread) === "attention";
+  const indent = { paddingLeft: `${(Math.min(node.depth, MAX_INDENT) - 1) * 12 + 6}px` };
+  if (renaming) {
+    return (
+      <div style={indent} className="flex h-6 items-center rounded-md bg-sidebar-accent pr-1">
+        <RenameInput thread={thread} onDone={() => setRenaming(false)} className="h-5 text-[12px]" />
+      </div>
+    );
+  }
+  return (
+    <div className="group/row relative sp-child-row" data-archive-action={onArchive ? "" : undefined}>
+      <ThreadActionsContextMenu thread={target} inline={inline} requestRename={() => setRenaming(true)}>
+        <a
+          data-main-chat={main || undefined}
+          href={thread.href}
+          data-chat-anchor=""
+          data-chat-id={thread.id}
+          data-chat-parent={parentId}
+          data-chat-depth={node.depth}
+          aria-current={active ? "page" : undefined}
+          draggable={false}
+          onPointerDown={splitProps.onPointerDown}
+          onClick={(event) => {
+            if (event.button !== 0 || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onOpen(thread.id, event.metaKey || event.ctrlKey);
+          }}
+          onDoubleClick={(event) => {
+            event.preventDefault();
+            setRenaming(true);
+          }}
+          style={indent}
+          className={cn(
+            "sp-child flex h-6 select-none items-center gap-1.5 rounded-md pr-2 text-[12px] text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
+          )}
+        >
+          <ChildStatus node={node} />
+          {provider !== undefined && (
+            <span className="sp-provider" title={provider?.displayName ?? thread.providerId}>
+              <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
+              <span className="sr-only">{t("main.provider", { provider: provider?.displayName ?? thread.providerId })}</span>
+            </span>
+          )}
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate",
+              thread.isUnread || attention ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <ThreadTitle threadId={thread.id} />
+          </span>
+          {earlier(thread) && <span className="sp-earlier" title={provider?.displayName ?? thread.providerId}>Earlier</span>}
+          {main && <span className="sp-main-label">{t("main.label")}</span>}
+          {thread.isUnread ? <span className="chat-unread size-1.5 shrink-0 rounded-full" aria-hidden="true" /> : null}
+          {!earlier(thread) && <span className="sp-child-time shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
+            {formatChatTime(Math.max(thread.updatedAt, thread.latestAttentionAt), now, i18n)}
+          </span>}
+        </a>
+      </ThreadActionsContextMenu>
+      {disclosure && <SubThreadToggle mixed={!!sessionOf(thread)} name={thread.displayTitle} {...disclosure} />}
+      {onArchive && <button type="button" className="sp-archive-one" title="Review for archive"
+        aria-label={"Archive child · " + thread.displayTitle} aria-haspopup="dialog"
+        onClick={event => onArchive(event.currentTarget)}>
+        <Icon name="Archive" className="size-3.5" />
+      </button>}
+      <RowQuickActions thread={thread} onRename={() => setRenaming(true)} />
+    </div>
+  );
+}
+
+/** The opened children, under their chat: a guide line on the left, one small row each. */
+export function SubThreadRows({
+  row,
+  protection,
+  folded,
+  toggleBranch,
+  onArchive,
+  providers,
+  activeThreadId,
+  now,
+  compact,
+  onOpen,
+}: {
+  row: Chat;
+  folded: ReadonlySet<string>;
+  toggleBranch: (id: string) => void;
+  protection?: { picks: ReadonlyMap<string, string>; protectedIds: ReadonlySet<string> } | null;
+  onArchive?: (parent: Parent, childId: string, button: HTMLButtonElement) => void;
+  providers?: ReadonlyMap<string, ProviderSummary>;
+  activeThreadId: string | null;
+  now: number;
+  compact: boolean;
+  onOpen: (threadId: string, split: boolean) => void;
+}) {
+  const family = new Map([row.thread, ...row.children].map(t => [t.id, t]));
+  const nodes = childTree(row);
+  const counts = new Map<string, number>();
+  const parents = new Map<string, string>();
+  let highlighted = activeThreadId;
+  // A closed branch still represents the active thread underneath it.
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const { thread } = nodes[i]!;
+    const owner = thread.parentThreadId ?? thread.lifecycleOwnerThreadId;
+    const parent = owner && family.has(owner) ? owner : row.thread.id;
+    parents.set(thread.id, parent);
+    counts.set(parent, (counts.get(parent) ?? 0) + 1 + (counts.get(thread.id) ?? 0));
+  }
+  for (let id: string | undefined = activeThreadId ?? undefined; id && id !== row.thread.id;) {
+    id = parents.get(id);
+    if (id && folded.has(id)) highlighted = id;
+  }
+  const shown: ChildNode[] = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i]!;
+    shown.push(node);
+    if (folded.has(node.thread.id)) i += counts.get(node.thread.id) ?? 0;
+  }
+  const archiveAction = (node: ChildNode) => {
+    const child = node.thread;
+    const parent = child.parentThreadId && family.get(child.parentThreadId);
+    if (sessionOf(child) || !parent || !onArchive || protection === null || parent.isArchived || parent.isHidden ||
+        child.id === row.mainChat?.id || protection?.picks.get(parent.id) === child.id ||
+        protection?.protectedIds.has(child.id) || counts.has(child.id) || sidebarReason(parent, child)) return;
+    return (button: HTMLButtonElement) => onArchive(parent, child.id, button);
+  };
+  return (
+    <li className="list-none">
+      <div
+        // The guide line starts under the chat's avatar.
+        className={cn("mb-1 border-l border-sidebar-border", compact ? "ml-[18px]" : "ml-[26px]")}
+      >
+        {shown.map((node) => (
+          <ChildRow
+            key={node.thread.id}
+            node={node}
+            onArchive={archiveAction(node)}
+            main={node.thread.id === row.mainChat?.id}
+            provider={providers || sessionOf(node.thread) ? providers?.get(node.thread.providerId) ?? null : undefined}
+            parentId={parents.get(node.thread.id)!}
+            disclosure={counts.has(node.thread.id) ? {
+              count: counts.get(node.thread.id)!,
+              expanded: !folded.has(node.thread.id),
+              onToggle: () => toggleBranch(node.thread.id),
+            } : null}
+            active={node.thread.id === highlighted}
+            now={now}
+            onOpen={onOpen}
+          />
+        ))}
+      </div>
+    </li>
+  );
+}

@@ -1,0 +1,55 @@
+// Superpowers owns a selectable chat list and an optional navigation slot.
+// BB retains ownership of the drawer, destinations, pane layout and composer.
+import "./app.css";
+import { SidebarSetup } from "./components/sidebar-setup";
+import { DuoTools } from "./components/duo-tools";
+import { ChildArchiveBar } from "./components/child-archive";
+import { AdaptiveNavigation } from "./components/phone-navigation";
+import { mountPhoneSpacing, PhoneComposerSetting } from "./components/phone-spacing";
+import { definePluginApp } from "@get-bb/plugin-sdk/app";
+
+import { ChatList } from "./components/chat-list";
+import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./components/thread-actions";
+
+export default definePluginApp((app) => {
+  registerMenuIcons(app);
+  app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
+  // Bare banners are scoped to one composer. A normal action would use a
+  // slot on desktop even if its component returned null.
+  app.composer.customize({
+    id: "duo-tools",
+    scopes: ["thread"],
+    banners: [{ id: "quick-access", chrome: "bare", component: DuoTools }],
+  });
+  app.slots.settingsSection({
+    id: "sidebar-setup", title: "Sidebar setup",
+    description: "BB saves the thread list and navigation separately.",
+    component: SidebarSetup,
+  });
+  app.slots.settingsSection({
+    id: "phone-spacing", title: "This device",
+    description: "Enlarge touch targets and reach panel tabs and message previews from the composer. UI Scale stays independent.",
+    component: PhoneComposerSetting,
+  });
+  app.slots.experimental_sidebarNavigation({
+    id: "adaptive",
+    title: "Superpowers",
+    description: "Quick access on phones and short touch windows. BB’s Top list on desktop.",
+    placement: "list",
+    component: AdaptiveNavigation,
+  });
+  app.slots.experimental_threadHeaderRow({
+    id: "child-archive",
+    order: 40,
+    component: ChildArchiveBar,
+  });
+  // Folder actions only operate when this list has mounted its bridge.
+  app.slots.experimental_threadAction(addToFolderAction);
+  app.slots.experimental_threadAction(moveToSectionAction);
+  app.slots.experimental_threadList({
+    id: "chats",
+    title: "Superpowers",
+    description: "Chats with quick search, alphabetical pins and shortcuts to recent conversations.",
+    component: ChatList,
+  });
+});

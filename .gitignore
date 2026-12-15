@@ -1,0 +1,16 @@
+dist/
+node_modules/
+.DS_Store
+*.log
+coverage/
+.vitest/
+.env
+.env.*
+*.pem
+*.key
+*.tsbuildinfo
+*.sqlite*
+*.db
+.private/
+.playwright/
+test-results/
