@@ -86,6 +86,37 @@ it("remains absent on desktop and unmounts on pointer change without altering th
   expect(view.composer.submits).toEqual([]);
 });
 
+it("adds a single desktop search shortcut only to a wide primary composer after opt-in", async () => {
+  pointer(false);
+  const wide = await setup();
+  const narrow = await setup({id:"narrow"});
+  const secondary = await setup({id:"side", role:"secondary"});
+  const compact = await setup({id:"compact", compact:true});
+  for (const editor of [wide, narrow, secondary, compact]) {
+    const model = editor.view.container.querySelector("[data-promptbox-expanded-only]")!;
+    Object.defineProperty(model, "clientWidth", {value:editor === narrow ? 225 : 400});
+  }
+  const settings = (await loadPluginApp(app)).settingsSections.find(s => s.id === "phone-spacing")!;
+  renderSlot(settings, {});
+  const choice = screen.getByRole("switch", {name:"Chat tools in desktop composer"});
+  const tool = {name:/Chat tools — search messages/};
+  expect(screen.queryByRole("button", tool)).toBeNull();
+  fireEvent.click(choice);
+  expect(localStorage.getItem("superpowers/desktop-chat-tools")).toBe("on");
+  expect(screen.getAllByRole("button", tool)).toHaveLength(1);
+  fireEvent.click(wide.query.getByRole("button", tool));
+  expect(screen.getByRole("searchbox", {name:"Find a message preview"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name:/Panel tabs/}));
+  fireEvent.click(screen.getByRole("button", {name:/Terminal/}));
+  expect(wide.selectTab.mock.calls).toEqual([["tab-B"]]);
+  expect(narrow.selectTab).not.toHaveBeenCalled();
+  fireEvent.click(choice);
+  expect(screen.queryByRole("button", tool)).toBeNull();
+  expect(wide.view.composer.text).toBe(draft);
+  expect(wide.view.composer.submits).toEqual([]);
+  expect(wide.view.composer.attachmentCount).toBe(2);
+});
+
 it.each([{role:"secondary"}, {other:true}, {duplicate:true}, {hidden:true}])("skips a non-primary or unreliable mount %j", async options => {
   pointer();
   const {view} = await setup(options);

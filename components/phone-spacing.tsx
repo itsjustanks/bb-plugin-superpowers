@@ -1,46 +1,10 @@
 import { touchQuery } from "@/hooks/use-touch-layout";
 import { getMediaQuerySnapshot } from "@/components/ui/hooks/use-media-query";
-import { useSyncExternalStore } from "react";
-import { readStored, writeStored } from "@/lib/storage";
+import { phoneSpacing } from "@/lib/device-toggle";
 
 // Keep BB's provider, zoom, editor, attachment picker, voice recording and
 // virtual-keyboard controller intact. Scope touch targets to the stock composer and panel controls.
 // BB's data attributes are version-specific. A different composer is untouched.
-const key = "superpowers/phone-composer";
-const changed = "superpowers:phone-composer";
-let session: boolean | undefined;
-const enabled = () => session ?? readStored(key, raw => raw !== "off", true);
-
-function subscribe(refresh: () => void) {
-  const sync = (event: StorageEvent) => {
-    if (event.key !== null && event.key !== key) return;
-    session = undefined;
-    refresh();
-  };
-  window.addEventListener(changed, refresh);
-  window.addEventListener("storage", sync);
-  return () => {
-    window.removeEventListener(changed, refresh);
-    window.removeEventListener("storage", sync);
-  };
-}
-
-export function usePhoneSpacing() {
-  return useSyncExternalStore(subscribe, enabled, () => true);
-}
-
-export function PhoneComposerSetting() {
-  const active = usePhoneSpacing();
-  return <label className="sp-phone-choice">
-    <input type="checkbox" role="switch" checked={active} onChange={event => {
-      session = event.currentTarget.checked;
-      writeStored(key, session ? "on" : "off");
-      window.dispatchEvent(new Event(changed));
-    }} />
-    Phone composer spacing
-  </label>;
-}
-
 const box = '[data-bb-plugin="bb--composer"] form[data-promptbox]:not([data-promptbox-compact]):not([data-promptbox-voice-active])';
 const compact = '[data-bb-plugin="bb--composer"] form[data-promptbox][data-promptbox-compact]:not([data-promptbox-voice-active])';
 const narrow = box + "[data-promptbox-collapsed]";
@@ -287,12 +251,12 @@ export function mountPhoneSpacing({ signal }: { signal: AbortSignal }) {
   style.dataset.superpowers = "phone-composer";
   style.textContent = css;
   const refresh = () => {
-    if (enabled() && !signal.aborted) {
+    if (phoneSpacing.get() && !signal.aborted) {
       if (!style.isConnected) document.head.append(style);
     } else style.remove();
   };
   refresh();
-  const unsubscribe = subscribe(refresh);
+  const unsubscribe = phoneSpacing.subscribe(refresh);
   const detach = followInsertionPoint(style);
   const dispose = () => {
     detach();

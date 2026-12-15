@@ -9,14 +9,15 @@ import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 import { usePickerNavigation } from "@/hooks/use-picker-navigation";
 import { normalizeSearch } from "@/lib/search";
-import { PhoneComposerSetting } from "./phone-spacing";
+import { PhoneComposerSetting, useDesktopShortcuts } from "./device-settings";
 
-// The stored wide-screen choice was BB's Top list. Preserve that exact
-// implementation where the host supplies it. All phone actions stay host-owned.
+// Desktop keeps BB's own list until the viewer opts into one-line shortcuts.
 export function AdaptiveNavigation({ isCompactViewport, experimental_Original: Original }: ExperimentalSidebarNavigationProps) {
   const touch = useTouchLayout();
-  if (!isCompactViewport && !touch && Original) return <Original />;
-  return <DrawerNavigation />;
+  const shortcuts = useDesktopShortcuts();
+  const desktop = !isCompactViewport && !touch;
+  if (desktop && !shortcuts && Original) return <Original />;
+  return <DrawerNavigation desktop={desktop} />;
 }
 
 function Badge({ item, dot }: { item: Item; dot?: boolean }) {
@@ -28,7 +29,7 @@ function Badge({ item, dot }: { item: Item; dot?: boolean }) {
   </span>;
 }
 
-function DrawerNavigation() {
+function DrawerNavigation({ desktop }: { desktop: boolean }) {
   const nav = experimental_useSidebarNavigation();
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState("");
@@ -71,14 +72,14 @@ function DrawerNavigation() {
       onClick={(e: MouseEvent) => activate(item, e.ctrlKey || e.metaKey)}>
       <ItemIcon icon={item.icon} className="size-[1.125rem] shrink-0" />
       {row && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
-      {variant === "create" && <span className="sp-new-text">New</span>}
+      {variant === "create" && <span className="sp-new-text truncate">{desktop ? item.label : "New"}</span>}
       {nav.isShortcutModifierHeld && item.shortcut
         ? <kbd className="sp-nav-key">{item.shortcut.label}</kbd>
         : <Badge item={item} dot={!row} />}
     </button>;
   }
   return <>
-    <nav aria-label="Shortcuts" className="sp-phone-nav">
+    <nav aria-label="Shortcuts" className="sp-phone-nav" data-desktop={desktop || undefined}>
       <div className="sp-nav-line">
         {nav.isHomeActive ? create && action(create,"create") :
           <button type="button" aria-label="Back to chats" className="sp-nav-button" data-mode="create"
@@ -93,13 +94,14 @@ function DrawerNavigation() {
       </div>
     </nav>
     {drawer && <Dialog open onOpenChange={next => { if (!next) close(); }}>
-      <DialogContent className="sp-nav-drawer gap-0 p-0" onEscapeKeyDown={picker.clear} onAfterCloseAutoFocus={restoreFocus}>
+      <DialogContent className="sp-nav-drawer gap-0 p-0" data-desktop={desktop || undefined}
+        onEscapeKeyDown={picker.clear} onAfterCloseAutoFocus={restoreFocus}>
         <DialogHeader className="sp-nav-top border-b border-border">
           <DialogTitle>Navigate</DialogTitle>
-          <DialogDescription className="sr-only">Find a BB tool or change phone spacing.</DialogDescription>
+          <DialogDescription className="sr-only">Find a BB tool or customize the shortcuts.</DialogDescription>
           <button type="button" onClick={() => { dismiss(); nav.actions.openCustomize(); }}>Customize</button>
         </DialogHeader>
-        {(nav.items.length > 8 || !!query) && <div className="sp-app-search">
+        {(desktop || nav.items.length > 8 || !!query) && <div className="sp-app-search">
           <Input type="search" value={query} aria-label="Find a destination" placeholder="Find a destination"
             ref={picker.input} onKeyDown={picker.inputKey} onChange={e => picker.search(e.currentTarget.value)} />
         </div>}
@@ -108,7 +110,7 @@ function DrawerNavigation() {
           {others.length > 0 && <div className="sp-nav-heading">More in BB</div>}
           {others.map(item => action(item,"row"))}
           {!pinned.length && !others.length && <p role="status" className="p-4 text-sm">No matching destinations.</p>}
-          <div className="sp-nav-device"><PhoneComposerSetting /></div>
+          {!desktop && <div className="sp-nav-device"><PhoneComposerSetting /></div>}
         </div>
         <div className="sp-phone-bottom">
           <button type="button" onClick={close}>Close</button>

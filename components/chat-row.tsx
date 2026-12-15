@@ -2,7 +2,7 @@
 // two data attributes bb's thread shortcuts (⌘1…9, next/previous) look for,
 // and with bb's split-drag handler, so it behaves like bb's own row. A pinned
 // row is also sortable: its <li> takes the drag, its anchor the split.
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   ThreadTitle,
   experimental_Icon as RegisteredIcon,
@@ -274,7 +274,16 @@ export function ChatRow({
       {formatChatTime(row.activityAt, now, i18n)}
     </span>
   );
-  const [renaming, setRenaming] = useState(false);
+  const item = useRef<HTMLLIElement>(null);
+  const setSortable = sortable?.setNodeRef;
+  const bindItem = useCallback((element: HTMLLIElement | null) => {
+    item.current = element;
+    setSortable?.(element);
+  }, [setSortable]);
+  const [renameHeight, setRenameHeight] = useState<number | null>(null);
+  const renaming = renameHeight !== null;
+  // Keep neighbouring chats still when the two-line row becomes one input.
+  const rename = () => setRenameHeight(item.current?.getBoundingClientRect().height || 0);
   const details = assistant?.profile.detail;
   const compact = details === "minimal" || (!assistant && settings.density === "compact");
   const sessions = sessionOf(thread);
@@ -304,19 +313,20 @@ export function ChatRow({
 
   return (
     <li
-      ref={sortable?.setNodeRef}
+      ref={bindItem}
       style={sortable?.style}
       {...sortable?.handleProps}
       data-chat-row={thread.id}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
       {renaming ? (
-        <div className={cn("flex items-center gap-2 rounded-lg bg-sidebar-accent px-2", compact ? "h-8" : "h-14")}>
-          <Avatar row={row} size={compact ? "sm" : "md"} />
-          <RenameInput thread={thread} onDone={() => setRenaming(false)} />
+        <div className="flex min-h-8 items-center gap-2 rounded-lg bg-sidebar-accent px-2"
+          style={{ minHeight: renameHeight || undefined }}>
+          <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={assistant?.profile ?? aliasMatch} />
+          <RenameInput thread={thread} onDone={() => setRenameHeight(null)} />
         </div>
       ) : (
-        <ChatMenu row={row} onOpen={onOpen} onRename={() => setRenaming(true)}>
+        <ChatMenu row={row} onOpen={onOpen} onRename={rename}>
           <a
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
@@ -329,7 +339,7 @@ export function ChatRow({
             onPointerDown={splitProps.onPointerDown}
             onDoubleClick={(event) => {
               event.preventDefault();
-              setRenaming(true);
+              rename();
             }}
             className={cn(
               "flex select-none items-center rounded-lg text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
@@ -404,7 +414,7 @@ export function ChatRow({
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />
       </button>}
-      {renaming || assistant ? null : <RowQuickActions thread={thread} onRename={() => setRenaming(true)} />}
+      {renaming || assistant ? null : <RowQuickActions thread={thread} onRename={rename} />}
     </li>
   );
 }

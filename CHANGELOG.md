@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Smaller folder pills and Chat tools tabs keep 44 px touch targets. Narrow touch screens use smaller avatars for both the assistant and chats.
+- On desktop, choose one-line navigation and a message and panel picker independently in **This device**. Both are off by default.
+- Tighter sidebar rows keep the selected chat and child count together. Keyboard focus reveals hidden folders, and inline rename keeps the original row height.
+
 ## 0.4.0
 
 - Sidebar setup shows the current thread list and navigation choices, explains how to enable child expansion and opens BB’s Appearance settings.

@@ -457,7 +457,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
             {assistant && <ul className="sp-assistant" aria-label="Assistant shortcut">{renderRow(assistant)}</ul>}
-            <div ref={topRef} className="sticky top-0 z-10 bg-sidebar pt-1.5">
+            <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">
               {compactSearch ? null : searchTools}
               {rail ? null : (
                 <FolderTabs

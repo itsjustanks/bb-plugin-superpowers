@@ -84,7 +84,7 @@ describe("Independent sidebar state", () => {
   });
 });
 
-async function setup(options: Record<string,boolean> = {}, fail = false) {
+async function setup(options: Record<string,boolean> = {}, fail = false, isCompactViewport = true) {
   const loaded = await loadPluginApp(app);
   const onNavigate = vi.fn();
   const list = vi.fn(async () => {
@@ -97,7 +97,7 @@ async function setup(options: Record<string,boolean> = {}, fail = false) {
   const metadata = ({ pluginId }: { pluginId?: string }) =>
     pluginId === NOTIFICATIONS_PLUGIN_ID ? levels() : list();
   const view = renderSlot(loaded.threadLists[0]!, {
-    activeThreadId:null, activeProjectId:null, isCompactViewport:true, onNavigate,
+    activeThreadId:null, activeProjectId:null, isCompactViewport, onNavigate,
     experimental_scrollElement:document.createElement("div"),
   }, {
     settings: {language:"English",mainChats:true,alphabeticalPins:true,compactSearch:true,childProviders:true,expandChildren:true,...options},
@@ -107,6 +107,18 @@ async function setup(options: Record<string,boolean> = {}, fail = false) {
   return { view, list, levels, onNavigate };
 }
 describe("Superpowers list in the BB SDK", () => {
+  it("keeps the displayed desktop row height while editing and cancels with Escape", async () => {
+    const {view} = await setup({}, false, false);
+    const item = view.container.querySelector<HTMLElement>('[data-chat-row="lead"]')!;
+    item.getBoundingClientRect = () => new DOMRect(0, 0, 285, 50.25);
+    fireEvent.doubleClick(item.querySelector("[data-chat-anchor]")!);
+    const input = item.querySelector("input")!;
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    expect((item.firstElementChild as HTMLElement).style.minHeight).toBe("50.25px");
+    fireEvent.keyDown(input, {key:"Escape"});
+    expect(item.querySelector("[data-chat-anchor]")).toBeTruthy();
+    expect(view.inspection.navigateCalls).toHaveLength(0);
+  });
   it("closes an inline search with Escape, clears the query and returns focus", async () => {
     const { view, onNavigate } = await setup();
     const trigger = screen.getByRole("button", {name:"Search chats"});
@@ -163,12 +175,13 @@ describe("Superpowers list in the BB SDK", () => {
   });
 });
 
-describe("Folded drawer scroll and shortcut",()=>{
-  it("brings a focused folder into the narrow strip without scrolling the page or choosing it",async()=>{
-    const {view,onNavigate}=await setup();
+describe("Sidebar scroll and shortcut",()=>{
+  it.each([true, false])("reveals the focused folder without scrolling the page or choosing it (compact %s)",async compact=>{
+    const {view,onNavigate}=await setup({},false,compact);
     const strip=view.container.querySelector<HTMLElement>(".chat-tab-strip")!;
     const folders=strip.querySelectorAll<HTMLButtonElement>("button[aria-pressed]");
     const first=folders[0]!, next=folders[1]!;
+    expect(first.querySelector(".sp-folder-pill")).toBeTruthy();
     const rect=(x:number,w:number)=>new DOMRect(x,0,w,44);
     strip.getBoundingClientRect=()=>rect(50,170);
     first.getBoundingClientRect=()=>rect(55-strip.scrollLeft,90);
@@ -198,6 +211,9 @@ describe("Folded drawer scroll and shortcut",()=>{
     fireEvent.keyDown(next,{key:"Tab",shiftKey:true});
     first.focus();
     expect(strip.scrollLeft).toBeLessThanOrEqual(0);
+    fireEvent.click(next.querySelector(".sp-folder-pill")!);
+    expect(next.getAttribute("aria-pressed")).toBe("true");
+    expect(onNavigate).not.toHaveBeenCalled();
   });
   it("retains the compact list offset and uses one assistant row",async()=>{
     const loaded=await loadPluginApp(app);

@@ -31,6 +31,39 @@ describe("BB phone layout",()=>{
     expect(screen.getByText("Wide navigation")).toBeTruthy();
     expect(screen.queryByRole("button",{name:"All destinations"})).toBeNull();
   });
+  it("can switch a desktop to one row without changing touch preferences or split navigation", async () => {
+    const v = await setup(false);
+    const appSlots = await loadPluginApp(app);
+    const section = appSlots.settingsSections.find(s => s.id === "phone-spacing")!;
+    renderSlot(section, {});
+    const control = screen.getByRole("switch", {name: "Compact desktop navigation"});
+    expect((control as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(control);
+    expect(localStorage.getItem("superpowers/desktop-shortcuts")).toBe("on");
+    expect(localStorage.getItem("superpowers/phone-composer")).toBeNull();
+    expect(screen.queryByText("Wide navigation")).toBeNull();
+    fireEvent.click(screen.getByRole("button", {name: "New chat"}), {metaKey:true});
+    expect(v.inspection.sidebarNavigationCalls).toEqual([{method:"activate", itemId:"nav-0", target:"split"}]);
+    fireEvent.click(screen.getByRole("button", {name: "All destinations"}));
+    fireEvent.change(screen.getByRole("searchbox"), {target:{value:"action 9"}});
+    fireEvent.keyDown(screen.getByRole("searchbox"), {key:"Enter"});
+    expect(v.inspection.sidebarNavigationCalls[1]).toMatchObject({method:"activate", itemId:"nav-9", target:"current"});
+    fireEvent.click(control);
+    expect(screen.getByText("Wide navigation")).toBeTruthy();
+    expect(screen.queryByRole("button", {name:"All destinations"})).toBeNull();
+  });
+  it("respects a saved desktop choice and never makes touch depend on that choice", async () => {
+    const key = "superpowers/desktop-shortcuts";
+    localStorage.setItem(key, "on");
+    const v = await setup(false);
+    expect(screen.getByRole("navigation", {name:"Shortcuts"}).hasAttribute("data-desktop")).toBe(true);
+    localStorage.removeItem(key);
+    fireEvent(window, new StorageEvent("storage", {key}));
+    expect(screen.getByText("Wide navigation")).toBeTruthy();
+    v.unmount();
+    await setup(true);
+    expect(screen.getByRole("navigation", {name:"Shortcuts"}).hasAttribute("data-desktop")).toBe(false);
+  });
   it("keeps one shortcut line and can reach other BB panels",async()=>{
     const v = await setup();
     expect(screen.getAllByRole("button")).toHaveLength(5);

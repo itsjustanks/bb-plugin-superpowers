@@ -4,9 +4,13 @@ Turn on **Expandable sub-agents** and select the number beside a parent chat to 
 
 When BB creates a provider continuation, Superpowers can show the latest session in the original sidebar position. Open **Sessions** to revisit earlier chats or show them separately. BB keeps each transcript and its original parent.
 
+## On desktop
+
+To fit more chats in the sidebar, choose Superpowers for Navigation and turn on **Compact desktop navigation** under **This device**. **Chat tools in desktop composer** adds message search and panel switching to wide chats. Both options are independent. Double-click to rename as usual.
+
 ## On a phone
 
-Tap the panel icon in the main composer to switch between open tabs or find a previous message. **Phone composer spacing** adjusts touch targets on the current device. Desktop keeps BB’s title and rename behaviour.
+Tap the panel icon in the main composer to switch between open tabs or find a previous message. Folder tabs keep full touch targets even when the labels and avatars get smaller. **Phone composer spacing** adjusts touch targets on the current device.
 
 ## Review finished work
 

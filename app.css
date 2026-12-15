@@ -93,7 +93,8 @@
 /* The tab strip fades an edge while there is more to scroll that way. The
  * fade is wide enough that a half-visible chip reads as "more this way". */
 .chat-tab-strip {
-  --chat-fade: 2.5rem;
+  --chat-fade: 10px;
+  container-type: inline-size;
   /* A tab scrolled into view stops clear of the fade, not under it. */
   scroll-padding-inline: var(--chat-fade);
 }
@@ -122,7 +123,40 @@
   );
 }
 
-/* Phone: the tabs and their icon buttons are 32px; an invisible 44px target sits around each. */
+/* Keep the whole height clickable without stretching the visible pill.
+   Leave enough space at either end for the fade and keyboard focus ring. */
+.sp-folder-target {
+  min-height: 32px;
+  min-width: 44px;
+  max-width: min(10rem, 100cqi - 20px);
+}
+.sp-folder-pill {
+  min-height: 24px;
+  padding: 3px 7px;
+  gap: 4px;
+  font-size: max(11px, .75rem);
+  line-height: 1.25;
+}
+.superpowers:not([data-phone]) .sp-folder-pill { gap: 3px; padding-inline: 6px; }
+.sp-tab-count {
+  min-width: max(16px, 1.4em);
+  height: max(16px, 1.4em);
+  padding-inline: 4px;
+  font-size: max(10px, .625rem);
+  line-height: 1;
+}
+.sp-folder-target:focus-visible .sp-folder-pill {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}
+@media (hover: hover) {
+  .sp-folder-target[aria-pressed="false"]:hover .sp-folder-pill {
+    background: var(--sidebar-accent);
+    color: var(--foreground);
+  }
+}
+
+/* Hit halos are only for standalone icons, never between neighbouring tabs. */
 @media (pointer: coarse) and (max-width: 767.98px) {
   .chat-tab-hit::before {
     content: "";
@@ -143,13 +177,14 @@
 
 /* Keep the list's search and edit controls outside the horizontally
    scrolling tabs. Phone controls take their own space, without hit halos. */
+.sp-list-head:has(.sp-strip) { padding-top: 2px; }
 .sp-strip {
   display: flex;
   align-items: center;
   min-width: 0;
   gap: 2px;
-  margin: 0 6px 5px;
-  padding-bottom: 5px;
+  margin: 0 6px 3px;
+  padding-bottom: 2px;
   border-bottom: 1px solid var(--sidebar-border);
 }
 .sp-strip-button {
@@ -162,6 +197,7 @@
   border-radius: 50%;
   cursor: pointer;
 }
+.sp-strip-button svg { max-width: 19px; max-height: 19px; }
 .sp-strip-button:hover, .sp-strip-button[aria-expanded="true"] {
   color: var(--foreground);
   background: var(--sidebar-accent);
@@ -297,6 +333,18 @@
   min-width: 0;
 }
 .superpowers [data-chat-row] > [data-chat-anchor] { flex: 1; min-width: 0; }
+/* The count and the title remain separate actions inside one selection. */
+.superpowers [data-chat-row]:has(> [data-chat-anchor][aria-current="page"]) {
+  border-radius: .5rem;
+  background: var(--sidebar-accent);
+}
+.superpowers [data-chat-row] > [data-chat-anchor][aria-current="page"],
+.superpowers [data-chat-row]:has(> [aria-current="page"]) > .sp-disclosure {
+  background: transparent;
+}
+.superpowers [data-chat-row]:has(> [aria-current="page"]) > .sp-disclosure:is(:hover,:focus-visible) {
+  background: color-mix(in srgb, var(--sidebar-foreground) 8%, transparent);
+}
 .sp-child-row { display: flex; align-items: center; min-width: 0; }
 .sp-child-row > .sp-child { min-height: 28px; }
 .sp-disclosure, .sp-archive-one {
@@ -324,13 +372,16 @@
   outline: 2px solid var(--ring);
   outline-offset: -3px;
 }
+:is(.sp-children-dialog, .sp-nav-drawer) input[type="search"]:focus-visible {
+  box-shadow: none;
+  outline-offset: -1px;
+}
 .sp-assistant {
   margin: 0 .375rem;
-  padding: .375rem 0;
+  padding: .1875rem 0;
   border-bottom: 1px solid var(--sidebar-border);
 }
 .sp-assistant [data-chat-row] { background: var(--sidebar); border-radius: .75rem; }
-.sp-assistant [data-chat-row]:has([aria-current="page"]) { background: var(--sidebar-accent); }
 .sp-assistant [data-chat-anchor]:hover { background-color: color-mix(in srgb, var(--sidebar-foreground) 5%, transparent); }
 .sp-child-bar > button { white-space: nowrap; flex: none; cursor: pointer; min-width: 0; }
 .sp-child-bar > .sp-return-parent { flex: 0 1 auto; justify-content: flex-start; }
@@ -424,16 +475,12 @@
 .superpowers[data-phone] [data-chat-anchor] { min-height: 44px; }
 .superpowers[data-phone] .sp-child { font-size: .8125rem; }
 .superpowers[data-phone] :is(.sp-archive-one, .sp-disclosure, .sp-strip-button, .chat-to-top) { min-width: 44px; min-height: 44px; }
-.superpowers[data-phone] .sp-strip { margin-bottom: 2px; padding-bottom: 3px; }
-.superpowers[data-phone] .sp-strip .chat-tab-strip { min-height: 44px; }
-.superpowers[data-phone] .chat-tab-strip {
-  --chat-fade: 10px;
-  container-type: inline-size;
-}
-.superpowers[data-phone] .chat-tab-strip .chat-tab-hit[aria-pressed] {
-  max-width: min(10rem, 100cqi - 12px);
-  padding-inline: min(.75rem, 12px);
-}
+.superpowers[data-phone] .sp-list-head:has(.sp-strip) { padding-top: 0; }
+.superpowers[data-phone] .sp-strip { margin-bottom: 2px; padding-bottom: 0; }
+.superpowers[data-phone] .sp-folder-target { min-height: 44px; }
+.superpowers[data-phone] .sp-folder-pill { min-height: 26px; }
+.superpowers[data-phone] .chat-tab-strip .chat-tab-hit-square { width: 44px; height: 44px; }
+.superpowers[data-phone] .chat-tab-strip .chat-tab-hit-square::before { content: none; }
 .superpowers[data-phone] .sp-child-row[data-archive-action] > [data-chat-quick-actions],
 .superpowers[data-phone] :is([data-chat-row], .sp-child-row):has(> .sp-disclosure) > [data-chat-quick-actions] { right: 46px; }
 .superpowers[data-phone] input[type="search"] { min-height: 40px; font-size: max(16px, 1rem); }
@@ -443,7 +490,7 @@
 
 /* A single horizontal row frees the drawer for chats. The More drawer
    includes every destination, with the order and badges supplied by BB. */
-.sp-phone-nav { container-type: inline-size; min-width: 0; padding: 2px .375rem; border-bottom: 1px solid var(--sidebar-border); }
+.sp-phone-nav { container-type: inline-size; min-width: 0; padding: 0 .375rem; border-bottom: 1px solid var(--sidebar-border); }
 .sp-nav-line { display: flex; align-items: center; gap: 3px; }
 .sp-nav-button {
   display: inline-flex;
@@ -506,6 +553,18 @@
 .sp-app-search { padding: .375rem .5rem .5rem; }
 .sp-app-search input { font-size: max(16px, 1rem); min-height: 44px; }
 .sp-nav-device { border-top: 1px solid var(--border); padding: .5rem .75rem; margin-top: .5rem; }
+.sp-phone-nav[data-desktop] { padding: 4px 8px; }
+.sp-phone-nav[data-desktop] .sp-nav-button {
+  min-width: 32px;
+  min-height: clamp(32px, 2rem, 44px);
+  font-size: .8125rem;
+  border-radius: .5rem;
+}
+.sp-phone-nav[data-desktop] .sp-nav-button:not([data-mode="create"]) { width: clamp(32px, 2rem, 44px); }
+.sp-phone-nav[data-desktop] .sp-nav-button svg { width: min(1rem, 21px); height: min(1rem, 21px); }
+.sp-phone-nav[data-desktop] .sp-nav-dot { top: 3px; right: 3px; }
+.sp-nav-drawer[data-desktop] .sp-nav-button { min-height: 36px; gap: .625rem; }
+.sp-nav-drawer[data-desktop] .sp-app-search input { font-size: .875rem; min-height: 36px; }
 .sp-phone-bottom {
   flex: none;
   justify-content: flex-end;
@@ -549,6 +608,10 @@
 @container (max-width: 278px) or (max-width: 15.5rem) {
   .sp-nav-line .sp-new-text { display: none; }
   .sp-nav-line .sp-nav-button[data-mode="create"] { justify-content: center; }
+}
+@container (min-width: 218px) and (min-width: 13.5rem) {
+  .sp-phone-nav[data-desktop] .sp-new-text { display: block; }
+  .sp-phone-nav[data-desktop] .sp-nav-button[data-mode="create"] { justify-content: flex-start; }
 }
 @container (max-width: 232px) {
   .sp-nav-button[data-mode="quick"]:nth-of-type(n+4) { display: none; }
@@ -736,10 +799,22 @@
 }
 .sp-duo-tools svg { width: max(18px, 1.1rem); height: max(18px, 1.1rem); }
 .sp-duo-tools button[data-tool="messages"] { display: none; }
+.sp-duo-tools[data-desktop] button[data-tool="messages"] {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .5rem;
+}
+.sp-duo-tools[data-desktop] svg { width: 1.125rem; height: 1.125rem; }
 @container duo-model (min-width: 328px) and (min-width: 20rem) {
   .sp-duo-tools button[data-tool="messages"] { display: grid; }
 }
 .sp-duo-dialog { gap: 0; }
+.sp-duo-dialog[data-desktop] :is(.sp-child-find input, .sp-duo-items > button, .sp-duo-hide) {
+  font-size: .875rem;
+  min-height: 36px;
+}
+.sp-duo-dialog[data-desktop] .sp-duo-items > button { padding-block: .5rem; }
 .sp-duo-dialog:not([data-bb-portaled-overlay]) { position: relative; }
 .sp-duo-dismiss {
   position: absolute;
@@ -755,15 +830,26 @@
 .sp-duo-dismiss:hover { background: var(--muted); color: var(--foreground); }
 .sp-duo-title { flex: none; min-height: 52px; padding: .9rem 3rem .65rem 1rem; text-align: start; }
 .sp-duo-segments {
+  position: relative;
+  isolation: isolate;
   flex: none;
   display: flex;
-  background: var(--muted);
-  padding: 3px;
-  margin: 0 .75rem .5rem;
-  border-radius: .8rem;
+  padding-inline: 3px;
+  margin: 0 .75rem .25rem;
   gap: 2px;
 }
+.sp-duo-segments::before,
+.sp-duo-segments button[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 4px 0;
+  background: var(--muted);
+  border-radius: .75rem;
+}
 .sp-duo-segments button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -771,17 +857,27 @@
   min-width: 0;
   flex: 1;
   min-height: 44px;
+  padding: 10px 4px;
   border-radius: .625rem;
   color: var(--muted-foreground);
-  font-size: .875rem;
+  font-size: max(12px, .8125rem);
+  line-height: 1.25;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
-.sp-duo-segments button[aria-pressed="true"] {
-  color: var(--foreground);
+.sp-duo-segments button[aria-pressed="true"] { color: var(--foreground); }
+.sp-duo-segments button[aria-pressed="true"]::before {
+  inset-block: 7px;
+  border-radius: .5625rem;
   background: var(--background);
   box-shadow: 0 1px 3px #0001, 0 0 0 1px #00000008;
 }
-.sp-duo-segments button span { font-variant-numeric: tabular-nums; color: var(--muted-foreground); font-size: .8rem; }
+.sp-duo-segments button span { font-variant-numeric: tabular-nums; color: var(--muted-foreground); font-size: .9em; }
+@media (forced-colors: active) {
+  .sp-duo-segments button[aria-pressed="true"], .sp-folder-target[aria-pressed="true"] {
+    text-decoration: underline;
+  }
+}
 .sp-duo-dialog button { cursor: pointer; touch-action: manipulation; }
 .sp-duo-items {
   display: block;
@@ -826,7 +922,15 @@
   -webkit-line-clamp: 2;
 }
 .sp-duo-label small { font-size: .8rem; color: var(--muted-foreground); }
-.sp-duo-label strong { margin-inline-start: .625rem; color: var(--foreground); font-weight: 500; }
+.sp-duo-label strong {
+  margin-inline-start: .5rem;
+  padding: .0625rem .375rem;
+  border-radius: 999px;
+  color: var(--foreground);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: .875em;
+  font-weight: 500;
+}
 .sp-duo-items > p { padding: .75rem; font-size: .875rem; color: var(--muted-foreground); }
 .sp-duo-dialog .sp-child-find { padding: 0 .75rem .5rem; }
 .sp-duo-dialog .sp-child-find input { font-size: max(16px, 1rem); min-height: 44px; }
@@ -884,32 +988,60 @@
   .sp-setup-actions button { flex: 1 0 100%; }
 }
 
-/* Use BB’s device scale for titles. Cap decorative sizes so they leave the
-   name and status readable on a narrow drawer at large text sizes. */
-.superpowers[data-phone] .sp-roomy {
+/* One avatar column for the assistant and chats. Scaling the type should
+   leave room for names even in a narrow drawer or desktop sidebar. */
+.superpowers {
+  --sp-avatar: clamp(28px, 2rem, 36px);
+  --sp-small-avatar: clamp(18px, 1.25rem, 22px);
+  --sp-avatar-gap: min(.5625rem, 10px);
+}
+.superpowers .sp-roomy {
   container: sp-chat / inline-size;
+  gap: var(--sp-avatar-gap);
+  padding: 5px min(.5rem, 9px);
+}
+.superpowers[data-phone] .sp-roomy {
   font-size: max(13.5px, .84375rem);
-  gap: min(.75rem, 12px);
-  padding: min(.5rem, 9px);
+  padding-block: 6px;
+}
+@media (max-width: 480px) {
+  .superpowers[data-phone] {
+    --sp-avatar: clamp(28px, 1.875rem, 32px);
+    --sp-small-avatar: clamp(18px, 1.125rem, 20px);
+    --sp-avatar-gap: 8px;
+  }
+  .superpowers[data-phone] .sp-roomy { padding-block: 4px; }
+  .superpowers[data-phone] .sp-assistant { padding-block: 3px; }
 }
 .superpowers[data-phone] .sp-compact {
   font-size: max(13px, .8125rem);
   column-gap: min(.5rem, 8px);
   padding-inline: min(.5rem, 9px);
 }
-.superpowers[data-phone] [data-sp-avatar="md"] {
-  max-width: 42px;
-  max-height: 42px;
-  font-size: min(.875rem, 18px);
+/* At high UI Scale an intrinsic icon can otherwise size the grid track
+   past its circle, pushing both initials and icons below centre. */
+.superpowers [data-sp-avatar] {
+  grid-template: 100% / 100%;
+  line-height: 1;
 }
-.superpowers[data-phone] [data-sp-avatar="sm"] { max-width: 28px; max-height: 28px; }
-.superpowers[data-phone] [data-sp-avatar] > svg { max-width: 24px; max-height: 24px; }
-.superpowers[data-phone] [data-sp-avatar] [data-lane] { max-width: 18px; max-height: 18px; }
-.superpowers[data-phone] [data-sp-avatar="sm"] [data-lane] { max-width: 12px; max-height: 12px; }
-.superpowers[data-phone] [data-sp-avatar] .chat-lane-dot { max-width: 10px; max-height: 10px; }
-.superpowers[data-phone] .sp-identity { gap: min(.375rem, 6px); }
-.superpowers[data-phone] .sp-location { gap: min(.375rem, 6px); height: min(1rem, 22px); }
-.superpowers[data-phone] :is(.sp-location, .sp-identity, .sp-compact-info) svg {
+.superpowers [data-sp-avatar="md"] {
+  width: var(--sp-avatar);
+  height: var(--sp-avatar);
+  font-size: clamp(11px, .8125rem, 14px);
+}
+.superpowers [data-sp-avatar="sm"] { width: var(--sp-small-avatar); height: var(--sp-small-avatar); }
+.superpowers [data-sp-avatar] > svg { max-width: 58%; max-height: 58%; }
+.superpowers [data-sp-avatar] [data-lane] {
+  width: 13px;
+  height: 13px;
+  right: -2px;
+  bottom: -2px;
+}
+.superpowers [data-sp-avatar="sm"] [data-lane] { width: 10px; height: 10px; }
+.superpowers [data-sp-avatar] .chat-lane-dot { width: 55%; height: 55%; }
+.superpowers .sp-identity { gap: min(.375rem, 6px); }
+.superpowers .sp-location { gap: min(.375rem, 6px); height: min(1rem, 22px); }
+.superpowers :is(.sp-location, .sp-identity, .sp-compact-info) svg {
   max-width: 15px;
   max-height: 15px;
 }
@@ -927,7 +1059,7 @@
   .superpowers[data-phone] .sp-compact-info[data-urgent] {
     max-width: 100%;
     flex-basis: 100%;
-    padding-inline-start: calc(min(1.25rem, 28px) + min(.5rem, 8px));
+    padding-inline-start: calc(var(--sp-small-avatar) + min(.5rem, 8px));
   }
 }
 

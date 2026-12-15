@@ -4,14 +4,14 @@ Find the active conversation when several agents share a project. Expand child t
 
 ![Superpowers showing one assistant and three children under Checkout review](screenshots/threads.png)
 
-The screenshots use fictional chats in a test window with BB styles. The assistant, main chat, provider labels and compact search are optional.
+The screenshots use fictional chats in a test window with BB styles. This example has compact desktop navigation and Chat tools turned on under **This device**.
 
 ## Get started
 
 Use BB 0.52.0 or later and a recent Node.js installation. The source build was checked with Node 24 and the locked BB plugin SDK. You do not need a separate account or an API key. Keep BB’s Automations plugin enabled if you want to review children for archive.
 
 1. Extract the source in a folder you plan to keep. In that folder, run `npm ci`, then `bb plugin build` and `bb plugin install .`.
-2. Open **Settings → Plugins → Superpowers → Sidebar setup**. Choose **Open Appearance** and set **Sidebar thread list** to **Superpowers**. For touch shortcuts, choose **Superpowers** under **Navigation** too. Return to setup and select **Refresh** to check both choices.
+2. Open **Settings → Plugins → Superpowers → Sidebar setup**. Choose **Open Appearance** and set **Sidebar thread list** to **Superpowers**. For one-line shortcuts, choose **Superpowers** under **Navigation** too. Return to setup and select **Refresh** to check both choices.
 3. In Superpowers settings, enable **Expandable sub-agents** and leave **Fold sub-agents into their parent chat** on. You can now expand a branch by its count. If you prefer a flat list, turn folding off.
 4. To match the example, turn on **Main chats**, **Child chat providers** and **Search button**. Choose **Alphabetical pins** if you prefer title order. You can change these choices independently.
 
@@ -42,11 +42,22 @@ Superpowers recognizes new user-started cross-provider handoffs while loaded. It
 
 This is a sidebar view. BB owns each transcript, pin, provider session and parent relationship. Other lists and clients can show the original threads separately. The plugin keeps up to 400 pairs of IDs and their grouping choices. Grouping stores no message text. There is no history import on startup. A session stays protected from this plugin’s archive action until you separate it or BB confirms that every linked peer has already been archived.
 
+## Make room for more chats on desktop
+
+Double-click a chat or child title to rename it in place. Enter saves and Escape cancels. BB still handles the title above the conversation.
+
+In **Settings → Plugins → Superpowers → This device**, desktop users have two independent options. Both start off.
+
+- **Compact desktop navigation** puts New and your first three visible destinations on one line. Choose **…** to search every destination. Hold Command or Control when opening one to request a split. This option needs **Superpowers** selected for **Navigation** in Appearance. Turn it off to restore BB’s Top list.
+- **Chat tools in desktop composer** adds a chat search icon beside the model controls in a wide main composer. It opens **Messages** with the search field focused. Type to filter the previews and press Enter to jump, or choose **Panel tabs** to switch panels. A narrow split hides the shortcut until there is room again.
+
 ## Fold, unfold or work side by side
 
 ![The related thread picker on a wide touch screen](screenshots/thread-picker.png)
 
-Choose **Superpowers** under **Settings → Appearance → Navigation** as well as the thread list. On phones, the standard BB sidebar opens with a single row of shortcuts. Tap **…** for all destinations, including hidden ones. **Customize** uses BB’s own ordering. On a short landscape touch screen, you keep those shortcuts even when BB shows the sidebar beside the conversation. Desktop retains BB’s Top list and native double-click rename.
+Choose **Superpowers** under **Settings → Appearance → Navigation** as well as the thread list. On phones, the standard BB sidebar opens with a single row of shortcuts. Tap **…** for all destinations, including hidden ones. **Customize** uses BB’s own ordering. On a short landscape touch screen, you keep those shortcuts even when BB shows the sidebar beside the conversation.
+
+Folder labels fit inside 44-pixel touch targets. Small touch windows use smaller chat and assistant avatars. Swipe the folders sideways when there are more, or use Tab to reveal each folder without moving the conversation list.
 
 On a touch screen, tap the branch count next to the title to see related threads. A blue ring means work is underway. It stays still with reduced motion. An amber dot means a thread needs attention. The picker also offers parent navigation and provider history when available. **Review for archive** opens the normal checklist. If the pane is too narrow or BB changes its header, look for the original row below the title.
 
@@ -80,7 +91,7 @@ Keep BB’s **Automations** plugin enabled for archive review. If Superpowers ca
 
 Folders, history, row preferences and main-chat choices use the Superpowers plugin namespace. A fresh install starts with its own layout. It does not copy another plugin’s settings or folders. Native pins, parent links, history and archives belong to BB and apply to all lists.
 
-In Appearance, choose your previous thread list and navigation to switch back. If you were using Chat Sidebar, its own folders are still there. The header bar and phone spacing have their own switches. Disabling Superpowers removes both. Chat Sidebar can stay installed alongside Superpowers. Superpowers adds no provider, memory, skill library, cloud service or scheduled cleanup.
+In Appearance, choose your previous thread list and navigation to switch back. If you were using Chat Sidebar, its own folders are still there. The settings under **This device** use local browser storage. They do not sync to other devices. Chat Sidebar can stay installed alongside Superpowers. Superpowers adds no provider, memory, skill library, cloud service or scheduled cleanup.
 
 ## Development
 

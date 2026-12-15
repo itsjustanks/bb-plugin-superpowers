@@ -11,7 +11,7 @@ import {
 import { useTouchLayout } from "@/hooks/use-touch-layout";
 import { usePickerNavigation } from "@/hooks/use-picker-navigation";
 import { usePortalScopeProps } from "@/lib/portal-scope";
-import { usePhoneSpacing } from "./phone-spacing";
+import { useChatTools } from "./device-settings";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
@@ -22,7 +22,7 @@ const batch = 30;
 // Keep measurements scoped to the owning app composer. BB can request
 // "narrow" and change the real layout with a container query, leaving the
 // collapsed attribute in place even when the editor spans the full width.
-function watchPlacement(shell: HTMLElement, place: (node: HTMLElement | null) => void) {
+function watchPlacement(shell: HTMLElement, desktop: boolean, place: (node: HTMLElement | null) => void) {
   let measured: HTMLElement | null = null;
   const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refresh);
   function refresh() {
@@ -45,6 +45,13 @@ function watchPlacement(shell: HTMLElement, place: (node: HTMLElement | null) =>
       resize?.disconnect();
       if (model) resize?.observe(model);
       measured = model;
+    }
+    // Keep desktop split panes and the draft field untouched when BB has
+    // no room alongside the model and effort controls.
+    if (desktop) {
+      const room = Math.max(300, 18 * (parseFloat(getComputedStyle(shell).fontSize) || 16));
+      place(model && !box.hasAttribute("data-promptbox-compact") && model.clientWidth >= room ? model : null);
+      return;
     }
     if (box.hasAttribute("data-promptbox-compact") || (box.hasAttribute("data-promptbox-collapsed") &&
         (!model || getComputedStyle(model).display === "none"))) {
@@ -78,16 +85,16 @@ function watchPlacement(shell: HTMLElement, place: (node: HTMLElement | null) =>
 
 export function DuoTools() {
   const touch = useTouchLayout();
-  const enabled = usePhoneSpacing();
-  return touch && enabled ? <BoundTools /> : null;
+  const enabled = useChatTools(touch);
+  return enabled ? <BoundTools desktop={!touch} /> : null;
 }
 
-function BoundTools() {
+function BoundTools({ desktop }: { desktop: boolean }) {
   const { scope } = useComposer();
-  return scope.kind === "thread" ? <Tools key={scope.threadId} threadId={scope.threadId} /> : null;
+  return scope.kind === "thread" ? <Tools key={scope.threadId} threadId={scope.threadId} desktop={desktop} /> : null;
 }
 
-function Tools({ threadId }: { threadId: string }) {
+function Tools({ threadId, desktop }: { threadId: string; desktop: boolean }) {
   const marker = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const buttons = useRef<HTMLSpanElement>(null);
@@ -98,11 +105,11 @@ function Tools({ threadId }: { threadId: string }) {
   useLayoutEffect(() => {
     const shell = marker.current?.closest<HTMLElement>("[data-app-composer]");
     if (!shell || typeof MutationObserver === "undefined") return;
-    return watchPlacement(shell, next => {
+    return watchPlacement(shell, desktop, next => {
       setTarget(next);
       if (!next) setView(null);
     });
-  }, []);
+  }, [desktop]);
 
   const restore = () => {
     const root = buttons.current;
@@ -129,27 +136,33 @@ function Tools({ threadId }: { threadId: string }) {
       }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {id === "tabs" ? <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16m3.5-11h.1m-.1 4h.1"/></>
-          : <path d="M4 6h.1M4 12h.1M4 18h.1M9 6h11M9 12h11M9 18h7"/>}
+        {id === "tabs" ? <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16m3.5-11h.1m-.1 4h.1"/></> :
+          <><path d="M9 17H7l-4 4V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2M7 8h5"/>
+            <circle cx="15.5" cy="14.5" r="4.5"/><path d="m19 18 3 3"/></>}
       </svg>
     </button>;
   }
   return <>
     <span hidden ref={marker} />
-    {target && createPortal(<span {...scope} data-sp-tools-root=""><span ref={buttons} className="sp-duo-tools">
-      {shortcut("messages", "Jump to message")}
-      {shortcut("tabs", "Right panel tabs and messages")}
-    </span></span>, target)}
-    {target && view && <ToolsDialog threadId={threadId} view={view} change={setView}
+    {target && createPortal(
+      <span {...scope} data-sp-tools-root="" style={desktop ? { flex: "none", order: 99 } : undefined}>
+        <span ref={buttons} className="sp-duo-tools" data-desktop={desktop || undefined}>
+          {shortcut("messages", desktop ? "Chat tools — search messages and switch panel tabs" : "Jump to message")}
+          {!desktop && shortcut("tabs", "Right panel tabs and messages")}
+        </span>
+      </span>, target)}
+    {target && view && <ToolsDialog threadId={threadId} view={view} change={setView} desktop={desktop}
       dismiss={close} leave={() => { trigger.current = null; setView(null); }} restore={restore} />}
   </>;
 }
 
-function ToolsDialog({ threadId, view, change, dismiss, leave, restore }: {
+function ToolsDialog({ threadId, view, change, dismiss, leave, restore, desktop }: {
+  desktop: boolean;
   threadId: string; view: View; change: (next: View) => void;
   dismiss: () => void; leave: () => void; restore: () => void;
 }) {
   const tabs = usePanelTabs();
+  const dialog = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const choose = (next: View) => {
     if (view === next) return;
@@ -157,7 +170,12 @@ function ToolsDialog({ threadId, view, change, dismiss, leave, restore }: {
     change(next);
   };
   return <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
-    <DialogContent hideCloseButton className="sp-children-dialog sp-duo-dialog gap-0 p-0"
+    <DialogContent ref={dialog} hideCloseButton className="sp-children-dialog sp-duo-dialog gap-0 p-0"
+      data-desktop={desktop || undefined}
+      onOpenAutoFocus={event => {
+        const search = desktop && dialog.current?.querySelector<HTMLInputElement>('input[type="search"]');
+        if (search) { event.preventDefault(); search.focus(); }
+      }}
       onEscapeKeyDown={e => {
         if (e.isComposing) { e.preventDefault(); return; }
         if (query) { e.preventDefault(); setQuery(""); }

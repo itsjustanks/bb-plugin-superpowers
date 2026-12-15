@@ -15,16 +15,15 @@ import { useFolderDnd, useFolders } from "./folders-context";
 import { SortableBlock } from "./sortable-block";
 
 // Move only the strip. A full scrollIntoView can move the chat list
-// behind the sticky header. Leave room for the fade on touch layouts.
-function revealFolder(strip: HTMLElement, tab: HTMLElement, compact: boolean) {
+// behind the sticky header. Leave room for the fade at either edge.
+function revealFolder(strip: HTMLElement, tab: HTMLElement) {
   const item = tab.getBoundingClientRect(), edge = strip.getBoundingClientRect();
   if (!edge.width || !item.width) return;
-  const inset = compact ? Math.min(12, Math.max(0, (edge.width - item.width) / 2)) : 0;
-  const gap = compact ? inset : 6;
+  const inset = Math.min(12, Math.max(0, (edge.width - item.width) / 2));
   if (item.left < edge.left + inset || item.width > edge.width)
-    strip.scrollLeft = Math.max(0, strip.scrollLeft + item.left - edge.left - gap);
+    strip.scrollLeft = Math.max(0, strip.scrollLeft + item.left - edge.left - inset);
   else if (item.right > edge.right - inset)
-    strip.scrollLeft += item.right - edge.right + gap;
+    strip.scrollLeft += item.right - edge.right + inset;
 }
 
 export function FolderTabs({
@@ -92,8 +91,8 @@ export function FolderTabs({
     const tab = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!strip || !tab) return;
     const reveal = () => {
-      const focused = compact ? strip.querySelector<HTMLElement>("button:focus-visible") : null;
-      revealFolder(strip, focused ?? tab, compact);
+      const focused = strip.querySelector<HTMLElement>("button:focus-visible");
+      revealFolder(strip, focused ?? tab);
     };
     reveal();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
@@ -115,16 +114,16 @@ export function FolderTabs({
   const strip = (
     <nav
       ref={stripRef}
-      onFocus={compact ? event => {
+      onFocus={event => {
         const tab = event.target;
-        if (tab.matches("button:focus-visible")) revealFolder(event.currentTarget, tab, true);
-      } : undefined}
+        if (tab.matches("button:focus-visible")) revealFolder(event.currentTarget, tab);
+      }}
       aria-label={t("folder.tabs")}
       data-fade-start={overflow.start || undefined}
       data-fade-end={overflow.end || undefined}
       className={cn(
-        "chat-tab-strip flex min-w-0 gap-1.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        leading ? "flex-1 items-center px-1 py-1" : "px-2 pb-2 pt-1.5",
+        "chat-tab-strip flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        leading ? "flex-1 px-0.5" : "px-2 pb-1",
       )}
     >
       <DndContext {...dnd.dndContextProps}>
@@ -137,7 +136,7 @@ export function FolderTabs({
               key={block.entryId}
               id={block.entryId}
               fixed={block.entryId === "all"}
-              className="flex shrink-0 gap-1.5 rounded-full"
+              className="flex shrink-0 items-center gap-1 rounded-full"
             >
               {block.folders.map((folder) => {
                 const selected = folder.id === active;
@@ -147,36 +146,36 @@ export function FolderTabs({
                       type="button"
                       aria-pressed={selected}
                       onClick={() => onSelect(folder.id)}
-                      className={cn(
-                        "chat-tab-hit relative flex h-6 max-w-40 shrink-0 cursor-pointer select-none items-center gap-1.5 rounded-full px-2.5 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:pointer-coarse:h-8 max-md:pointer-coarse:px-3",
-                        selected
-                          ? "bg-foreground text-background"
-                          : "bg-sidebar-accent/70 text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
-                      )}
+                      className="sp-folder-target flex shrink-0 cursor-pointer select-none items-center rounded-full outline-none"
                     >
-                      {folder.lane !== null ? (
-                        <span
-                          data-lane={folder.lane}
-                          aria-hidden="true"
-                          className="chat-lane-dot size-1.5 shrink-0 rounded-full"
-                        />
-                      ) : null}
-                      <span className="truncate">{label(folder)}</span>
-                      {folder.lane !== null ? (
-                        <span className="sr-only">
-                          {`, ${t(folder.lane === "attention" ? "folder.hasWaiting" : "folder.hasWorking")}`}
-                        </span>
-                      ) : null}
-                      {folder.badge > 0 ? (
-                        <span
-                          className={cn(
-                            "flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums max-md:pointer-coarse:h-5 max-md:pointer-coarse:min-w-5 max-md:pointer-coarse:text-[11px]",
-                            selected ? "bg-background text-foreground" : "bg-muted-foreground/20",
-                          )}
-                        >
-                          {folder.badge}
-                        </span>
-                      ) : null}
+                      <span className={cn(
+                        "sp-folder-pill flex min-w-0 flex-1 items-center justify-center rounded-full transition-colors",
+                        selected ? "bg-foreground text-background" : "bg-sidebar-accent/70 text-muted-foreground",
+                      )}>
+                        {folder.lane !== null ? (
+                          <span
+                            data-lane={folder.lane}
+                            aria-hidden="true"
+                            className="chat-lane-dot size-[5px] shrink-0 rounded-full"
+                          />
+                        ) : null}
+                        <span className="truncate">{label(folder)}</span>
+                        {folder.lane !== null ? (
+                          <span className="sr-only">
+                            {`, ${t(folder.lane === "attention" ? "folder.hasWaiting" : "folder.hasWorking")}`}
+                          </span>
+                        ) : null}
+                        {folder.badge > 0 ? (
+                          <span
+                            className={cn(
+                              "sp-tab-count flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums",
+                              selected ? "bg-background text-foreground" : "bg-muted-foreground/20",
+                            )}
+                          >
+                            {folder.badge}
+                          </span>
+                        ) : null}
+                      </span>
                     </button>
                   </FolderMenu>
                 );

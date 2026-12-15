@@ -5,7 +5,8 @@ import { SidebarSetup } from "./components/sidebar-setup";
 import { DuoTools } from "./components/duo-tools";
 import { ChildArchiveBar } from "./components/child-archive";
 import { AdaptiveNavigation } from "./components/phone-navigation";
-import { mountPhoneSpacing, PhoneComposerSetting } from "./components/phone-spacing";
+import { DeviceSettings } from "./components/device-settings";
+import { mountPhoneSpacing } from "./components/phone-spacing";
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 
 import { ChatList } from "./components/chat-list";
@@ -14,8 +15,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
-  // Bare banners are scoped to one composer. A normal action would use a
-  // slot on desktop even if its component returned null.
+  // Bare banners take no space while the device shortcut is off.
   app.composer.customize({
     id: "duo-tools",
     scopes: ["thread"],
@@ -28,13 +28,13 @@ export default definePluginApp((app) => {
   });
   app.slots.settingsSection({
     id: "phone-spacing", title: "This device",
-    description: "Enlarge touch targets and reach panel tabs and message previews from the composer. UI Scale stays independent.",
-    component: PhoneComposerSetting,
+    description: "Compact navigation needs Superpowers selected in Appearance. Chat tools opens message search and panel tabs. Phone spacing also enlarges touch targets.",
+    component: DeviceSettings,
   });
   app.slots.experimental_sidebarNavigation({
     id: "adaptive",
     title: "Superpowers",
-    description: "Quick access on phones and short touch windows. BB’s Top list on desktop.",
+    description: "One row of shortcuts on touch screens. On desktop, choose BB’s Top list or compact shortcuts in Superpowers settings.",
     placement: "list",
     component: AdaptiveNavigation,
   });

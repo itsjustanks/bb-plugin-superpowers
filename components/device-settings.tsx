@@ -1,0 +1,37 @@
+import { useSyncExternalStore } from "react";
+import { desktopChatTools, desktopShortcuts, phoneSpacing } from "@/lib/device-toggle";
+
+type Toggle = typeof phoneSpacing;
+
+function useDeviceToggle(toggle: Toggle) {
+  return useSyncExternalStore(toggle.subscribe, toggle.get, toggle.defaultValue);
+}
+
+export function useDesktopShortcuts() {
+  return useDeviceToggle(desktopShortcuts);
+}
+
+export function useChatTools(touch: boolean) {
+  return useDeviceToggle(touch ? phoneSpacing : desktopChatTools);
+}
+
+function DeviceSwitch({ toggle, label }: { toggle: Toggle; label: string }) {
+  const active = useDeviceToggle(toggle);
+  return <label className="sp-phone-choice">
+    <input type="checkbox" role="switch" checked={active}
+      onChange={event => toggle.set(event.currentTarget.checked)} />
+    {label}
+  </label>;
+}
+
+export function PhoneComposerSetting() {
+  return <DeviceSwitch toggle={phoneSpacing} label="Phone composer spacing" />;
+}
+
+export function DeviceSettings() {
+  return <div className="flex flex-col items-start">
+    <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
+    <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
+    <PhoneComposerSetting />
+  </div>;
+}
