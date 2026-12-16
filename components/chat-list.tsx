@@ -47,7 +47,8 @@ import { searchChats } from "@/lib/search";
 import { ArchivedHits } from "./archived-hits";
 import { BackToTop } from "./back-to-top";
 import { ChatProvider, useChat } from "./chat-context";
-import { AssistantSettings, useAssistant } from "./assistant-settings";
+import { AssistantSettings, useAssistants } from "./assistant-settings";
+import { useInboxCounts } from "./assistant-inbox";
 import { useAssistantRoster } from "@/hooks/use-assistant-rules";
 import { defaultProfile } from "@/lib/assistant";
 import { laneOf } from "@/lib/status";
@@ -200,9 +201,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
 
   const sessionGrouping = settings.groupProviderSwitches && settings.foldChildren;
   const { projected } = useProviderSessions(threads, sessionGrouping);
-  const assistantTools = useAssistant(settings.assistantThreadId);
+  const { ids: shortcuts, profiles, controller } = useAssistants(settings.assistantThreadId);
+  const inboxCounts = useInboxCounts(shortcuts);
+  const [manageShortcuts, setManageShortcuts] = useState(false);
   const roster = useAssistantRoster();
-  const profile = assistantTools.state?.profile ?? defaultProfile;
   const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement } | null>(null);
   const restoreAssistantFocus = () => {
     if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
@@ -270,19 +272,33 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
 
   const needle = query.trim().toLocaleLowerCase();
   const messageSearch = useMessageSearch(query);
-  const assistantRow = useMemo(() => settings.assistantThreadId && status === "ready"
-    ? chats.find(chat => sessionIds(chat.thread).includes(settings.assistantThreadId) && !chat.thread.isHidden &&
-        !chat.thread.isArchived && !chat.thread.parentThreadId && !chat.thread.lifecycleOwnerThreadId)
-    : undefined, [chats, settings.assistantThreadId, status]);
-  // Match either name and keep the same BB identity, including after a handoff.
+  // Match the saved session first. A provider continuation shares one tile
+  // with its earlier sessions, but each chat keeps its own settings.
+  const assistants = useMemo(() => {
+    const eligible = new Map<string, Chat>();
+    if (status === "ready" && shortcuts.length) for (const chat of chats) {
+      const t = chat.thread;
+      if (!t.isHidden && !t.isArchived && !t.parentThreadId && !t.lifecycleOwnerThreadId)
+        for (const id of sessionIds(t)) eligible.set(id, chat);
+    }
+    const rows = new Map<string, { chat: Chat; shortcut: string; profile: typeof defaultProfile }>();
+    for (const shortcut of shortcuts) {
+      const chat = eligible.get(shortcut);
+      if (chat && !rows.has(chat.thread.id)) rows.set(chat.thread.id,
+        { chat, shortcut, profile: profiles.get(shortcut)?.profile ?? defaultProfile });
+    }
+    return rows;
+  }, [chats, shortcuts, profiles, status]);
   const search = useMemo(() => needle
     ? searchChats(ordered, projects, needle, messageSearch.matches, currentFolder,
-        assistantRow && profile.name ? { id: assistantRow.thread.id, name: profile.name } : undefined)
-    : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistantRow, profile.name]);
-  const assistant = (profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen
-    ? assistantRow : undefined;
+        new Map([...assistants].map(([id, a]) => [id, a.profile.name])))
+    : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistants]);
+  const visibleAssistants = new Map([...assistants].filter(([, a]) =>
+    (a.profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen));
+  const multiple = visibleAssistants.size > 1;
+  const tiles = multiple && !manageShortcuts;
   const editing = editor && (editor.shortcut
-    ? editor.shortcut === settings.assistantThreadId && assistantRow?.thread.id === editor.id ? assistantRow : null
+    ? assistants.get(editor.id)?.shortcut === editor.shortcut ? assistants.get(editor.id)?.chat : null
     : chats.find(row => row.thread.id === editor.id && !row.thread.isHidden && !row.thread.isArchived && !row.thread.parentThreadId));
   useEffect(() => {
     if (editor && !editing) setEditor(null);
@@ -297,7 +313,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       .sort((a,b) => Number(!!b.role) - Number(!!a.role) || Number(b.pinned) - Number(a.pinned) || a.title.localeCompare(b.title));
   }, [editorId, threads, projects, roster]);
   const matched = search?.rows ?? (archiveMode ? archivedChats : ordered).filter(chat =>
-    chat.thread.id !== assistant?.thread.id && (archiveMode || !currentFolder || currentFolder.matches(chat)),
+    !visibleAssistants.has(chat.thread.id) && (archiveMode || !currentFolder || currentFolder.matches(chat)),
   );
   // Quiet old chats hide behind one button; search and Attention see all.
   const cutoff = settings.hideQuietAfterDays > 0 ? now - settings.hideQuietAfterDays * DAY : null;
@@ -331,14 +347,17 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const expandable = !search && settings.foldChildren && settings.expandChildren;
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
-    const isAssistant = assistant?.thread.id === id;
+    const shortcut = assistants.get(id);
+    const isAssistant = visibleAssistants.has(id);
+    const tiled = isAssistant && tiles;
+    const profile = shortcut?.profile ?? defaultProfile;
     const role = roster.get(id);
     const edit = (trigger: HTMLElement) => setEditor({ id, trigger,
-      shortcut: assistantRow?.thread.id === id ? settings.assistantThreadId : "" });
+      shortcut: shortcut?.shortcut ?? "" });
     const hasChildren = expandable && chat.children.length > 0;
     const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
     // An open chat shows where you are among its children, so it lets go of the highlight.
-    const isOpen = hasChildren && expanded.has(id);
+    const isOpen = !tiled && hasChildren && expanded.has(id);
     const props = {
       row: chat,
       active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
@@ -350,15 +369,15 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? { profile, edit } : undefined,
+      assistant: isAssistant ? { profile, edit, tiled, count: inboxCounts.get(id) } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
-        (chat.thread.isPinned || role || assistantRow?.thread.id === id) ? edit : undefined,
-      onOpen: assistantRow?.thread.id === id && profile.split && !isCompactViewport
+        (chat.thread.isPinned || role || shortcut) ? edit : undefined,
+      onOpen: shortcut && profile.split && !isCompactViewport
         ? (target: string, split: boolean) => open(target, target === id || split) : open,
     };
     const chatRow =
-      pinDragAllowed && chat.thread.isPinned && chat.thread.id !== assistant?.thread.id ? (
+      pinDragAllowed && chat.thread.isPinned && !isAssistant ? (
         <SortableChatRow {...props} />
       ) : (
         <ChatRow {...props} sortable={null} />
@@ -474,7 +493,15 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           ) : null}
           <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
-            {assistant && <ul className="sp-assistant" aria-label="Assistant shortcut">{renderRow(assistant)}</ul>}
+            {multiple && <button type="button" className="sp-assistant-heading"
+              aria-pressed={manageShortcuts} onClick={() => setManageShortcuts(open => !open)}>
+              <span>Assistants</span>
+              <span>{manageShortcuts ? "Done" : "Manage"}</span>
+            </button>}
+            {visibleAssistants.size > 0 && <ul className="sp-assistant" data-tiles={tiles || undefined}
+              aria-label={multiple ? "Assistant shortcuts" : "Assistant shortcut"}>
+              {[...visibleAssistants.values()].map(({ chat }) => renderRow(chat))}
+            </ul>}
             <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">
               {compactSearch ? null : searchTools}
               {rail ? null : (
@@ -571,7 +598,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
         </div>
         <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
         {editor && editing &&
-          <AssistantSettings key={editor.id} assistant={editor.shortcut ? assistantTools : undefined} row={editing} choices={choices}
+          <AssistantSettings key={editor.id} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
             provider={providerById.get(editing.thread.providerId)?.displayName ?? editing.thread.providerId}
             project={editing.project?.name || editing.thread.environment?.name || "Personal"}
             close={closeAssistant} restoreFocus={restoreAssistantFocus} />}

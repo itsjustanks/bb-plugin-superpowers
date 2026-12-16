@@ -32,7 +32,7 @@ describe("Independent sidebar state", () => {
   it("registers a single alternate list and thread-only banners without replacing native actions", async () => {
     const loaded = await loadPluginApp(app);
     expect(loaded.threadLists.map(x => [x.id, x.title])).toEqual([["chats", "Superpowers"]]);
-    expect(loaded.appOverlays.map(x => x.id)).toEqual(["thread-mentions"]);
+    expect(loaded.appOverlays.map(x => x.id)).toEqual(["thread-mentions", "gateway-user-servers"]);
     expect(loaded.composerCustomizations).toHaveLength(1);
     const tools = loaded.composerCustomizations[0]!;
     expect(tools.scopes).toEqual(["thread"]);

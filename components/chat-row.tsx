@@ -21,7 +21,7 @@ import { useRefreshMuted } from "@/hooks/use-muted";
 import { useSortableItem, type SortableBindings } from "@/hooks/use-sortable";
 import { avatarBackground, colorById, swatch } from "@/lib/colors";
 import { earlier, sessionOf } from "@/lib/provider-sessions";
-import { defaultProfile, type AssistantProfile } from "@/lib/assistant";
+import { defaultProfile, shortcutIds, type AssistantProfile } from "@/lib/assistant";
 import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
 import { statusMessage } from "@/lib/status";
@@ -53,7 +53,7 @@ function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; profile?
       )}
       style={{ background: avatarBackground(profile?.color ? colorById(profile.color) : color) }}
     >
-      {profile || row.thread.id === assistantThreadId ? (
+      {profile || shortcutIds(assistantThreadId).includes(row.thread.id) ? (
         <Icon name={profile?.icon ?? "Bot"} className={size === "md" ? "size-5" : "size-3.5"} />
       ) : avatar === "icon" ? (
         <Icon name={iconOf(row.thread.id, row.thread.displayTitle)} className={size === "md" ? "size-[18px]" : "size-3"} />
@@ -259,7 +259,7 @@ export function ChatRow({
   snippet?: MessageMatch;
   parentTitle?: string;
   aliasMatch?: AssistantProfile;
-  assistant?: { profile: AssistantProfile; edit: (trigger: HTMLButtonElement) => void };
+  assistant?: { profile: AssistantProfile; tiled?: boolean; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
   subThreads?: { expanded: boolean; onToggle: () => void } | null;
@@ -289,6 +289,8 @@ export function ChatRow({
   const renaming = renameHeight !== null;
   // Keep neighbouring chats still when the two-line row becomes one input.
   const rename = () => setRenameHeight(item.current?.getBoundingClientRect().height || 0);
+  const tiled = !!assistant?.tiled;
+  const label = assistant?.profile.name || thread.displayTitle;
   const details = assistant?.profile.detail;
   const agent = role && roles[role];
   const avatarProfile = assistant?.profile ?? aliasMatch ?? (agent
@@ -328,6 +330,7 @@ export function ChatRow({
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       {...sortable?.handleProps}
       data-chat-row={thread.id}
+      data-sp-tile={tiled || undefined}
       data-sp-pinned={thread.isPinned || undefined}
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
@@ -346,6 +349,7 @@ export function ChatRow({
           <a
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
+            title={tiled ? label : undefined}
             data-sidebar-thread-id={thread.id}
             data-chat-anchor=""
             aria-current={active ? "page" : undefined}
@@ -359,15 +363,27 @@ export function ChatRow({
             }}
             className={cn(
               "flex select-none items-center rounded-lg text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              compact
+              tiled ? "sp-tile-link" : compact
                 ? cn("sp-compact gap-2 px-2 text-[13px]", snippet === undefined && !parentTitle ? "h-8" : "min-h-8 py-1")
                 : "sp-roomy gap-3 px-2 py-2 text-[13.5px]",
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
             )}
           >
-            <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />
+            {assistant?.count ? <span className="sp-inbox-avatar">
+              <Avatar row={row} size="md" profile={avatarProfile} />
+              <span className="sp-inbox-badge" title="Pending inbox events">
+                {assistant.count}<span className="sr-only"> pending inbox {assistant.count === 1 ? "event" : "events"}</span>
+              </span>
+            </span> : <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />}
             {agent && <span className="sr-only">{agent.title} rules enabled</span>}
-            {compact && (snippet !== undefined || parentTitle) ? (
+            {tiled ? (
+              <>
+                <span className="sp-tile-name">{label}</span>
+                {row.unread && <span className="sp-tile-unread"><UnreadDot muted={mutedIcon !== null} /></span>}
+                {(row.lane === "attention" || row.lane === "working") &&
+                  <span className="sr-only">{t(row.lane === "attention" ? "status.waiting" : "status.working")}</span>}
+              </>
+            ) : compact && (snippet !== undefined || parentTitle) ? (
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {title}
@@ -427,8 +443,8 @@ export function ChatRow({
           </a>
         </ChatMenu>
       )}
-      {!renaming && toggle}
-      {!renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
+      {!tiled && !renaming && toggle}
+      {!tiled && !renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
         aria-haspopup="dialog" aria-label="Assistant settings" title="Assistant settings"
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />

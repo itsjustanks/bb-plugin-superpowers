@@ -31,7 +31,7 @@ function fake() {
   plugin({
     sdk:{threads:{list,events:{list:events}}},
     events:{on:(name:string,callback:(v:unknown)=>unknown)=>listeners.set(name,callback)},
-    settings:{define:()=>({get:async()=>settings,onChange:()=>{}})},
+    settings:{define:()=>({get:async()=>settings,experimental_set:async(values:object)=>Object.assign(settings,values),onChange:()=>{}})},
     storage:{kv:{get:async(k:string)=>values.get(k),set:async(k:string,v:unknown)=>values.set(k,v)}},
     realtime:{publish:pub},
     rpc:{register:(_:unknown,methods:Record<string,(v:unknown)=>Promise<unknown>>)=>{
@@ -199,6 +199,25 @@ describe("the projected hierarchy",()=>{
 });
 
 describe("Assistant profile ownership",()=>{
+  it("appends shortcuts, serializes stale menus and removes one without erasing either profile",async()=>{
+    const h=fake();
+    const add=()=>h.call("assistant_shortcut",{expected:[from],threadId:to,add:true});
+    const results=await Promise.allSettled([add(),add()]);
+    expect(results.map(r=>r.status)).toEqual(["fulfilled","rejected"]);
+    expect(h.settings.assistantThreadId).toBe(from+","+to);
+    const profile={...defaultProfile,name:"Support"};
+    await h.call("assistant_set",{threadId:to,revision:0,profile});
+    expect(await h.call("assistant_profiles",null)).toMatchObject([
+      {threadId:from,profile:defaultProfile},{threadId:to,profile},
+    ]);
+    expect(await h.call("assistant_get",{threadId:from})).toMatchObject({profile:defaultProfile});
+    await h.call("assistant_shortcut",{threadId:to,add:false,expected:[from,to]});
+    expect(h.settings.assistantThreadId).toBe(from);
+    await expect(h.call("assistant_get",{threadId:to})).rejects.toThrow();
+    await add();
+    expect(await h.call("assistant_get",{threadId:to})).toMatchObject({profile,revision:1});
+    await expect(h.call("assistant_shortcut",{threadId:"thr_unknown",add:true,expected:[from,to]})).rejects.toThrow();
+  });
   it("updates only the current shortcut, isolates earlier profiles and rejects concurrent edits",async()=>{
     const h=fake();
     const profile={...defaultProfile,name:"Notes",icon:"Star"};

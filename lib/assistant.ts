@@ -1,6 +1,23 @@
 import type { ColorId } from "./colors";
 
 export const ASSISTANT_CHANNEL = "assistant-card";
+// Keep existing installations valid. BB stores this setting as a single string.
+// One thread id is also a valid ordered list with one element.
+export const MAX_SHORTCUTS = 36;
+export function shortcutIds(raw: unknown): string[] {
+  if (typeof raw !== "string" || !raw || raw.length > MAX_SHORTCUTS * 161) return [];
+  const ids = [...new Set(raw.split(",").map(id => id.trim()).filter(Boolean))];
+  return ids.length <= MAX_SHORTCUTS && ids.every(id => /^[\w-]{1,160}$/.test(id)) ? ids : [];
+}
+
+export type ShortcutChange = { expected: string[]; threadId: string; add: boolean };
+export function changeShortcut(value: unknown, { expected, threadId, add }: ShortcutChange): string[] {
+  const ids = shortcutIds(value);
+  if ((value && !ids.length) || ids.join(",") !== expected.join(",") || ids.includes(threadId) === add)
+    throw new Error("Assistant shortcuts changed. Reopen the menu.");
+  if (add && ids.length >= MAX_SHORTCUTS) throw new Error("Assistant shortcut limit reached.");
+  return add ? [...ids, threadId] : ids.filter(id => id !== threadId);
+}
 export const assistantIcons = ["Bot", "Sparkles", "Zap", "Star", "GitBranch", "Search", "Check"] as const;
 export const assistantDetails = ["provider", "workspace", "minimal"] as const;
 export type AssistantProfile = {

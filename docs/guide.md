@@ -40,11 +40,13 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Assistant shortcut
 
-Choose **Pin as assistant** from a visible top-level chat’s menu. One shortcut sits above the chat list. Choosing another moves the shortcut and keeps BB’s regular pins in their original order. The gear beside the shortcut opens **Assistant settings**. Any other pinned top-level chat can have its own rules through its row menu.
+Choose **Pin as assistant** from each visible top-level chat’s menu. Your first shortcut sits above the chat list. Add another to see a grid of three avatars per row, each with a name underneath. Shortcuts appear in the order you add them. BB’s regular pins keep their original order.
+
+Select a name or avatar to open the chat. Use **Manage** to switch to rows with a settings gear and child controls, then **Done** to return to the grid. You can keep up to 36 shortcuts. With a keyboard, use the arrow keys to move between tiles. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
 
-**Remove assistant shortcut** puts the chat back in the regular list. Removing a shortcut or unpinning a chat keeps the saved profile and rules. To stop using the instructions, turn off **Use assistant rules** and save. You can still open **Assistant settings** on a chat with active rules.
+**Remove assistant shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use assistant rules** and save. Either action disconnects that assistant’s webhook and clears its pending references. Other assistants keep their settings and inboxes.
 
 ### Give a pinned chat a job
 
@@ -69,6 +71,45 @@ Rules can ask the assistant to check thread ownership before duplicating work, r
 The standing brief is limited to 700 characters and goes into each enabled session. Leave secrets out of it. With chat checks enabled, the assistant can request current status and short saved summaries of the chats you selected via `superpowers_thread_brief`. Each summary is limited to 700 characters, marked as reference material and may be stale. No transcript is copied. If BB Recap is unavailable, the assistant can still check status. Linking chats can make their summaries visible to the selected provider.
 
 App discovery runs when you open Apps or save a new preference. The assistant receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
+
+### Webhook inboxes
+
+Use an inbox when another system can tell you about a new record. Ask your assistant to review pending references when you want it to work. If you need a regular check at a particular hour, use a separate BB automation. Superpowers neither sets a schedule nor starts a turn on delivery.
+
+1. Pin a top-level chat as an assistant. Enable its rules and save. In a secure browser, open the gear again and select **Inbox → Create webhook**. The URL and key belong to this exact BB thread. A provider handoff does not transfer them to a new thread.
+2. Copy the URL and the signing key into your trusted sender. The key is available only until you leave the tab. If you lose it, **Rotate key** replaces both the key and URL and keeps the pending references. Store the key outside chats, screenshots and source control.
+3. Send a test event. A badge shows the pending count. The event remains in **Inbox** until you clear it. **Clear inbox** dismisses all references you reviewed, leaving the original records alone. **Disconnect** removes the inbox and its pending references. Inbox controls take effect immediately.
+4. When BB next starts this chat’s provider session, the assistant gets a read-only tool named `superpowers_assistant_events`. Try “Check the inbox, look up each ticket in the connected support app and draft replies for review.” Reading events leaves them pending. Access to ticket details depends on your existing app permissions.
+
+#### Sender contract
+
+Use a sender that supports [Standard Webhooks v1](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md). It must be able to reach the copied BB address. Use HTTPS for remote delivery. A localhost address works only on the same machine. Superpowers does not open a tunnel, bypass sign-in at an upstream proxy or make a private server public.
+
+Send a JSON POST of up to 2,048 bytes. Include only a lowercase dotted event type and a short record ID. Keep messages, customer data and secrets in the source application.
+
+```json
+{"type":"ticket.opened","reference":"CASE_476"}
+```
+
+Use two or three type segments, each starting with a letter and containing up to 24 lowercase letters, digits, hyphens or underscores. References are 1–64 ASCII letters, digits, underscores or hyphens, starting with a letter or digit. Common credential prefixes and BB thread IDs are rejected.
+
+Use a stable `webhook-id` for retries and a current Unix timestamp in seconds for `webhook-timestamp`. The server accepts five minutes of clock skew. Set `webhook-signature` to `v1,` followed by the base64 HMAC-SHA256 signature of `id.timestamp.` followed by the original JSON bytes. Decode the base64 part of the signing key after removing the `whsec_` prefix.
+
+| HTTP status | Sender action |
+| --- | --- |
+| 204 | Accepted, including duplicate IDs in the roughly ten-minute replay window. |
+| 400 / 422 | Correct the content type, payload size or event fields. |
+| 401 | Check the current URL, signing key, timestamp and assistant eligibility. |
+| 429 | Pause until the owner clears pending items or the replay window advances. Each inbox retains 25 references and up to 180 recent delivery IDs as hashes. |
+| 503 | Check the BB host and private plugin storage before retrying. |
+
+Only connect senders you trust. A signature authenticates the sender. A reference grants no permission to act. The UI requires BB owner access to inspect or manage the inbox. BB’s sign-in policy and administrators with local machine access remain part of that trust boundary.
+
+## User servers
+
+Open **Settings → Plugins → MCP connections → User servers**, or open **Superpowers → MCP connections** if your BB version uses a different layout. Pick a connected machine and filter by provider or search for a name. This view uses BB’s own import scanner. It requests user scope and displays names, provider, transport and import availability. It never starts a local command or copies provider credentials into BB.
+
+BB manages imported HTTP connections. Local command servers remain in the provider that runs them. A configuration entry alone cannot establish that the current agent can use it. In **Assistant settings → Apps**, use **BB**, **User** and **Project** to distinguish matching names. A preference changes guidance only.
 
 ## Inline briefs
 
@@ -172,6 +213,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
 | Assistant profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
+| Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the assistant’s provider context. |
 | Device switches | Local browser storage. A private window can keep a choice for its current session. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.

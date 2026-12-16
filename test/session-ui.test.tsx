@@ -27,7 +27,7 @@ const listProps = {
   experimental_scrollElement:document.createElement("div"),
 };
 
-async function setup(overrides:Record<string,string|boolean> = {}) {
+async function setup(overrides:Record<string,string|boolean> = {},extra:ReturnType<typeof thread>[] = []) {
   const loaded = await loadPluginApp(app);
   const state = {revision:1,links:[edge]};
   const setSwitch = vi.fn((link:Switch) => ({revision:2,links:[link]}));
@@ -40,19 +40,26 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
   const save = vi.fn(({threadId,profile,revision}:AssistantState) => ({threadId,profile,revision:revision + 1}));
   const saveRules = vi.fn((value:RuleState) => ({...value, revision:value.revision+1}));
   const loadRules = vi.fn(({threadId}:{threadId:string}) => ({threadId,revision:0,rules:initialRules()}));
+  const inbox = vi.fn(({threadId}:{threadId:string}) => ({
+    threadId,enabled:true,endpoint:null as string|null,revision:0,events:[] as {type:string;reference:string;receivedAt:number}[],
+  }));
   const apps = vi.fn(({threadId}:{threadId:string}) => ({threadId, gateway:true, provider:"ok", truncated:false, apps:[
     {source:"codex-config", name:"Calendar", on:null}, {source:"gateway", name:"Calendar", on:false},
   ]}));
   const recap = vi.fn(({sourceId}:{sourceId:string}) => ({id:sourceId, title:"Review", provider:"codex",
     status:"idle", summary:"Awaiting layout review.", generatedAt:1000}));
+  const profileFor = (threadId:string) => ({threadId,revision:1,
+    profile:{...defaultProfile,name:threadId===previous.id?"Planning desk":"Inbox "+threadId}});
   const options = {
     settings:{language:"English",expandChildren:true,foldChildren:true,compactSearch:true,groupProviderSwitches:true,...overrides},
-    sidebarThreads:{status:"ready" as const,threads:[previous,current,child],projects:[project("proj_a","Studio")],sections:[]},
+    sidebarThreads:{status:"ready" as const,threads:[previous,current,child,...extra],projects:[project("proj_a","Studio")],sections:[]},
     rpc:{
       folders_get:()=>({layout:null,revision:0}),
       switches_get:get, switch_set:setSwitch, switch_preview:preview, switch_replace:replace,
-      assistant_get:()=>({threadId:previous.id,revision:1,profile:{...defaultProfile, name:"Planning desk"}}),
+      assistant_get:({threadId}:{threadId:string})=>profileFor(threadId),
+      assistant_profiles:()=>String(overrides.assistantThreadId).split(",").map(profileFor),
       assistant_set:save,
+      assistant_inboxes:()=>[{threadId:"mail",count:2}],
       assistant_roster:()=>[], assistant_rules_get:loadRules, assistant_rules_set:saveRules,
       assistant_recap:recap, assistant_apps:apps,
     } as never,
@@ -61,7 +68,7 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
       search:async()=>({active:{total:0,results:[]},archived:{total:0,results:[]}})} as never},
   };
   return {
-    get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,
+    get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,inbox,
     list:(compact=false)=>renderSlot(loaded.threadLists[0]!,{...listProps,isCompactViewport:compact},options),
     header:()=>renderSlot(loaded.threadHeaderRows[0]!,{threadId:current.id,projectId:current.projectId,environment:null},options),
   };
@@ -194,6 +201,44 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
     expect(h.saveRules).not.toHaveBeenCalled();
   });
+  it("renders three columns of shortcuts in pin order with a separate editor for each chat",async()=>{
+    const extra=["mail","sales","docs","other"].map(id=>thread(id));
+    const h=await setup({assistantThreadId:[previous.id,"mail","sales","docs"].join(",")},extra);
+    const view=h.list(true);
+    const grid=await screen.findByRole("list",{name:"Assistant shortcuts"});
+    await waitFor(()=>expect(roots()).toEqual([current.id,"mail","sales","docs","other"]));
+    expect(grid.dataset.tiles).toBe("true");
+    expect(within(grid).getAllByRole("link").map(e=>e.title)).toEqual(["Planning desk","Inbox mail","Inbox sales","Inbox docs"]);
+    const [first,second,,fourth]=within(grid).getAllByRole("link");
+    expect(second?.textContent).toContain("2 pending inbox events");
+    expect(first?.textContent).not.toContain("inbox events");
+    fireEvent.keyDown(first!,{key:"ArrowRight"});
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(first!,{key:"ArrowDown"});
+    expect(document.activeElement).toBe(fourth);
+    fireEvent.click(second!);
+    expect(view.inspection.navigateCalls).toMatchObject([{threadId:"mail"}]);
+    fireEvent.click(screen.getByRole("button",{name:/Assistants.*Manage/}));
+    expect(grid.dataset.tiles).toBeUndefined();
+    fireEvent.click(within(grid).getAllByRole("button",{name:"Assistant settings"})[1]!);
+    expect(await screen.findByDisplayValue("Inbox mail")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab",{name:"Inbox"}));
+    expect(await screen.findByRole("button",{name:"Open rules"})).toBeTruthy();
+    expect(h.inbox).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button",{name:"Done"}));
+    fireEvent.click(screen.getByRole("button",{name:/Assistants.*Done/}));
+    fireEvent.click(screen.getByRole("button",{name:"Search chats"}));
+    expect(document.querySelector(".sp-assistant")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"),{target:{value:"Inbox sales"}});
+    expect(roots()).toEqual(["sales"]);
+  });
+  it("keeps one shortcut for linked provider sessions and skips archived IDs",async()=>{
+    (await setup({assistantThreadId:[previous.id,current.id,"stale"].join(",")},[thread("stale",{isArchived:true})])).list(true);
+    await grouped();
+    expect(await screen.findByText("Planning desk")).toBeTruthy();
+    expect(screen.queryByRole("list",{name:"Assistant shortcuts"})).toBeNull();
+    expect(screen.getByRole("list",{name:"Assistant shortcut"})).toBeTruthy();
+  });
   it("retains one assistant, finds both names and always opens the current chat",async()=>{
     const view=(await setup({assistantThreadId:previous.id})).list(true);
     await grouped();
@@ -231,6 +276,52 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     expect(h.saveRules).not.toHaveBeenCalled();
     expect(h.recap).not.toHaveBeenCalled();
     expect(h.apps).not.toHaveBeenCalled();
+  });
+
+  it("requires the matching session and an explicit action to copy a one-time signing key", async()=>{
+    const h=await setup({assistantThreadId:"mail"},[thread("mail")]);
+    h.loadRules.mockImplementation(({threadId})=>({threadId,revision:1,rules:{...initialRules(),enabled:true}}));
+    const endpoint="a".repeat(40), signingKey="whsec_"+"A".repeat(43)+"=";
+    const clipboard=vi.fn(async (_value:string)=>{});
+    const send=vi.fn(async (body:unknown)=>{
+      expect(body).toEqual({action:"create",threadId:"mail",revision:0,endpoint:null});
+      h.inbox.mockImplementation(({threadId})=>({threadId,enabled:true,endpoint,revision:1,events:[]}));
+      return {ok:true,json:async()=>({ok:true,endpoint,signingKey})};
+    });
+    const old=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:clipboard}});
+    vi.stubGlobal("fetch",async (url:string,init:RequestInit) => {
+      expect(url).toBe("/api/v1/plugins/superpowers/http/assistant-events-control");
+      const msg=JSON.parse(String(init.body));
+      if (msg.action==="view") return {ok:true,json:async()=>h.inbox({threadId:msg.threadId})};
+      return send(msg);
+    });
+    try {
+      h.list();
+      fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+      const dialog=within(screen.getByRole("dialog"));
+      const tab=async (name:string)=>fireEvent.click(await dialog.findByRole("tab",{name}));
+      await tab("Inbox");
+      fireEvent.click(await dialog.findByRole("button",{name:"Create webhook"}));
+      const copy=await dialog.findByRole("button",{name:"Copy signing key"});
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(clipboard).not.toHaveBeenCalled();
+      expect(document.body.innerHTML).not.toContain(signingKey);
+      fireEvent.click(copy);
+      expect(clipboard).toHaveBeenCalledWith(signingKey);
+      fireEvent.click(dialog.getByRole("button",{name:"Copy webhook URL"}));
+      expect(clipboard).toHaveBeenLastCalledWith(location.origin+"/api/v1/plugins/superpowers/http/assistant-events?inbox="+endpoint);
+      await tab("Apps");
+      await tab("Inbox");
+      fireEvent.click(await dialog.findByRole("button",{name:"Disconnect"}));
+      expect(dialog.queryByRole("button",{name:"Copy signing key"})).toBeNull();
+      fireEvent.click(dialog.getByRole("button",{name:"Go back"}));
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      if (old) Object.defineProperty(navigator,"clipboard",old);
+      else Reflect.deleteProperty(navigator,"clipboard");
+    }
   });
 
   it("loads rules for this session only, preserves custom purpose and shows the exact prompt", async()=>{

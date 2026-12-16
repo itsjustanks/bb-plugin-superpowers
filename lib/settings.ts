@@ -7,6 +7,8 @@
 // Select options are stored as the visible strings, so the parsers below map
 // them to stable ids and fall back to the default for anything unknown.
 
+import { shortcutIds } from "./assistant";
+
 export const LANGUAGE_OPTIONS = ["Auto", "English", "Русский"] as const;
 export const PROJECT_OPTIONS = ["Folders", "List headers", "Off"] as const;
 export const FOLDER_LAYOUT_OPTIONS = ["Tabs above the list", "Rail on the left"] as const;
@@ -17,8 +19,8 @@ export const AVATAR_OPTIONS = ["Project letter", "Icon from the title"] as const
 export const SETTINGS = {
   assistantThreadId: {
     type: "string",
-    label: "Assistant shortcut",
-    description: "Choose Pin as assistant in a chat’s menu. This shortcut is separate from your regular pins.",
+    label: "Assistant shortcuts",
+    description: "Choose Pin as assistant in each chat’s menu. Multiple assistants appear three across. The saved IDs below are in display order, separated by commas.",
     default: "",
   },
   groupProviderSwitches: {
@@ -207,8 +209,7 @@ export function parseSettings(values: Readonly<Record<string, unknown>> | undefi
   const source = values ?? {};
   const days = source.hideQuietAfterDays;
   return {
-    assistantThreadId: typeof source.assistantThreadId === "string" && /^[a-zA-Z0-9_-]{1,160}$/.test(source.assistantThreadId)
-      ? source.assistantThreadId : "",
+    assistantThreadId: shortcutIds(source.assistantThreadId).join(","),
     groupProviderSwitches: bool(source.groupProviderSwitches, SETTINGS.groupProviderSwitches.default),
     mainChats: bool(source.mainChats, SETTINGS.mainChats.default),
     alphabeticalPins: bool(source.alphabeticalPins, SETTINGS.alphabeticalPins.default),

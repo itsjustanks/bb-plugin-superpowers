@@ -1,6 +1,7 @@
 // Superpowers owns a selectable chat list and an optional navigation slot.
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
+import { GatewayUserServers, UserServers } from "./components/user-mcp";
 import { SidebarSetup } from "./components/sidebar-setup";
 import { briefCommand, briefMenu, briefPopup } from "./components/inline-brief";
 import { Sparkles, sparkleIcon } from "./components/ui/icon";
@@ -23,6 +24,12 @@ export default definePluginApp((app) => {
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
   app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
+  app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });
+  app.slots.settingsSection({
+    id: "user-servers", title: "MCP connections",
+    description: "Check provider settings on a machine and manage BB connections.",
+    component: UserServers,
+  });
   // Bare banners take no space while the device shortcut is off.
   app.composer.customize({
     id: "duo-tools",

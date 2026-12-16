@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRpc } from "@get-bb/plugin-sdk/app";
+import { useBbNavigate, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "@/lib/rpc";
 import type { AppList, Snapshot } from "@/lib/assistant-contract";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/assistant-rules";
 import { providerLabel } from "@/lib/provider-sessions";
 import type { Lane } from "@/lib/status";
+import { ConnectionTabs } from "./user-mcp";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 import { GenUiCompanion } from "./gen-ui-companion";
@@ -195,6 +196,8 @@ export function Briefing({ rules, change, choices, threadId }: Controls & { choi
 
 const appModeTitles = { prefer: "Prefer", ask: "Ask first", avoid: "Avoid" };
 export function Apps({ rules, change, threadId, provider }: Controls & { threadId: string; provider: string }) {
+  const nav = useBbNavigate();
+  const [tab, choose] = useState("All");
   const api = useRpc<typeof rpcContract>();
   const rpc = useRef(api);
   rpc.current = api;
@@ -212,6 +215,9 @@ export function Apps({ rules, change, threadId, provider }: Controls & { threadI
     return () => { live = false; };
   }, [attempt, threadId]);
 
+  const project = (a: Route) => a.source === "claude-project" || a.source === "mcp-json";
+  const configured = data?.apps.filter(a => a.source !== "gateway" && (tab === "All" ||
+    (tab === "Project" ? project(a) : !project(a)))) ?? [];
   const unavailable = rules.apps.filter(old => !data?.apps.some(app => routeKey(old) === routeKey(app)));
   function item(app: Route, label: string, disabled: boolean) {
     const key = routeKey(app);
@@ -241,18 +247,21 @@ export function Apps({ rules, change, threadId, provider }: Controls & { threadI
     </div>
     {!data && <small role="status">{failed ? "Couldn’t check apps. Saved preferences are still available." : "Checking connections…"}</small>}
     {data && <>
-      <section><strong>BB Gateway</strong>
+      <ConnectionTabs label="Connection scope" labels={["All", "BB", "User", "Project"]} selected={tab} choose={choose} />
+      {(tab === "All" || tab === "BB") && <section><strong>BB Gateway</strong>
         {!data.gateway ? <small>Gateway unavailable for this chat.</small> :
           !data.apps.some(a=>a.source==="gateway") && <small>No Gateway connections in this chat.</small>}
         {data.apps.filter(a=>a.source==="gateway").map(a=>item(a, a.on ? "On for this chat" : "Off", a.on === false))}
-      </section>
-      <section><strong>{providerLabel(provider)} configuration</strong>
+        <button type="button" className="sp-text-action" onClick={() => nav.experimental_toPluginManagement("bb--mcp-gateway")}>Manage MCP connections</button>
+      </section>}
+      {tab !== "BB" && <section><strong>{providerLabel(provider)} configuration</strong>
         <small>{data.provider === "unavailable" ? "Provider configuration unavailable." :
           data.provider === "unsupported" ? "BB does not expose configuration for this provider." :
           "Configured servers may require sign-in. Availability can vary by session."}</small>
-        {data.apps.filter(a=>a.source!=="gateway").map(a=>item(a,"Configured",false))}
-        {data.provider === "ok" && !data.apps.some(a=>a.source!=="gateway") && <small>No configured servers found.</small>}
-      </section>
+        {configured.map(a=>item(a,"Configured",false))}
+        {data.provider === "ok" && !configured.length && <small>{tab === "Project" ?
+          "No project entries reported by BB for this provider." : "No configured servers found."}</small>}
+      </section>}
       {(data.truncated || data.provider === "partial") && <small>Some entries could not be shown.</small>}
     </>}
     {(data || failed) && !!unavailable.length && <section><strong>Saved preferences</strong>

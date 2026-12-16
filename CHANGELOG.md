@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Pin multiple assistants. One keeps its full row. Two or more use a three-column grid, with **Manage** for individual settings and child chats. Existing shortcuts and BB pins keep their order.
+- Give a pinned assistant an optional signed webhook inbox. Read pending references on demand, rotate the key or disconnect the sender. Receiving events starts no model turn.
+- Browse user MCP servers by machine and provider. Filter an assistant’s apps by BB, user or project scope.
+
 ## 0.5.1
 
 - Fixed sideways scrolling of the whole chat list when folders outside the visible strip had activity. Scrolling down to reveal **Back to top** now preserves a swipe to other folders.

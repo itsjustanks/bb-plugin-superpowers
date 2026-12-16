@@ -8,7 +8,9 @@ Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence
 
 ## Give a pinned chat a purpose
 
-Choose **Pin as assistant** and open its gear. Set the role, decide which chats it can check for saved summaries and tell it which apps to prefer. Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Each chat starts with rules off.
+Choose **Pin as assistant** on the chats you use most. Two or more shortcuts appear three across with names underneath. Choose **Manage** and open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
+
+Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
 
 ## Tell similar threads apart
 

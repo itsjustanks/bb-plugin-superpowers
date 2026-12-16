@@ -70,6 +70,17 @@ export function useChatTree(scroller: HTMLElement, inset: number) {
     const index = rows.indexOf(row);
     if (index < 0) return;
     event.preventDefault();
+    const grid = row.closest(".sp-assistant[data-tiles]");
+    if (grid) {
+      const tiles = anchors(grid as HTMLElement);
+      const at = tiles.indexOf(row);
+      const delta = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 :
+        event.key === "ArrowUp" ? -3 : 3;
+      const next = tiles[at + delta];
+      if (next) next.focus();
+      else if (delta === 3) rows[index + tiles.length - at]?.focus();
+      return;
+    }
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       rows[index + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
       return;

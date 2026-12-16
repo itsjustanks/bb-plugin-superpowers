@@ -83,7 +83,7 @@ export function searchChats(
   query: string,
   messages: Pick<ReadonlyMap<string, unknown>, "has">,
   folder: Pick<Folder, "matches"> | null,
-  assistant?: { id: string; name: string },
+  assistant?: { id: string; name: string } | ReadonlyMap<string, string>,
 ) {
   const needle = normalizeSearch(query);
   const words = needle.split(" ");
@@ -100,7 +100,9 @@ export function searchChats(
         family.get(thread.parentThreadId ?? thread.lifecycleOwnerThreadId ?? "") ?? root.thread;
       const project = projectsById.get(thread.projectId) ?? null;
       const nativeScore = rank(thread, project, parent, needle, words);
-      const alias = assistant?.id === thread.id ? normalizedScore(normalizeSearch(assistant.name), needle) : 0;
+      const name = assistant && ("get" in assistant ? assistant.get(thread.id) :
+        assistant.id === thread.id ? assistant.name : undefined);
+      const alias = name ? normalizedScore(normalizeSearch(name), needle) : 0;
       const score = Math.max(nativeScore, alias ? alias * 10 + 4 : 0);
       if (!score && !messages.has(thread.id)) continue;
       const chat = parent ? {

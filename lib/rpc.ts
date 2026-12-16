@@ -8,8 +8,10 @@ import { z } from "zod";
 import { MAX_SWITCHES, threadIdPattern } from "./provider-sessions";
 
 import { CHAT_ICONS_CHANNEL, MAX_CHAT_ICONS, isChatIcon } from "./chat-icons";
-import { assistantDetails, assistantIcons } from "./assistant";
+import { assistantDetails, assistantIcons, MAX_SHORTCUTS } from "./assistant";
 import { assistantRpc } from "./assistant-contract";
+import { inboxRpc } from "./inbox-contract";
+import { userMcpRpc } from "./user-mcp";
 import { COLOR_IDS } from "./colors";
 import { isFolderImage } from "./folder-images";
 import { MAX_ROW_ACTIONS } from "./row-actions";
@@ -107,7 +109,14 @@ export const assistantState = z.object({
 
 export const rpcContract = defineRpcContract({
   ...assistantRpc,
+  ...userMcpRpc,
+  ...inboxRpc,
   assistant_get: { input: z.object({ threadId: sidebarId }).strict(), output: assistantState },
+  assistant_profiles: { input: z.null(), output: z.array(assistantState).max(MAX_SHORTCUTS) },
+  assistant_shortcut: {
+    input: z.object({ threadId: sidebarId, expected: z.array(sidebarId).max(MAX_SHORTCUTS), add: z.boolean() }).strict(),
+    output: z.array(sidebarId).max(MAX_SHORTCUTS),
+  },
   assistant_set: { input: assistantState, output: assistantState },
   switch_protected: { input: z.object({ threadId: sidebarId }).strict(), output: z.boolean() },
   switches_get: { input: z.null(), output: switchesSchema },

@@ -2,9 +2,12 @@
 // backend declares the settings bb shows on the plugin's page and keeps what
 // syncs across devices: the colour picked for each project, the folders, the
 // icons picked for chats, and the quick buttons on a row.
-import { ASSISTANT_CHANNEL, defaultProfile, type AssistantState } from "./lib/assistant";
+import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
+import { assistantTarget } from "./lib/assistant-context";
+import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
 import { createAssistantStore } from "./lib/assistant-store";
+import { userMcpServers } from "./lib/user-mcp";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 import { MAX_CHAT_ICONS, sanitizeChatIconState, type ChatIconState } from "./lib/chat-icons";
@@ -168,8 +171,17 @@ export default function plugin(bb: BbPluginApi) {
     syncSettings();
   });
 
-  // And the other way: a setting changed on bb's settings page shows or hides the folder.
+  function inboxIds(value: string) {
+    const ids = shortcutIds(value);
+    if (value.trim() && (!ids.length || ids.some(id => !validPin.test(id)))) return null;
+    return ids;
+  }
+  const assistants = createAssistantStore(bb, async () => inboxIds((await settings.get()).assistantThreadId));
+  // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {
+    if (next.assistantThreadId !== prev.assistantThreadId) {
+      assistants.syncInboxPins(inboxIds(next.assistantThreadId));
+    }
     if (keyOf(legacy(next)) === keyOf(legacy(prev))) return;
     const own = ownWrites.indexOf(keyOf(legacy(next)));
     if (own !== -1) {
@@ -188,15 +200,36 @@ export default function plugin(bb: BbPluginApi) {
   });
 
   const profileKey = (id: string) => "assistant:" + id;
-  const readAssistant = async ({ threadId }: { threadId: string }): Promise<AssistantState> => {
-    if ((await settings.get()).assistantThreadId !== threadId) throw new Error("Assistant changed");
+  const loadProfile = async (threadId: string): Promise<AssistantState> => {
     const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
     if (saved == null) return { threadId, revision: 0, profile: defaultProfile };
     const value = assistantState.parse(saved);
     if (value.threadId !== threadId) throw new Error("Assistant changed");
     return value;
   };
+  const readAssistant = async ({ threadId }: { threadId: string }): Promise<AssistantState> => {
+    if (!shortcutIds((await settings.get()).assistantThreadId).includes(threadId)) throw new Error("Assistant changed");
+    return loadProfile(threadId);
+  };
+  async function readProfiles() {
+    const ids = shortcutIds((await settings.get()).assistantThreadId);
+    // A corrupt or unavailable profile must not blank the other shortcuts.
+    const values = await Promise.allSettled(ids.map(loadProfile));
+    return values.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+  }
   let profileQueue = Promise.resolve();
+  const updateShortcut = (input: ShortcutChange) => {
+    const task = profileQueue.then(async () => {
+      if (input.add) await assistantTarget(bb.sdk, input.threadId);
+      const ids = changeShortcut((await settings.get()).assistantThreadId, input);
+      if (input.add) await assistants.revokeInbox(input.threadId);
+      await settings.experimental_set({ assistantThreadId: ids.join(",") });
+      if (!input.add) await assistants.revokeInbox(input.threadId);
+      return ids;
+    });
+    profileQueue = task.then(() => {}, () => {});
+    return task;
+  };
   const writeAssistant = (input: AssistantState) => {
     const task = profileQueue.then(async () => {
       const { threadId, revision, profile } = assistantState.parse(input);
@@ -215,10 +248,12 @@ export default function plugin(bb: BbPluginApi) {
     const values = await settings.get();
     return values.replaceProviderSwitches === true && values.foldChildren !== false;
   });
-  const assistants = createAssistantStore(bb);
   bb.rpc.register(rpcContract, {
     ...assistants.handlers,
+    user_mcp_servers: ({ hostId }) => userMcpServers(bb.sdk, hostId),
     assistant_get: readAssistant,
+    assistant_profiles: readProfiles,
+    assistant_shortcut: updateShortcut,
     assistant_set: writeAssistant,
     switch_protected: switches.protected,
     switches_get: switches.get,

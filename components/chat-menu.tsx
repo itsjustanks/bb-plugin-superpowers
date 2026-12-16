@@ -12,11 +12,14 @@ import {
   experimental_ThreadActionsContextMenu as ThreadActionsContextMenu,
   experimental_THREAD_ACTION_GROUPS as GROUPS,
   useBbNavigate,
+  useRpc,
   useSdk,
   type PluginThreadActionsInlineItem,
 } from "@get-bb/plugin-sdk/app";
 
 import { PALETTE, type ColorId } from "@/lib/colors";
+import { MAX_SHORTCUTS, shortcutIds } from "@/lib/assistant";
+import type { rpcContract } from "@/lib/rpc";
 import type { MessageKey } from "@/lib/i18n";
 import type { Chat } from "@/lib/model";
 import { earlier, nativeThread, sessionIds } from "@/lib/provider-sessions";
@@ -51,6 +54,7 @@ export function ChatMenu({
   const t = useT();
   const { settings } = useChat();
   const sdk = useSdk();
+  const rpc = useRpc<typeof rpcContract>();
   const navigate = useBbNavigate();
   const { colorOf, pickOf, setColor, threadColorOf, threadPickOf, setThreadColor, isRootThread } = useProjectColors();
   const { openPicker } = useRowActions();
@@ -62,7 +66,9 @@ export function ChatMenu({
   const inline: PluginThreadActionsInlineItem[] = [];
   const [reviewing, setReviewing] = useState(false);
   if (!earlier(thread) && !thread.isArchived && !thread.isHidden && !thread.parentThreadId && !thread.lifecycleOwnerThreadId) {
-    const chosen = sessionIds(thread).includes(settings.assistantThreadId);
+    const ids = shortcutIds(settings.assistantThreadId);
+    const sessions = sessionIds(thread);
+    const chosen = ids.find(id => sessions.includes(id));
     if (onRules) inline.push({
       key: "assistant-rules", group: GROUPS.organize,
       action: { label: "Assistant settings", icon: sparkleIcon, run: onRules },
@@ -75,15 +81,10 @@ export function ChatMenu({
         icon: "Bot",
         run: async () => {
           try {
-            const pluginId = "superpowers";
-            const before = await sdk.plugins.getSettings({ pluginId });
-            if ((before.values.assistantThreadId ?? "") !== settings.assistantThreadId) {
-              toast.error("The assistant changed. Reopen the menu to try again.");
-              return;
-            }
-            await sdk.plugins.updateSettings({ pluginId, values: { assistantThreadId: chosen ? "" : thread.id } });
-            toast.success(chosen ? "Assistant shortcut removed" : "Pinned above chats. Use the gear to set its rules.");
-          } catch { toast.error("Couldn’t change the assistant shortcut."); }
+            if (!chosen && ids.length >= MAX_SHORTCUTS) return void toast.error("Remove an assistant shortcut first.");
+            await rpc.call("assistant_shortcut", { threadId: chosen || thread.id, add: !chosen, expected: ids });
+            toast.success(chosen ? "Assistant shortcut removed" : "Pinned above chats");
+          } catch { toast.error("Couldn’t update assistant shortcuts. Reopen the menu and try again."); }
         },
       },
     });

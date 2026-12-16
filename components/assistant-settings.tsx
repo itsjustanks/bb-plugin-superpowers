@@ -1,6 +1,6 @@
-import { useCallback, useId, useEffect, useRef, useState } from "react";
+import { useCallback, useId, useEffect, useMemo, useRef, useState } from "react";
 import { useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
-import { ASSISTANT_CHANNEL, assistantIcons, defaultProfile, type AssistantProfile, type AssistantState } from "@/lib/assistant";
+import { ASSISTANT_CHANNEL, assistantIcons, defaultProfile, shortcutIds, type AssistantProfile, type AssistantState } from "@/lib/assistant";
 import { avatarBackground, colorById, swatch, type ColorId } from "@/lib/colors";
 import type { rpcContract } from "@/lib/rpc";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -11,53 +11,69 @@ import { useAssistantRules } from "@/hooks/use-assistant-rules";
 import { initialRules, roles } from "@/lib/assistant-rules";
 import { Apps, Briefing, Rules, type ChatOption } from "./assistant-rules";
 import { useProjectColors } from "./project-colors";
+import { AssistantInbox } from "./assistant-inbox";
 
-export function useAssistant(id: string) {
+export function useAssistants(savedIds: string) {
   const api = useRpc<typeof rpcContract>();
   const rpc = useRef(api);
   rpc.current = api;
-  const [state, setState] = useState<AssistantState | null>(null);
-  const [failure, setFailure] = useState("");
+  const ids = useMemo(() => shortcutIds(savedIds), [savedIds]);
+  const [profiles, setProfiles] = useState<ReadonlyMap<string, AssistantState>>(() => new Map());
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [attempt, retry] = useState(0);
   const connection = useRealtimeConnectionState();
   const receive = useCallback((message: unknown) => {
     const next = message as AssistantState | null;
-    if (!id || next?.threadId !== id || !next.profile || !Number.isSafeInteger(next.revision)) return;
-    setState(old => old?.threadId === id && old.revision >= next.revision ? old : next);
-    setFailure("");
-  }, [id]);
+    if (!next || !ids.includes(next.threadId) || !next.profile || !Number.isSafeInteger(next.revision)) return;
+    setProfiles(old => (old.get(next.threadId)?.revision ?? -1) >= next.revision
+      ? old : new Map(old).set(next.threadId, next));
+    setFailed(old => {
+      if (!old.has(next.threadId)) return old;
+      const rest = new Set(old);
+      rest.delete(next.threadId);
+      return rest;
+    });
+  }, [ids]);
   useRealtime(ASSISTANT_CHANNEL, receive);
   useEffect(() => {
     let mounted = true;
-    setFailure("");
-    setState(old => old?.threadId === id ? old : null);
-    if (!id) return;
-    void rpc.current.call("assistant_get", { threadId: id }).then(value => {
-      if (!mounted) return;
-      if (!value || value.threadId !== id) throw new Error("Missing profile");
-      receive(value);
-    }).catch(() => { if (mounted) setFailure("Can’t load the assistant settings."); });
+    setProfiles(old => old.size ? new Map([...old].filter(([id]) => ids.includes(id))) : old);
+    setFailed(new Set());
+    async function load() {
+      if (!ids.length) return;
+      try {
+        const values = ids.length === 1 ? [await rpc.current.call("assistant_get", { threadId: ids[0]! })]
+          : await rpc.current.call("assistant_profiles", null);
+        if (!mounted) return;
+        const missing = new Set(ids);
+        for (const value of values) if (value && missing.delete(value.threadId)) receive(value);
+        setFailed(missing);
+      } catch { if (mounted) setFailed(new Set(ids)); }
+    }
+    void load();
     return () => { mounted = false; };
-  }, [id, connection, attempt, receive]);
-  return {
-    state: state?.threadId === id ? state : null,
-    failure,
+  }, [ids, connection, attempt, receive]);
+  const controller = (id: string) => ({
+    state: profiles.get(id) ?? null,
+    failure: failed.has(id) ? "Can’t load the assistant settings." : "",
     retry: () => retry(old => old + 1),
     save: async (next: AssistantState) => {
+      if (next.threadId !== id || !ids.includes(id)) throw new Error("Assistant changed");
       const saved = await rpc.current.call("assistant_set", next);
       if (saved?.threadId !== id || saved.revision !== next.revision + 1) throw new Error("Save not confirmed");
       receive(saved);
     },
-  };
+  });
+  return { ids, profiles, controller };
 }
 
-type Controller = ReturnType<typeof useAssistant>;
+type Controller = ReturnType<ReturnType<typeof useAssistants>["controller"]>;
 const colors: ColorId[] = ["blue", "teal", "violet", "pink", "orange"];
 const details = [
   ["provider", "Provider"], ["workspace", "Workspace"], ["minimal", "Name only"],
 ] as const;
 
-type Tab = "Profile" | "Rules" | "Briefing" | "Apps";
+type Tab = "Profile" | "Rules" | "Briefing" | "Apps" | "Inbox";
 const allTabs: Tab[] = ["Profile","Rules","Briefing","Apps"];
 type EditorProps = {
   assistant?: Controller;
@@ -109,7 +125,8 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
     }
   };
   const group = useId();
-  const tabs = initial ? allTabs : allTabs.slice(1);
+  const tabs: Tab[] = initial?.threadId === id ? [...allTabs, "Inbox"] : initial ? allTabs : allTabs.slice(1);
+  const unchanged = !setup.dirty && JSON.stringify(draft) === JSON.stringify(initial?.profile);
   const role = rules ? roles[rules.role] : roles.assistant;
   const label = draft.name.trim() || title;
   return <form className="sp-assistant-form" onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -173,7 +190,8 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
       </div>
       </> : !rules ? <div role="status">
         {setup.failed ? <>Couldn’t load rules. <button type="button" className="sp-text-action" onClick={setup.retry}>Try again</button></> : "Loading settings…"}
-      </div> : <>
+      </div> : tab==="Inbox" ? <AssistantInbox key={id} threadId={id} enabled={rules.enabled}
+        dirty={stale || setup.dirty} goToRules={() => setTab("Rules")} /> : <>
         <label className="sp-rules-enable" data-enabled={rules.enabled || undefined}>
           <span>Use assistant rules
             <small>{rules.enabled ? "For this chat when BB next starts its provider session." : "Off for this chat. You can still save a draft."}</small>
@@ -190,7 +208,7 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
       {stale ? "Changed on another device. Reopen settings to see the latest version." : error}
     </p>}
     <div className="sp-browser-foot">
-      <button type="button" disabled={saving || (tab!=="Profile" && !rules)} className="mr-auto text-muted-foreground"
+      {tab!=="Inbox" && <button type="button" disabled={saving || (tab!=="Profile" && !rules)} className="mr-auto text-muted-foreground"
         onClick={() => {
           if (tab==="Profile") edit(defaultProfile);
           else if (tab==="Rules") {
@@ -198,9 +216,11 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
             change({role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies});
           } else if (tab==="Briefing") change({notes:"",links:[],selfRecap:false});
           else change({apps:[]});
-        }}>Reset</button>
-      <button type="button" disabled={saving} onClick={close}>Cancel</button>
-      <button type="submit" disabled={saving || stale || (!initial && !rules)}>{saving ? "Saving…" : "Save"}</button>
+        }}>Reset</button>}
+      {tab==="Inbox" && unchanged ? <button type="button" onClick={close}>Done</button> : <>
+        <button type="button" disabled={saving} onClick={close}>Cancel</button>
+        <button type="submit" disabled={saving || stale || (!initial && !rules)}>{saving ? "Saving…" : "Save"}</button>
+      </>}
     </div>
   </form>;
 }
