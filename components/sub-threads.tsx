@@ -40,23 +40,32 @@ const MAX_INDENT = 4;
 export function SubThreadToggle({
   count,
   mixed,
+  bots = 0,
+  activity,
   name,
   expanded,
   onToggle,
 }: {
   count: number;
   mixed?: boolean;
+  bots?: number;
+  activity?: boolean;
   name?: string;
   expanded: boolean;
   onToggle: () => void;
 }) {
   const { t } = useChat().i18n;
   const action = mixed ? (expanded ? "Hide threads" : "Show " + count + (count === 1 ? " thread" : " threads")) : expanded ? t("row.hideSubAgents") : t("row.showSubAgents", { count });
-  const label = name ? action + " · " + name : action;
+  const others = bots === 1 ? "1 other bot" : bots + " other bots";
+  const threads = count ? " and " + count + (count === 1 ? " thread" : " threads") : "";
+  const label = bots
+    ? (expanded ? "Hide " : "Show ") + others + threads + (activity ? " · Bot activity" : "")
+    : name ? action + " · " + name : action;
   return (
     <button
       type="button"
       aria-expanded={expanded}
+      data-bot-activity={activity || undefined}
       aria-label={label}
       title={label}
       onPointerDown={event => event.stopPropagation()}
@@ -73,7 +82,7 @@ export function SubThreadToggle({
       )}
     >
       <Icon name={expanded ? "ChevronDown" : "ChevronRight"} className="size-3" />
-      {count}
+      {count + bots}
     </button>
   );
 }
@@ -213,6 +222,7 @@ function ChildRow({
 /** The opened children, under their chat: a guide line on the left, one small row each. */
 export function SubThreadRows({
   row,
+  nested = false,
   protection,
   folded,
   toggleBranch,
@@ -224,6 +234,7 @@ export function SubThreadRows({
   onOpen,
 }: {
   row: Chat;
+  nested?: boolean;
   folded: ReadonlySet<string>;
   toggleBranch: (id: string) => void;
   protection?: { picks: ReadonlyMap<string, string>; protectedIds: ReadonlySet<string> } | null;
@@ -274,7 +285,7 @@ export function SubThreadRows({
         {shown.map((node) => (
           <ChildRow
             key={node.thread.id}
-            node={node}
+            node={nested ? { ...node, depth: node.depth + 1 } : node}
             onArchive={archiveAction(node)}
             main={node.thread.id === row.mainChat?.id}
             provider={providers || sessionOf(node.thread) ? providers?.get(node.thread.providerId) ?? null : undefined}

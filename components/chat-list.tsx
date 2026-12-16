@@ -203,7 +203,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const { projected } = useProviderSessions(threads, sessionGrouping);
   const { ids: shortcuts, profiles, controller } = useAssistants(settings.assistantThreadId);
   const inboxCounts = useInboxCounts(shortcuts);
-  const [manageShortcuts, setManageShortcuts] = useState(false);
   const roster = useAssistantRoster();
   const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement } | null>(null);
   const restoreAssistantFocus = () => {
@@ -272,7 +271,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
 
   const needle = query.trim().toLocaleLowerCase();
   const messageSearch = useMessageSearch(query);
-  // Match the saved session first. A provider continuation shares one tile
+  // Match the saved session first. A provider continuation shares one shortcut
   // with its earlier sessions, but each chat keeps its own settings.
   const assistants = useMemo(() => {
     const eligible = new Map<string, Chat>();
@@ -295,8 +294,17 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistants]);
   const visibleAssistants = new Map([...assistants].filter(([, a]) =>
     (a.profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen));
-  const multiple = visibleAssistants.size > 1;
-  const tiles = multiple && !manageShortcuts;
+  // Extra shortcuts are visual siblings of the main bot's subthreads. Never
+  // reparent them in BB or let one bot inherit another's settings or inbox.
+  const [leadBot, ...otherBots] = visibleAssistants.values();
+  const leadId = leadBot?.chat.thread.id;
+  const activeBot = otherBots.some(({ chat }) => chat.thread.id === activeThreadId ||
+    chat.children.some(child => child.id === activeThreadId));
+  const [botFoldedHere, setBotFoldedHere] = useState(false);
+  useLayoutEffect(() => setBotFoldedHere(false), [activeThreadId, leadId]);
+  const revealBots = activeBot && !botFoldedHere;
+  const botActivity = otherBots.some(({ chat }) => chat.unread || chat.lane === "attention" ||
+    chat.lane === "working" || inboxCounts.get(chat.thread.id));
   const editing = editor && (editor.shortcut
     ? assistants.get(editor.id)?.shortcut === editor.shortcut ? assistants.get(editor.id)?.chat : null
     : chats.find(row => row.thread.id === editor.id && !row.thread.isHidden && !row.thread.isArchived && !row.thread.parentThreadId));
@@ -349,7 +357,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     const { id } = chat.thread;
     const shortcut = assistants.get(id);
     const isAssistant = visibleAssistants.has(id);
-    const tiled = isAssistant && tiles;
+    const isLead = isAssistant && id === leadId && otherBots.length > 0;
+    const nested = isAssistant && id !== leadId;
     const profile = shortcut?.profile ?? defaultProfile;
     const role = roster.get(id);
     const edit = (trigger: HTMLElement) => setEditor({ id, trigger,
@@ -357,11 +366,20 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     const hasChildren = expandable && chat.children.length > 0;
     const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
     // An open chat shows where you are among its children, so it lets go of the highlight.
-    const isOpen = !tiled && hasChildren && expanded.has(id);
+    const isOpen = (hasChildren || isLead) && (expanded.has(id) || (isLead && revealBots));
+    const toggle = () => {
+      // An automatic reveal lasts only while that chat is selected. An
+      // explicit collapse must still work without flipping the saved state.
+      if (isLead && activeBot) setBotFoldedHere(isOpen);
+      if (expanded.has(id) === isOpen) toggleChat(id);
+    };
     const props = {
       row: chat,
       active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
-      subThreads: hasChildren ? { expanded: isOpen, onToggle: () => toggleChat(id) } : null,
+      subThreads: hasChildren || isLead ? {
+        expanded: isOpen, onToggle: toggle, count: hasChildren ? chat.children.length : 0,
+        bots: isLead ? otherBots.length : 0, activity: isLead && botActivity && !isOpen,
+      } : null,
       now,
       provider: providerById.get(chat.thread.providerId) ?? null,
       showProject,
@@ -369,7 +387,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? { profile, edit, tiled, count: inboxCounts.get(id) } : undefined,
+      assistant: isAssistant ? { profile, edit, parent: nested ? leadId : undefined, count: inboxCounts.get(id) } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
@@ -385,8 +403,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     return (
       <Fragment key={id}>
         {chatRow}
-        {isOpen ? (
+        {isOpen && hasChildren ? (
           <SubThreadRows
+            nested={nested}
             row={chat}
             protection={protection}
             folded={folded}
@@ -493,14 +512,14 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           ) : null}
           <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
-            {multiple && <button type="button" className="sp-assistant-heading"
-              aria-pressed={manageShortcuts} onClick={() => setManageShortcuts(open => !open)}>
-              <span>Bots</span>
-              <span>{manageShortcuts ? "Done" : "Manage"}</span>
-            </button>}
-            {visibleAssistants.size > 0 && <ul className="sp-assistant" data-tiles={tiles || undefined}
-              aria-label={multiple ? "Bot shortcuts" : "Bot shortcut"}>
-              {[...visibleAssistants.values()].map(({ chat }) => renderRow(chat))}
+            {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
+              {renderRow(leadBot.chat)}
+              {otherBots.length > 0 && (expanded.has(leadBot.chat.thread.id) || revealBots) &&
+                <li className="sp-other-bots">
+                  <ul aria-label="Other bots">
+                    {otherBots.map(({ chat }) => renderRow(chat))}
+                  </ul>
+                </li>}
             </ul>}
             <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">
               {compactSearch ? null : searchTools}

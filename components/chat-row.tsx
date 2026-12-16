@@ -259,10 +259,10 @@ export function ChatRow({
   snippet?: MessageMatch;
   parentTitle?: string;
   aliasMatch?: AssistantProfile;
-  assistant?: { profile: AssistantProfile; tiled?: boolean; count?: number; edit: (trigger: HTMLButtonElement) => void };
+  assistant?: { profile: AssistantProfile; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
-  subThreads?: { expanded: boolean; onToggle: () => void } | null;
+  subThreads?: { count: number; bots: number; activity: boolean; expanded: boolean; onToggle: () => void } | null;
   onOpen: (threadId: string, split: boolean) => void;
 }) {
   const { settings, i18n } = useChat();
@@ -289,8 +289,6 @@ export function ChatRow({
   const renaming = renameHeight !== null;
   // Keep neighbouring chats still when the two-line row becomes one input.
   const rename = () => setRenameHeight(item.current?.getBoundingClientRect().height || 0);
-  const tiled = !!assistant?.tiled;
-  const label = assistant?.profile.name || thread.displayTitle;
   const details = assistant?.profile.detail;
   const agent = role && roles[role];
   const avatarProfile = assistant?.profile ?? aliasMatch ?? (agent
@@ -315,7 +313,7 @@ export function ChatRow({
 
   const toggle =
     subThreads === null ? null : (
-      <SubThreadToggle mixed={!!sessions} count={row.children.length} expanded={subThreads.expanded} onToggle={subThreads.onToggle} />
+      <SubThreadToggle mixed={!!sessions} {...subThreads} />
     );
 
   const title = (
@@ -330,7 +328,6 @@ export function ChatRow({
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       {...sortable?.handleProps}
       data-chat-row={thread.id}
-      data-sp-tile={tiled || undefined}
       data-sp-pinned={thread.isPinned || undefined}
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
@@ -349,7 +346,9 @@ export function ChatRow({
           <a
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
-            title={tiled ? label : undefined}
+            title={assistant ? assistant.profile.name || thread.displayTitle : undefined}
+            data-chat-parent={assistant?.parent}
+            data-chat-depth={assistant?.parent ? 1 : undefined}
             data-sidebar-thread-id={thread.id}
             data-chat-anchor=""
             aria-current={active ? "page" : undefined}
@@ -363,7 +362,7 @@ export function ChatRow({
             }}
             className={cn(
               "flex select-none items-center rounded-lg text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-              tiled ? "sp-tile-link" : compact
+              compact
                 ? cn("sp-compact gap-2 px-2 text-[13px]", snippet === undefined && !parentTitle ? "h-8" : "min-h-8 py-1")
                 : "sp-roomy gap-3 px-2 py-2 text-[13.5px]",
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
@@ -376,14 +375,7 @@ export function ChatRow({
               </span>
             </span> : <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />}
             {agent && <span className="sr-only">{agent.title} rules enabled</span>}
-            {tiled ? (
-              <>
-                <span className="sp-tile-name">{label}</span>
-                {row.unread && <span className="sp-tile-unread"><UnreadDot muted={mutedIcon !== null} /></span>}
-                {(row.lane === "attention" || row.lane === "working") &&
-                  <span className="sr-only">{t(row.lane === "attention" ? "status.waiting" : "status.working")}</span>}
-              </>
-            ) : compact && (snippet !== undefined || parentTitle) ? (
+            {compact && (snippet !== undefined || parentTitle) ? (
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {title}
@@ -443,8 +435,8 @@ export function ChatRow({
           </a>
         </ChatMenu>
       )}
-      {!tiled && !renaming && toggle}
-      {!tiled && !renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
+      {!renaming && toggle}
+      {!renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
         aria-haspopup="dialog" aria-label="Bot settings" title="Bot settings"
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />

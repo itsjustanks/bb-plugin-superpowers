@@ -8,7 +8,7 @@ Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence
 
 ## Give a pinned chat a purpose
 
-Choose **Pin as bot** on the chats you use most. Two or more shortcuts appear three across with names underneath. Choose **Manage** and open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
+Choose **Pin as bot** on the chats you use most. Expand the first bot’s row to see subthreads and other bots. Open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
 
 Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
 

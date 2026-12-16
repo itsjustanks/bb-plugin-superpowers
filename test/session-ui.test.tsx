@@ -69,7 +69,7 @@ async function setup(overrides:Record<string,string|boolean> = {},extra:ReturnTy
   };
   return {
     get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,inbox,
-    list:(compact=false)=>renderSlot(loaded.threadLists[0]!,{...listProps,isCompactViewport:compact},options),
+    list:(compact=false, activeThreadId:string|null=null)=>renderSlot(loaded.threadLists[0]!,{...listProps,activeThreadId,isCompactViewport:compact},options),
     header:()=>renderSlot(loaded.threadHeaderRows[0]!,{threadId:current.id,projectId:current.projectId,environment:null},options),
   };
 }
@@ -201,36 +201,75 @@ describe("Bot shortcut linked to an earlier session",()=>{
     fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
     expect(h.saveRules).not.toHaveBeenCalled();
   });
-  it("renders three columns of shortcuts in pin order with a separate editor for each chat",async()=>{
+  it("keeps one lead row and reveals other bots, inbox activity and actual children in order",async()=>{
     const extra=["mail","sales","docs","other"].map(id=>thread(id));
     const h=await setup({assistantThreadId:[previous.id,"mail","sales","docs"].join(",")},extra);
     const view=h.list(true);
-    const grid=await screen.findByRole("list",{name:"Bot shortcuts"});
-    await waitFor(()=>expect(roots()).toEqual([current.id,"mail","sales","docs","other"]));
-    expect(grid.dataset.tiles).toBe("true");
-    expect(within(grid).getAllByRole("link").map(e=>e.title)).toEqual(["Planning desk","Inbox mail","Inbox sales","Inbox docs"]);
-    const [first,second,,fourth]=within(grid).getAllByRole("link");
-    expect(second?.textContent).toContain("2 pending inbox events");
-    expect(first?.textContent).not.toContain("inbox events");
-    fireEvent.keyDown(first!,{key:"ArrowRight"});
-    expect(document.activeElement).toBe(second);
-    fireEvent.keyDown(first!,{key:"ArrowDown"});
-    expect(document.activeElement).toBe(fourth);
-    fireEvent.click(second!);
+    const group=await screen.findByRole("list",{name:"Bot shortcuts"});
+    await waitFor(()=>expect(roots()).toEqual([current.id,"other"]));
+    expect(group.dataset.tiles).toBeUndefined();
+    const lead=within(group).getByRole("link");
+    expect(lead.title).toBe("Planning desk");
+    expect(lead.textContent).not.toContain("inbox events");
+    const toggle=within(group).getByRole("button",{name:/Show 3 other bots and 2 threads · Bot activity/});
+    expect(toggle.dataset.botActivity).toBe("true");
+    fireEvent.keyDown(lead,{key:"ArrowRight"});
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.dataset.botActivity).toBeUndefined();
+    expect(roots()).toEqual([current.id,"mail","sales","docs","other"]);
+    expect(group.querySelector('[data-chat-id="thr_nested"]')).toBeTruthy();
+    const others=within(group).getByRole("list",{name:"Other bots"});
+    const links=within(others).getAllByRole("link");
+    expect(links.map(e=>e.title)).toEqual(["Inbox mail","Inbox sales","Inbox docs"]);
+    const mail=links[0]!;
+    expect(mail.textContent).toContain("2 pending inbox events");
+    fireEvent.keyDown(mail,{key:"ArrowLeft"});
+    expect(document.activeElement).toBe(lead);
+    fireEvent.keyDown(mail,{key:"ArrowDown"});
+    expect(document.activeElement).toBe(links[1]);
+    fireEvent.click(mail);
     expect(view.inspection.navigateCalls).toMatchObject([{threadId:"mail"}]);
-    fireEvent.click(screen.getByRole("button",{name:/Bots.*Manage/}));
-    expect(grid.dataset.tiles).toBeUndefined();
-    fireEvent.click(within(grid).getAllByRole("button",{name:"Bot settings"})[1]!);
+    fireEvent.click(within(others).getAllByRole("button",{name:"Bot settings"})[0]!);
     expect(await screen.findByDisplayValue("Inbox mail")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab",{name:"Inbox"}));
     expect(await screen.findByRole("button",{name:"Open rules"})).toBeTruthy();
     expect(h.inbox).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button",{name:"Done"}));
-    fireEvent.click(screen.getByRole("button",{name:/Bots.*Done/}));
+    fireEvent.click(toggle);
+    expect(roots()).toEqual([current.id,"other"]);
     fireEvent.click(screen.getByRole("button",{name:"Search chats"}));
     expect(document.querySelector(".sp-assistant")).toBeNull();
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"Inbox sales"}});
     expect(roots()).toEqual(["sales"]);
+  });
+  it("reveals the selected bot family automatically, allowing a local collapse without changing parentage",async()=>{
+    const extra=[thread("mail"),thread("triage",{parentThreadId:"mail"})];
+    const h=await setup({assistantThreadId:previous.id+",mail"},extra);
+    h.list(false,"triage");
+    const mail=await screen.findByTitle("Inbox mail");
+    await waitFor(()=>expect(mail.dataset.chatParent).toBe(current.id));
+    expect(mail.getAttribute("aria-current")).toBe("page");
+    fireEvent.keyDown(mail,{key:"ArrowRight"});
+    const triage=document.querySelector<HTMLElement>('[data-chat-id="triage"]')!;
+    expect(triage.dataset.chatDepth).toBe("2");
+    expect(triage.dataset.chatParent).toBe("mail");
+    expect(triage.getAttribute("aria-current")).toBe("page");
+    fireEvent.keyDown(triage,{key:"ArrowLeft"});
+    expect(document.activeElement).toBe(mail);
+    fireEvent.click(screen.getByRole("button",{name:/Hide 1 other bot/}));
+    expect(roots()).toEqual([current.id]);
+    fireEvent.click(screen.getByRole("button",{name:/Show 1 other bot/}));
+    expect(roots()).toEqual([current.id,"mail"]);
+    expect(extra[0]!.parentThreadId).toBeNull();
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it("keeps every shortcut reachable even when native child expansion is switched off",async()=>{
+    const h=await setup({assistantThreadId:previous.id+",mail",expandChildren:false},[thread("mail")]);
+    h.list();
+    const toggle=await screen.findByRole("button",{name:/Show 1 other bot · Bot activity/});
+    fireEvent.click(toggle);
+    await waitFor(()=>expect(roots()).toEqual([current.id,"mail"]));
+    expect(document.querySelector("[data-chat-id]")).toBeNull();
   });
   it("keeps one shortcut for linked provider sessions and skips archived IDs",async()=>{
     (await setup({assistantThreadId:[previous.id,current.id,"stale"].join(",")},[thread("stale",{isArchived:true})])).list(true);

@@ -46,7 +46,7 @@ Choose **+ → Inline brief** to catch up, compare options, review evidence or r
 
 ## Give each pin a job
 
-Choose **Pin as bot** on each chat you return to every day. Your first bot gets a full row. Add a second and the sidebar shows three avatars per row, with names underneath. **Manage** opens the full rows so you can reach each bot’s gear and child chats.
+Choose **Pin as bot** to keep one main conversation above your chats. Expand its row to open subthreads or reach your other bots. Each bot keeps its own history, inbox and settings. A dot on the arrow flags activity inside.
 
 Open the gear and choose **Rules → Use focused setup**. Give the bot a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
 

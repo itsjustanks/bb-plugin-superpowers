@@ -42,9 +42,9 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Bots
 
-Choose **Pin as bot** from each visible top-level chat’s menu. Your first shortcut sits above the chat list. Add another to see a grid of three avatars per row, each with a name underneath. Shortcuts appear in the order you add them. BB’s regular pins keep their original order.
+Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name or avatar to open it. Use the arrow and count to reveal its subthreads, earlier provider sessions and any additional bots. A dot on the arrow signals activity in another bot. Each bot has its own gear and can expand its own subthreads.
 
-Select a name or avatar to open the chat. Use **Manage** to switch to rows with a settings gear and child controls, then **Done** to return to the grid. You can keep up to 36 shortcuts. With a keyboard, use the arrow keys to move between tiles. Any other pinned top-level chat can have its own rules through its row menu.
+Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
 

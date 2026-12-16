@@ -20,7 +20,7 @@ export const SETTINGS = {
   assistantThreadId: {
     type: "string",
     label: "Bot shortcuts",
-    description: "Choose Pin as bot in each chat’s menu. Multiple bots appear three across. The saved IDs below are in display order, separated by commas.",
+    description: "Choose Pin as bot in each chat’s menu. The first visible bot leads the row. Expand it to see other bots and subthreads. IDs are in display order, separated by commas.",
     default: "",
   },
   groupProviderSwitches: {
