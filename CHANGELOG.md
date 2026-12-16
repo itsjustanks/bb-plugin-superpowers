@@ -2,6 +2,7 @@
 
 ## 0.5.1
 
+- Fixed sideways scrolling of the whole chat list when folders outside the visible strip had activity. Scrolling down to reveal **Back to top** now preserves a swipe to other folders.
 - Choose **+ → Inline brief** or use the command palette to draft a catch-up, decision, evidence review or update. Send it to the current chat when ready. No automatic page creation or extra agent.
 - Added an assistant icon and used BB’s built-in icons for history and brief actions.
 

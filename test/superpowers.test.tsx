@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { alphabetizePins, loadMainChats, mainCandidates, withMainChats } from "../lib/main-chat";
@@ -177,6 +177,59 @@ describe("Superpowers list in the BB SDK", () => {
 });
 
 describe("Sidebar scroll and shortcut",()=>{
+  it("anchors offscreen status labels inside the folder scroller", async () => {
+    const { view } = await setup();
+    const strip = view.container.querySelector<HTMLElement>(".chat-tab-strip")!;
+    const status = strip.querySelector(".sp-folder-target .sr-only")!;
+    expect(status.textContent).toMatch(/waiting for you/);
+    expect(status.closest("button")?.getAttribute("aria-pressed")).toBe("true");
+    // BB's sr-only helper positions labels absolutely. The sticky toolbar
+    // must not be the containing block for labels on scrolled-away tabs.
+    expect(strip.classList.contains("relative")).toBe(true);
+  });
+
+  it("retains a folder swipe as the sticky toolbar changes width", async () => {
+    const callbacks = new Set<() => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private cb: () => void) {}
+      observe(el: Element) {
+        if (el.matches(".chat-tab-strip")) callbacks.add(this.cb);
+      }
+      unobserve() { this.disconnect(); }
+      disconnect() { callbacks.delete(this.cb); }
+    });
+    try {
+      const { view } = await setup();
+      const strip = view.container.querySelector<HTMLElement>(".chat-tab-strip")!;
+      const selected = strip.querySelector<HTMLElement>('[aria-pressed="true"]')!;
+      let width = 230;
+      Object.defineProperty(strip, "clientWidth", { get: () => width });
+      Object.defineProperty(strip, "scrollWidth", { value: 622 });
+      strip.getBoundingClientRect = () => new DOMRect(52, 0, width, 44);
+      let offset = 2;
+      selected.getBoundingClientRect = () => new DOMRect(52 + offset - strip.scrollLeft, 0, 60, 44);
+      const resize = (next: number) => act(() => {
+        width = next;
+        callbacks.forEach(cb => cb());
+      });
+      resize(230);
+      strip.scrollLeft = 210;
+      fireEvent.scroll(strip);
+      resize(184);
+      expect(strip.scrollLeft).toBe(210);
+      resize(230);
+      expect(strip.scrollLeft).toBe(210);
+      // A selected tab that was visible should still clear the new edge.
+      offset = 368;
+      resize(184);
+      expect(selected.getBoundingClientRect().right).toBeLessThanOrEqual(52 + 184);
+      view.unmount();
+      expect(callbacks.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each([true, false])("reveals the focused folder without scrolling the page or choosing it (compact %s)",async compact=>{
     const {view,onNavigate}=await setup({},false,compact);
     const strip=view.container.querySelector<HTMLElement>(".chat-tab-strip")!;

@@ -90,12 +90,21 @@ export function FolderTabs({
     const strip = stripRef.current;
     const tab = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!strip || !tab) return;
-    const reveal = () => {
-      const focused = strip.querySelector<HTMLElement>("button:focus-visible");
-      revealFolder(strip, focused ?? tab);
-    };
-    reveal();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(reveal);
+    const focused = () => strip.querySelector<HTMLElement>("button:focus-visible");
+    revealFolder(strip, focused() ?? tab);
+    let width = strip.clientWidth;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+      const previous = width;
+      width = strip.clientWidth;
+      const target = focused();
+      if (target || !previous) return revealFolder(strip, target ?? tab);
+      if (width >= previous) return;
+      // Back to top narrows the strip. Keep a previously visible selection
+      // in view, but don't undo a swipe to another part of the folder list.
+      const left = strip.getBoundingClientRect().left;
+      const item = tab.getBoundingClientRect();
+      if (item.left >= left - 1 && item.right <= left + previous + 1) revealFolder(strip, tab);
+    });
     observer?.observe(strip);
     return () => observer?.disconnect();
   }, [active, compact, folders.length]);
@@ -111,6 +120,8 @@ export function FolderTabs({
       <Icon name={leading ? "Settings" : "SlidersHorizontal"} className="size-4" />
     </button>
   );
+  // The offscreen status labels are absolutely positioned. Keep their
+  // containing block inside this scroller so BB's entire drawer can't pan.
   const strip = (
     <nav
       ref={stripRef}
@@ -122,7 +133,7 @@ export function FolderTabs({
       data-fade-start={overflow.start || undefined}
       data-fade-end={overflow.end || undefined}
       className={cn(
-        "chat-tab-strip flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "chat-tab-strip relative flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         leading ? "flex-1 px-0.5" : "px-2 pb-1",
       )}
     >
