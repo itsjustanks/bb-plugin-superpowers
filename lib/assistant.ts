@@ -14,8 +14,8 @@ export type ShortcutChange = { expected: string[]; threadId: string; add: boolea
 export function changeShortcut(value: unknown, { expected, threadId, add }: ShortcutChange): string[] {
   const ids = shortcutIds(value);
   if ((value && !ids.length) || ids.join(",") !== expected.join(",") || ids.includes(threadId) === add)
-    throw new Error("Assistant shortcuts changed. Reopen the menu.");
-  if (add && ids.length >= MAX_SHORTCUTS) throw new Error("Assistant shortcut limit reached.");
+    throw new Error("Bot shortcuts changed. Reopen the menu.");
+  if (add && ids.length >= MAX_SHORTCUTS) throw new Error("Bot shortcut limit reached.");
   return add ? [...ids, threadId] : ids.filter(id => id !== threadId);
 }
 export const assistantIcons = ["Bot", "Sparkles", "Zap", "Star", "GitBranch", "Search", "Check"] as const;

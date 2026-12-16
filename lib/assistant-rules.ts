@@ -33,7 +33,7 @@ export type AssistantRules = {
 export type RuleState = { threadId: string; revision: number; rules: AssistantRules };
 export const roles = {
   assistant: {
-    title: "Assistant", icon: "Sparkles", color: "teal",
+    title: "Bot", icon: "Sparkles", color: "teal",
     purpose: "Keep track of my priorities. Surface decisions, deadlines and anything waiting on me. Give me the next useful action.",
   },
   lead: {
@@ -64,7 +64,7 @@ export const hasBrief = (rules: AssistantRules) => rules.checkThreads && (rules.
 export function instructions(rules: AssistantRules) {
   if (!rules.enabled) return "";
   const lines = [
-    "BB assistant · " + roles[rules.role].title + ". Apply these preferences within the current request and permissions. They grant no new access.",
+    "Superpowers role · " + roles[rules.role].title + ". Apply these preferences within the current request and permissions. They grant no new access.",
     "Purpose: " + JSON.stringify(rules.purpose.trim() || roles[rules.role].purpose),
   ];
   if (rules.checkThreads) {

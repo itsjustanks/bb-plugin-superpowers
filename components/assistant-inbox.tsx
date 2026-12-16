@@ -119,7 +119,7 @@ export function AssistantInbox({ threadId, dirty, enabled, goToRules }: {
       const res = await ownerRequest({threadId, action, revision, endpoint}, controller.signal);
       if (!res.ok) {
         if (!controller.signal.aborted) fail(res.status === 409 ? "Inbox changed. Review it and try again." :
-          res.status === 403 ? "Only the BB owner can change a connected assistant." : "Couldn’t update the webhook.");
+          res.status === 403 ? "Only the BB owner can change a connected bot." : "Couldn’t update the webhook.");
         return;
       }
       const result = await res.json();
@@ -152,19 +152,19 @@ export function AssistantInbox({ threadId, dirty, enabled, goToRules }: {
       announce(key ? "Signing key copied. Store it privately." : "Webhook URL copied.");
     } catch { fail("Clipboard unavailable. Allow clipboard access and try again."); }
   }
-  return <section className="sp-inbox" aria-label="Assistant inbox" aria-busy={busy}>
+  return <section className="sp-inbox" aria-label="Bot inbox" aria-busy={busy}>
     <div>
       <h3>Webhook inbox</h3>
-      <p>Receive signed references for this assistant. Ask it to check the inbox when you’re ready. Incoming events never start a turn.</p>
+      <p>Receive signed references for this bot. Ask it to check the inbox when you’re ready. Incoming events never start a turn.</p>
     </div>
     {error && <div role="alert">{error} <button type="button" onClick={() => { fail(""); reload(); }}>Refresh</button></div>}
     {notice && <div role="status">{notice}</div>}
-    {!enabled ? <div>Turn on assistant rules and save to connect an inbox.
+    {!enabled ? <div>Turn on bot rules and save to connect an inbox.
       <button type="button" onClick={goToRules}>Open rules</button></div>
-    : dirty ? <p>Save your assistant changes before managing this inbox.</p>
+    : dirty ? <p>Save your bot changes before managing this inbox.</p>
     : !origin ? <p>Open BB in a secure browser to manage webhooks.</p>
     : !inbox ? !error && <p role="status">Loading inbox…</p>
-    : !inbox.enabled ? <p>This chat needs a pinned assistant shortcut and a host with webhook support.</p>
+    : !inbox.enabled ? <p>This chat needs a pinned bot shortcut and a host with webhook support.</p>
     : <>
       <fieldset disabled={busy}>
         {pending ? <div className="sp-inbox-confirm">
@@ -197,7 +197,7 @@ export function AssistantInbox({ threadId, dirty, enabled, goToRules }: {
             onClick={() => setConfirm({action:"clear", revision: inbox.revision, endpoint: inbox.endpoint!})}>Clear inbox</button>}
         </>}
       </div>}
-      <small>Webhook changes take effect immediately. BB adds inbox access when it next starts the assistant’s provider session.</small>
+      <small>Webhook changes take effect immediately. BB adds inbox access when it next starts the bot’s provider session.</small>
     </>}
   </section>;
 }

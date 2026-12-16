@@ -19,8 +19,8 @@ export const AVATAR_OPTIONS = ["Project letter", "Icon from the title"] as const
 export const SETTINGS = {
   assistantThreadId: {
     type: "string",
-    label: "Assistant shortcuts",
-    description: "Choose Pin as assistant in each chat’s menu. Multiple assistants appear three across. The saved IDs below are in display order, separated by commas.",
+    label: "Bot shortcuts",
+    description: "Choose Pin as bot in each chat’s menu. Multiple bots appear three across. The saved IDs below are in display order, separated by commas.",
     default: "",
   },
   groupProviderSwitches: {

@@ -8,8 +8,8 @@ import { BRIEF_TOOL, RULES_CHANNEL, hasBrief, initialRules, instructions, routeK
 
 const prefix = "assistant-rules:";
 const storageKey = (id: string) => prefix + id;
-const changed = "Assistant settings changed. Reopen the chat settings.";
-const unavailable = "The selected chats are unavailable. Check the assistant settings.";
+const changed = "Bot settings changed. Reopen the chat settings.";
+const unavailable = "The selected chats are unavailable. Check the bot settings.";
 
 // The host only accepts synchronous configuration. Hydrate from plugin-owned
 // storage before activation and replace a snapshot only after durable writes.
@@ -67,7 +67,7 @@ export function createAssistantStore(bb: BbPluginApi, pins: () => Promise<string
       if (!current.rules.enabled && rules.enabled) await inboxes.revoke(threadId);
       await kv.set(storageKey(threadId), next);
       remember(next);
-      if (!rules.enabled) await inboxes.revoke(threadId).catch(() => bb.log.warn("Disabled assistant inbox cleanup failed"));
+      if (!rules.enabled) await inboxes.revoke(threadId).catch(() => bb.log.warn("Disabled bot inbox cleanup failed"));
       bb.realtime.publish(RULES_CHANNEL, { threadId, revision: next.revision });
       return next;
     });
@@ -86,7 +86,7 @@ export function createAssistantStore(bb: BbPluginApi, pins: () => Promise<string
   if (bb.agents) {
     bb.agents.registerTool({
       name: BRIEF_TOOL,
-      description: "Read current status and short saved BB recaps for this assistant's selected chats. No messages or actions.",
+      description: "Read current status and short saved BB recaps for this bot's selected chats. No messages or actions.",
       parameters: z.object({}).strict(),
       presentation: { label: { pending: "Checking chat summaries", completed: "Checked chat summaries" } },
       async execute(_, { threadId, projectId, signal }) {

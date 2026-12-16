@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- The sidebar, chat menus and settings now call these shortcuts **Bots**. Saved names, profiles, roles, pins and webhook addresses stay the same.
+
 ## 0.6.0
 
 - Pin multiple assistants. One keeps its full row. Two or more use a three-column grid, with **Manage** for individual settings and child chats. Existing shortcuts and BB pins keep their order.

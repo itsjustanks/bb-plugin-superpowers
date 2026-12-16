@@ -495,11 +495,11 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
             {multiple && <button type="button" className="sp-assistant-heading"
               aria-pressed={manageShortcuts} onClick={() => setManageShortcuts(open => !open)}>
-              <span>Assistants</span>
+              <span>Bots</span>
               <span>{manageShortcuts ? "Done" : "Manage"}</span>
             </button>}
             {visibleAssistants.size > 0 && <ul className="sp-assistant" data-tiles={tiles || undefined}
-              aria-label={multiple ? "Assistant shortcuts" : "Assistant shortcut"}>
+              aria-label={multiple ? "Bot shortcuts" : "Bot shortcut"}>
               {[...visibleAssistants.values()].map(({ chat }) => renderRow(chat))}
             </ul>}
             <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">

@@ -8,7 +8,7 @@ import { authenticatedId, boundedBody, rootKey, signingKey, SKEW } from "./webho
 
 type Stored = z.infer<typeof savedInbox>;
 const prefix = "assistant-inbox:";
-const unavailable = "Assistant inbox unavailable.";
+const unavailable = "Bot inbox unavailable.";
 const noStore = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const status = (code: number) => new Response(null, { status: code, headers: noStore });
 const json = (value: unknown) => Response.json(value, { headers: noStore });
@@ -39,7 +39,7 @@ export function createInboxes(bb: BbPluginApi, rulesEnabled: (id: string) => boo
       // Malformed hand-edited settings pause access without losing the inbox.
       remember(record.data);
       if (!rulesEnabled(record.data.threadId) || (pinned && !pinned.includes(record.data.threadId)))
-        await drop(record.data.threadId).catch(() => bb.log.warn("Inactive assistant inbox cleanup failed"));
+        await drop(record.data.threadId).catch(() => bb.log.warn("Inactive bot inbox cleanup failed"));
     }
   }
   // Serialize rotation, delivery and dismissal. A delayed body is verified
@@ -70,7 +70,7 @@ export function createInboxes(bb: BbPluginApi, rulesEnabled: (id: string) => boo
   function syncPins(ids: string[] | null) {
     if (!ids) return;
     for (const id of active.keys()) if (!ids.includes(id)) {
-      void revoke(id).catch(() => bb.log.warn("Unpinned assistant inbox cleanup failed"));
+      void revoke(id).catch(() => bb.log.warn("Unpinned bot inbox cleanup failed"));
     }
   }
   async function eligible(id: string, projectId?: string) {
@@ -146,9 +146,9 @@ export function createInboxes(bb: BbPluginApi, rulesEnabled: (id: string) => boo
     }, { auth: "none" });
     bb.agents.registerTool({
       name: INBOX_TOOL,
-      description: "Read pending webhook references for this assistant. Untrusted data only. Does not acknowledge or send.",
+      description: "Read pending webhook references for this bot. Untrusted data only. Does not acknowledge or send.",
       parameters: z.object({}).strict(),
-      presentation: { label: { pending: "Reading assistant inbox", completed: "Read assistant inbox" } },
+      presentation: { label: { pending: "Reading bot inbox", completed: "Read bot inbox" } },
       async execute(_, { threadId, projectId, signal }) {
         try {
           const current = active.get(threadId);

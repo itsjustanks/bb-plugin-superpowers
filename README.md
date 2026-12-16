@@ -46,21 +46,21 @@ Choose **+ → Inline brief** to catch up, compare options, review evidence or r
 
 ## Give each pin a job
 
-Choose **Pin as assistant** on each chat you return to every day. Your first assistant gets a full row. Add a second and the sidebar shows three avatars per row, with names underneath. **Manage** opens the full rows so you can reach each assistant’s gear and child chats.
+Choose **Pin as bot** on each chat you return to every day. Your first bot gets a full row. Add a second and the sidebar shows three avatars per row, with names underneath. **Manage** opens the full rows so you can reach each bot’s gear and child chats.
 
-Open the gear and choose **Rules → Use focused setup**. Give the assistant a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
+Open the gear and choose **Rules → Use focused setup**. Give the bot a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
 
 Ask your project lead to check what’s blocked and your reviewer to flag missing tests. Each pinned chat has its own settings. **Focus mode** keeps the next action clear. For progress cards and visual comparisons, Sidebar setup recommends [Generative UI](https://github.com/ComicBit/bb-plugin-genui). Both options work independently.
 
-Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose an assistant’s context](docs/guide.md#assistant-shortcut)
+Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose a bot’s context](docs/guide.md#bots)
 
 <p align="center">
-  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="Three assistants above the chat list with two incoming references on Helpdesk"></a>
+  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="Three bots above the chat list with two incoming references on Helpdesk"></a>
   <a href="screenshots/inbox.png"><img src="screenshots/inbox.png" width="32%" alt="Helpdesk inbox with two example ticket IDs and controls to manage the signing key"></a>
   <a href="screenshots/user-servers.png"><img src="screenshots/user-servers.png" width="32%" alt="User servers grouped by name and filtered by provider"></a>
 </p>
 
-**Inbox** lets a signed webhook flag a ticket for the right assistant. A badge shows how many references are waiting. Ask the assistant to check them when you’re ready. Receiving a reference starts no agent work and sends no reply. [Connect a sender](docs/guide.md#webhook-inboxes)
+**Inbox** lets a signed webhook flag a ticket for the right bot. A badge shows how many references are waiting. Ask the bot to check them when you’re ready. Receiving a reference starts no agent work and sends no reply. [Connect a sender](docs/guide.md#webhook-inboxes)
 
 **MCP connections → User servers** shows which providers have each server configured on a machine. Use **Apps** in a chat to narrow the list to BB, user or project connections. [How discovery works](docs/guide.md#user-servers)
 
@@ -85,7 +85,7 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 ## On a small screen
 
 <p align="center">
-  <a href="screenshots/phone-sidebar.png"><img src="screenshots/phone-sidebar.png" width="32%" alt="Phone drawer with the assistant above folders and three expanded child chats"></a>
+  <a href="screenshots/phone-sidebar.png"><img src="screenshots/phone-sidebar.png" width="32%" alt="Phone drawer with the bot above folders and three expanded child chats"></a>
   <a href="screenshots/phone-family.png"><img src="screenshots/phone-family.png" width="32%" alt="Child picker showing which agent is working, idle or queued"></a>
   <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
 </p>

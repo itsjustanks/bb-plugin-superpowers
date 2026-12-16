@@ -1,6 +1,6 @@
 ## Know which chat needs you
 
-A checkout review has three child chats. The payment test is running, the refund email is queued, and the receipt is ready to review. Expand the count in the sidebar or open it in the chat header to go straight to a child. Choose a main chat to keep it first. Give a favorite thread its own assistant shortcut above your folders.
+A checkout review has three child chats. The payment test is running, the refund email is queued, and the receipt is ready to review. Expand the count in the sidebar or open it in the chat header to go straight to a child. Choose a main chat to keep it first. Give a favorite thread its own bot shortcut above your folders.
 
 ## Ask for a brief in chat
 
@@ -8,7 +8,7 @@ Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence
 
 ## Give a pinned chat a purpose
 
-Choose **Pin as assistant** on the chats you use most. Two or more shortcuts appear three across with names underneath. Choose **Manage** and open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
+Choose **Pin as bot** on the chats you use most. Two or more shortcuts appear three across with names underneath. Choose **Manage** and open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
 
 Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
 

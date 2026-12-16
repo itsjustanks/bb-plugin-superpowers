@@ -163,7 +163,7 @@ export function Briefing({ rules, change, choices, threadId }: Controls & { choi
     </div>
     <div>
       <div className="sp-field-heading"><strong>Linked chats</strong><small>{rules.links.length} / {MAX_LINKS}</small></div>
-      <small>The assistant can check status and short saved recaps on demand. No automatic summaries or new turns.</small>
+      <small>The bot can check status and short saved recaps on demand. No automatic summaries or new turns.</small>
       {rules.links.map(id => {
         const chat = choices.find(c => c.id === id);
         return <div key={id} className="sp-linked-chat">
@@ -243,7 +243,7 @@ export function Apps({ rules, change, threadId, provider }: Controls & { threadI
     <div>
       <div className="sp-field-heading"><strong>Connected apps</strong>
         <button type="button" className="sp-text-action" disabled={!data && !failed} onClick={() => refresh(n => n+1)}>Refresh</button></div>
-      <small>Preferences guide this assistant. They cannot grant or block access. Manage permissions in BB or your provider.</small>
+      <small>Preferences guide this bot. They cannot grant or block access. Manage permissions in BB or your provider.</small>
     </div>
     {!data && <small role="status">{failed ? "Couldn’t check apps. Saved preferences are still available." : "Checking connections…"}</small>}
     {data && <>

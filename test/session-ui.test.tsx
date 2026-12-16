@@ -150,11 +150,11 @@ describe("Navigating provider switches",()=>{
     const menu=(id:string)=>fireEvent.contextMenu(document.querySelector(`[data-chat-row="${id}"] [data-chat-anchor]`)!);
     menu(current.id);
     const ordinary=await screen.findByRole("menu");
-    expect(within(ordinary).getByRole("menuitem",{name:"Pin as assistant"})).toBeTruthy();
-    expect(within(ordinary).queryByRole("menuitem",{name:"Assistant settings"})).toBeNull();
+    expect(within(ordinary).getByRole("menuitem",{name:"Pin as bot"})).toBeTruthy();
+    expect(within(ordinary).queryByRole("menuitem",{name:"Bot settings"})).toBeNull();
     fireEvent.keyDown(ordinary,{key:"Escape"});
     menu(previous.id);
-    fireEvent.click(await screen.findByRole("menuitem",{name:"Assistant settings"}));
+    fireEvent.click(await screen.findByRole("menuitem",{name:"Bot settings"}));
     const dialog=within(screen.getByRole("dialog"));
     expect(dialog.queryByRole("tab",{name:"Profile"})).toBeNull();
     fireEvent.click(await dialog.findByRole("switch"));
@@ -168,17 +168,17 @@ describe("Navigating provider switches",()=>{
   });
 });
 
-describe("Assistant shortcut linked to an earlier session",()=>{
+describe("Bot shortcut linked to an earlier session",()=>{
   it("applies a focused draft in one click, checks linked status locally and resets only the open tab",async()=>{
     const h = await setup({assistantThreadId:previous.id});
     h.list(true);
     await grouped();
-    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
     const dialog=within(screen.getByRole("dialog"));
     const tab=(name:string)=>fireEvent.click(dialog.getByRole("tab",{name}));
     tab("Rules");
     fireEvent.click(await dialog.findByRole("button",{name:"Use focused setup"}));
-    expect(document.activeElement).toBe(dialog.getByRole("button",{name:"Assistant"}));
+    expect(document.activeElement).toBe(dialog.getByRole("button",{name:"Bot"}));
     expect((dialog.getByRole("switch") as HTMLInputElement).checked).toBe(true);
     const checked=(name:RegExp)=>(dialog.getByRole("checkbox",{name}) as HTMLInputElement).checked;
     expect(checked(/Focus mode/)).toBe(true);
@@ -205,7 +205,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     const extra=["mail","sales","docs","other"].map(id=>thread(id));
     const h=await setup({assistantThreadId:[previous.id,"mail","sales","docs"].join(",")},extra);
     const view=h.list(true);
-    const grid=await screen.findByRole("list",{name:"Assistant shortcuts"});
+    const grid=await screen.findByRole("list",{name:"Bot shortcuts"});
     await waitFor(()=>expect(roots()).toEqual([current.id,"mail","sales","docs","other"]));
     expect(grid.dataset.tiles).toBe("true");
     expect(within(grid).getAllByRole("link").map(e=>e.title)).toEqual(["Planning desk","Inbox mail","Inbox sales","Inbox docs"]);
@@ -218,15 +218,15 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     expect(document.activeElement).toBe(fourth);
     fireEvent.click(second!);
     expect(view.inspection.navigateCalls).toMatchObject([{threadId:"mail"}]);
-    fireEvent.click(screen.getByRole("button",{name:/Assistants.*Manage/}));
+    fireEvent.click(screen.getByRole("button",{name:/Bots.*Manage/}));
     expect(grid.dataset.tiles).toBeUndefined();
-    fireEvent.click(within(grid).getAllByRole("button",{name:"Assistant settings"})[1]!);
+    fireEvent.click(within(grid).getAllByRole("button",{name:"Bot settings"})[1]!);
     expect(await screen.findByDisplayValue("Inbox mail")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab",{name:"Inbox"}));
     expect(await screen.findByRole("button",{name:"Open rules"})).toBeTruthy();
     expect(h.inbox).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button",{name:"Done"}));
-    fireEvent.click(screen.getByRole("button",{name:/Assistants.*Done/}));
+    fireEvent.click(screen.getByRole("button",{name:/Bots.*Done/}));
     fireEvent.click(screen.getByRole("button",{name:"Search chats"}));
     expect(document.querySelector(".sp-assistant")).toBeNull();
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"Inbox sales"}});
@@ -236,8 +236,8 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     (await setup({assistantThreadId:[previous.id,current.id,"stale"].join(",")},[thread("stale",{isArchived:true})])).list(true);
     await grouped();
     expect(await screen.findByText("Planning desk")).toBeTruthy();
-    expect(screen.queryByRole("list",{name:"Assistant shortcuts"})).toBeNull();
-    expect(screen.getByRole("list",{name:"Assistant shortcut"})).toBeTruthy();
+    expect(screen.queryByRole("list",{name:"Bot shortcuts"})).toBeNull();
+    expect(screen.getByRole("list",{name:"Bot shortcut"})).toBeTruthy();
   });
   it("retains one assistant, finds both names and always opens the current chat",async()=>{
     const view=(await setup({assistantThreadId:previous.id})).list(true);
@@ -258,7 +258,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     const h=await setup({assistantThreadId:previous.id});
     const view=h.list();
     await grouped();
-    const gear=await screen.findByRole("button",{name:"Assistant settings"});
+    const gear=await screen.findByRole("button",{name:"Bot settings"});
     fireEvent.click(gear);
     fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
     expect(h.save).not.toHaveBeenCalled();
@@ -298,7 +298,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     });
     try {
       h.list();
-      fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+      fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
       const dialog=within(screen.getByRole("dialog"));
       const tab=async (name:string)=>fireEvent.click(await dialog.findByRole("tab",{name}));
       await tab("Inbox");
@@ -329,7 +329,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     h.list();
     await grouped();
     expect(h.loadRules).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
     const dialog=within(screen.getByRole("dialog"));
     fireEvent.keyDown(await dialog.findByRole("tab",{name:"Profile"}), {key:"ArrowRight"});
     const tab=dialog.getByRole("tab",{name:"Rules"});
@@ -368,7 +368,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     const h=await setup({assistantThreadId:previous.id});
     h.list();
     await grouped();
-    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
     const dialog=within(screen.getByRole("dialog"));
     fireEvent.click(await dialog.findByRole("tab",{name:"Briefing"}));
     fireEvent.click(await dialog.findByRole("button",{name:/Link Accessibility/}));
@@ -400,7 +400,7 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     h.saveRules.mockImplementationOnce(()=>{throw Error("Stale");});
     h.list();
     await grouped();
-    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
     const dialog=within(screen.getByRole("dialog"));
     fireEvent.click(await dialog.findByRole("tab",{name:"Rules"}));
     fireEvent.click(await dialog.findByRole("switch"));

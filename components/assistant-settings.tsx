@@ -55,10 +55,10 @@ export function useAssistants(savedIds: string) {
   }, [ids, connection, attempt, receive]);
   const controller = (id: string) => ({
     state: profiles.get(id) ?? null,
-    failure: failed.has(id) ? "Can’t load the assistant settings." : "",
+    failure: failed.has(id) ? "Can’t load the bot settings." : "",
     retry: () => retry(old => old + 1),
     save: async (next: AssistantState) => {
-      if (next.threadId !== id || !ids.includes(id)) throw new Error("Assistant changed");
+      if (next.threadId !== id || !ids.includes(id)) throw new Error("Bot changed");
       const saved = await rpc.current.call("assistant_set", next);
       if (saved?.threadId !== id || saved.revision !== next.revision + 1) throw new Error("Save not confirmed");
       receive(saved);
@@ -135,14 +135,14 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
         background: avatarBackground(colorById(initial ? draft.color ?? automatic : role.color)),
       }}><Icon name={initial ? draft.icon : role.icon} className="size-5" /></span>
       <div className="min-w-0">
-        <DialogTitle className="truncate" title={label}>{label}<span className="sr-only"> · Assistant settings</span></DialogTitle>
+        <DialogTitle className="truncate" title={label}>{label}<span className="sr-only"> · Bot settings</span></DialogTitle>
         <DialogDescription className="truncate">
           {initial && draft.detail === "workspace" ? project : provider}
           {rules && (rules.enabled ? " · " + role.title : " · Rules off")}
         </DialogDescription>
       </div>
     </DialogHeader>
-    <div role="tablist" aria-label="Assistant settings" className="sp-agent-tabs">
+    <div role="tablist" aria-label="Bot settings" className="sp-agent-tabs">
       {tabs.map((name,index) => <button role="tab" type="button" key={name} id={group+name}
         aria-selected={tab===name} aria-controls={group+"panel"} tabIndex={tab===name ? 0 : -1}
         onClick={() => setTab(name)}
@@ -193,10 +193,10 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
       </div> : tab==="Inbox" ? <AssistantInbox key={id} threadId={id} enabled={rules.enabled}
         dirty={stale || setup.dirty} goToRules={() => setTab("Rules")} /> : <>
         <label className="sp-rules-enable" data-enabled={rules.enabled || undefined}>
-          <span>Use assistant rules
+          <span>Use bot rules
             <small>{rules.enabled ? "For this chat when BB next starts its provider session." : "Off for this chat. You can still save a draft."}</small>
           </span>
-          <input type="checkbox" role="switch" aria-label="Use assistant rules" checked={rules.enabled}
+          <input type="checkbox" role="switch" aria-label="Use bot rules" checked={rules.enabled}
             onChange={event => change({ enabled: event.currentTarget.checked })} />
         </label>
         {tab==="Rules" && <Rules rules={rules} change={change} fresh={setup.fresh} />}
@@ -234,7 +234,7 @@ export function AssistantSettings(props: EditorProps) {
       {!assistant || assistant.state ?
         <Form {...props} initial={assistant?.state ?? undefined} automatic={automatic} /> :
         <DialogHeader className="p-4">
-          <DialogTitle>Assistant settings</DialogTitle>
+          <DialogTitle>Bot settings</DialogTitle>
           <DialogDescription role="status">{assistant.failure || "Loading settings…"}</DialogDescription>
           {assistant.failure && <button type="button" onClick={assistant.retry}>Retry</button>}
         </DialogHeader>}

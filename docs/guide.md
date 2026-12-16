@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-[Install](../README.md#install) · [Child chats](#child-chats) · [Assistant](#assistant-shortcut) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
+[Install](../README.md#install) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
 
 ## First run
 
@@ -10,7 +10,7 @@ Open **Settings → Plugins → Superpowers → Sidebar setup**. Select **Open A
 
 | In Appearance | Choose Superpowers for |
 | --- | --- |
-| **Sidebar thread list** | The chat tree, folders, search and assistant shortcut. |
+| **Sidebar thread list** | The chat tree, folders, search and bot shortcut. |
 | **Navigation** | The row of destinations above the chat list. Optional. |
 
 For the layout in the [screenshots](../README.md), return to **Settings → Plugins → Superpowers**.
@@ -38,27 +38,29 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 **Alphabetical pins** sorts the pins you see by title. Turn it off to use your saved drag order. **Child chat providers** labels each child with the provider it already uses.
 
-## Assistant shortcut
+<a id="assistant-shortcut"></a>
 
-Choose **Pin as assistant** from each visible top-level chat’s menu. Your first shortcut sits above the chat list. Add another to see a grid of three avatars per row, each with a name underneath. Shortcuts appear in the order you add them. BB’s regular pins keep their original order.
+## Bots
+
+Choose **Pin as bot** from each visible top-level chat’s menu. Your first shortcut sits above the chat list. Add another to see a grid of three avatars per row, each with a name underneath. Shortcuts appear in the order you add them. BB’s regular pins keep their original order.
 
 Select a name or avatar to open the chat. Use **Manage** to switch to rows with a settings gear and child controls, then **Done** to return to the grid. You can keep up to 36 shortcuts. With a keyboard, use the arrow keys to move between tiles. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
 
-**Remove assistant shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use assistant rules** and save. Either action disconnects that assistant’s webhook and clears its pending references. Other assistants keep their settings and inboxes.
+**Remove bot shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use bot rules** and save. Either action disconnects that bot’s webhook and clears its pending references. Other bots keep their settings and inboxes.
 
 ### Give a pinned chat a job
 
-<img src="../screenshots/assistant.png" width="290" alt="Assistant rules on a phone, showing the focused setup button, four roles and the editable purpose.">
+<img src="../screenshots/assistant.png" width="290" alt="Bot rules on a phone, showing the focused setup button, four roles and the editable purpose.">
 
-1. In **Rules**, start with Assistant, Project lead, Researcher or Reviewer. Edit the purpose in your own words. Changing roles keeps custom text. **Use template** restores the selected role’s example.
-2. Turn on **Use assistant rules**. For a new profile, **Use focused setup** also selects Focus mode, Visual replies and on-demand access to this chat’s latest saved recap. You can adjust every choice before saving.
+1. In **Rules**, start with Bot, Project lead, Researcher or Reviewer. Edit the purpose in your own words. Changing roles keeps custom text. **Use template** restores the selected role’s example.
+2. Turn on **Use bot rules**. For a new profile, **Use focused setup** also selects Focus mode, Visual replies and on-demand access to this chat’s latest saved recap. You can adjust every choice before saving.
 3. In **Briefing**, write a short standing brief or preview a saved BB Recap. Copy only the parts you want in every session. Link up to four other chats. The list uses BB’s current status to show which ones need you.
-4. In **Apps**, set a preference for each connection you care about. **Prefer**, **Ask first** and **Avoid** guide the assistant. BB and the provider enforce access. A configured server may still need sign-in. An entry in BB Gateway can be on or off for this chat.
+4. In **Apps**, set a preference for each connection you care about. **Prefer**, **Ask first** and **Avoid** guide the bot. BB and the provider enforce access. A configured server may still need sign-in. An entry in BB Gateway can be on or off for this chat.
 5. Return to **Rules** to preview the instructions and their size. **Reset** affects the open tab. **Save** applies changes when BB next starts the provider session. It leaves any current run alone.
 
-Rules can ask the assistant to check thread ownership before duplicating work, reuse checkouts, preview disk cleanup and give a short handoff with evidence. No cleanup runs automatically. Rules belong to that exact BB chat. A provider handoff can retain the visual shortcut while the new thread starts with its own rules off. Child chats and forks never inherit them.
+Rules can ask the bot to check thread ownership before duplicating work, reuse checkouts, preview disk cleanup and give a short handoff with evidence. No cleanup runs automatically. Rules belong to that exact BB chat. A provider handoff can retain the visual shortcut while the new thread starts with its own rules off. Child chats and forks never inherit them.
 
 ### Short answers and visual evidence
 
@@ -66,20 +68,22 @@ Rules can ask the assistant to check thread ownership before duplicating work, r
 
 **Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. **Settings → Plugins → Superpowers → Sidebar setup** checks the optional **Generative UI** plugin by ComicBit. Open Plugins there to install it or manage an existing copy. Superpowers never installs or enables it. Sessions without its rendering instructions use ordinary text.
 
-### What enters the assistant’s context
+<a id="what-enters-the-assistants-context"></a>
 
-The standing brief is limited to 700 characters and goes into each enabled session. Leave secrets out of it. With chat checks enabled, the assistant can request current status and short saved summaries of the chats you selected via `superpowers_thread_brief`. Each summary is limited to 700 characters, marked as reference material and may be stale. No transcript is copied. If BB Recap is unavailable, the assistant can still check status. Linking chats can make their summaries visible to the selected provider.
+### What enters the bot’s context
 
-App discovery runs when you open Apps or save a new preference. The assistant receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
+The standing brief is limited to 700 characters and goes into each enabled session. Leave secrets out of it. With chat checks enabled, the bot can request current status and short saved summaries of the chats you selected via `superpowers_thread_brief`. Each summary is limited to 700 characters, marked as reference material and may be stale. No transcript is copied. If BB Recap is unavailable, the bot can still check status. Linking chats can make their summaries visible to the selected provider.
+
+App discovery runs when you open Apps or save a new preference. The bot receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
 
 ### Webhook inboxes
 
-Use an inbox when another system can tell you about a new record. Ask your assistant to review pending references when you want it to work. If you need a regular check at a particular hour, use a separate BB automation. Superpowers neither sets a schedule nor starts a turn on delivery.
+Use an inbox when another system can tell you about a new record. Ask your bot to review pending references when you want it to work. If you need a regular check at a particular hour, use a separate BB automation. Superpowers neither sets a schedule nor starts a turn on delivery.
 
-1. Pin a top-level chat as an assistant. Enable its rules and save. In a secure browser, open the gear again and select **Inbox → Create webhook**. The URL and key belong to this exact BB thread. A provider handoff does not transfer them to a new thread.
+1. Pin a top-level chat as a bot. Enable its rules and save. In a secure browser, open the gear again and select **Inbox → Create webhook**. The URL and key belong to this exact BB thread. A provider handoff does not transfer them to a new thread.
 2. Copy the URL and the signing key into your trusted sender. The key is available only until you leave the tab. If you lose it, **Rotate key** replaces both the key and URL and keeps the pending references. Store the key outside chats, screenshots and source control.
 3. Send a test event. A badge shows the pending count. The event remains in **Inbox** until you clear it. **Clear inbox** dismisses all references you reviewed, leaving the original records alone. **Disconnect** removes the inbox and its pending references. Inbox controls take effect immediately.
-4. When BB next starts this chat’s provider session, the assistant gets a read-only tool named `superpowers_assistant_events`. Try “Check the inbox, look up each ticket in the connected support app and draft replies for review.” Reading events leaves them pending. Access to ticket details depends on your existing app permissions.
+4. When BB next starts this chat’s provider session, the bot gets a read-only tool named `superpowers_assistant_events`. Try “Check the inbox, look up each ticket in the connected support app and draft replies for review.” Reading events leaves them pending. Access to ticket details depends on your existing app permissions.
 
 #### Sender contract
 
@@ -99,7 +103,7 @@ Use a stable `webhook-id` for retries and a current Unix timestamp in seconds fo
 | --- | --- |
 | 204 | Accepted, including duplicate IDs in the roughly ten-minute replay window. |
 | 400 / 422 | Correct the content type, payload size or event fields. |
-| 401 | Check the current URL, signing key, timestamp and assistant eligibility. |
+| 401 | Check the current URL, signing key, timestamp and bot eligibility. |
 | 429 | Pause until the owner clears pending items or the replay window advances. Each inbox retains 25 references and up to 180 recent delivery IDs as hashes. |
 | 503 | Check the BB host and private plugin storage before retrying. |
 
@@ -109,7 +113,7 @@ Only connect senders you trust. A signature authenticates the sender. A referenc
 
 Open **Settings → Plugins → MCP connections → User servers**, or open **Superpowers → MCP connections** if your BB version uses a different layout. Pick a connected machine and filter by provider or search for a name. This view uses BB’s own import scanner. It requests user scope and displays names, provider, transport and import availability. It never starts a local command or copies provider credentials into BB.
 
-BB manages imported HTTP connections. Local command servers remain in the provider that runs them. A configuration entry alone cannot establish that the current agent can use it. In **Assistant settings → Apps**, use **BB**, **User** and **Project** to distinguish matching names. A preference changes guidance only.
+BB manages imported HTTP connections. Local command servers remain in the provider that runs them. A configuration entry alone cannot establish that the current agent can use it. In **Bot settings → Apps**, use **BB**, **User** and **Project** to distinguish matching names. A preference changes guidance only.
 
 ## Inline briefs
 
@@ -171,7 +175,7 @@ Both desktop options under **This device** start off.
 
 Choose Superpowers for **Navigation** to use one row of shortcuts in BB’s drawer. Tap **…** to reach all destinations, including hidden ones. **Customize** uses BB’s saved order. On a short landscape screen the shortcuts remain available beside the conversation.
 
-- Swipe the folders sideways or use Tab to reveal each folder. The labels keep 44-pixel touch targets. Small touch windows use smaller chat and assistant avatars.
+- Swipe the folders sideways or use Tab to reveal each folder. The labels keep 44-pixel touch targets. Small touch windows use smaller chat and bot avatars.
 - Tap the count next to the title for related threads. A blue ring marks work in progress and stays still under reduced motion. An amber dot flags attention. If the header has too little room, look for the row below the title.
 - Tap a collapsed draft to reveal plugin actions. The split-panel icon in the main composer opens **Chat tools**. In a wide chat a second icon opens **Messages** directly.
 - **Panel tabs** opens an existing tab in the current pane. Use BB’s **Reply in side chat** to start a new side chat. **Hide right panel** leaves tabs open. The rightmost header button opens the native panel. A wide split also has controls in the panel header.
@@ -212,8 +216,8 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | --- | --- |
 | Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
-| Assistant profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
-| Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the assistant’s provider context. |
+| Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
+| Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Device switches | Local browser storage. A private window can keep a choice for its current session. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.

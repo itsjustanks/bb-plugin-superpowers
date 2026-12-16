@@ -71,20 +71,20 @@ export function ChatMenu({
     const chosen = ids.find(id => sessions.includes(id));
     if (onRules) inline.push({
       key: "assistant-rules", group: GROUPS.organize,
-      action: { label: "Assistant settings", icon: sparkleIcon, run: onRules },
+      action: { label: "Bot settings", icon: sparkleIcon, run: onRules },
     });
     inline.push({
       key: "assistant-shortcut",
       group: GROUPS.organize,
       action: {
-        label: chosen ? "Remove assistant shortcut" : "Pin as assistant",
+        label: chosen ? "Remove bot shortcut" : "Pin as bot",
         icon: "Bot",
         run: async () => {
           try {
-            if (!chosen && ids.length >= MAX_SHORTCUTS) return void toast.error("Remove an assistant shortcut first.");
+            if (!chosen && ids.length >= MAX_SHORTCUTS) return void toast.error("Remove a bot shortcut first.");
             await rpc.call("assistant_shortcut", { threadId: chosen || thread.id, add: !chosen, expected: ids });
-            toast.success(chosen ? "Assistant shortcut removed" : "Pinned above chats");
-          } catch { toast.error("Couldn’t update assistant shortcuts. Reopen the menu and try again."); }
+            toast.success(chosen ? "Bot shortcut removed" : "Pinned above chats");
+          } catch { toast.error("Couldn’t update bot shortcuts. Reopen the menu and try again."); }
         },
       },
     });

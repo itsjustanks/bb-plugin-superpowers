@@ -204,11 +204,11 @@ export default function plugin(bb: BbPluginApi) {
     const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
     if (saved == null) return { threadId, revision: 0, profile: defaultProfile };
     const value = assistantState.parse(saved);
-    if (value.threadId !== threadId) throw new Error("Assistant changed");
+    if (value.threadId !== threadId) throw new Error("Bot changed");
     return value;
   };
   const readAssistant = async ({ threadId }: { threadId: string }): Promise<AssistantState> => {
-    if (!shortcutIds((await settings.get()).assistantThreadId).includes(threadId)) throw new Error("Assistant changed");
+    if (!shortcutIds((await settings.get()).assistantThreadId).includes(threadId)) throw new Error("Bot changed");
     return loadProfile(threadId);
   };
   async function readProfiles() {
@@ -234,7 +234,7 @@ export default function plugin(bb: BbPluginApi) {
     const task = profileQueue.then(async () => {
       const { threadId, revision, profile } = assistantState.parse(input);
       const current = await readAssistant({ threadId });
-      if (current.revision !== revision) throw new Error("Assistant settings changed");
+      if (current.revision !== revision) throw new Error("Bot settings changed");
       const next = { threadId, revision: revision + 1, profile };
       await bb.storage.kv.set(profileKey(threadId), next);
       bb.realtime.publish(ASSISTANT_CHANNEL, next);

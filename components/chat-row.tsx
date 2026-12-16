@@ -445,7 +445,7 @@ export function ChatRow({
       )}
       {!tiled && !renaming && toggle}
       {!tiled && !renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
-        aria-haspopup="dialog" aria-label="Assistant settings" title="Assistant settings"
+        aria-haspopup="dialog" aria-label="Bot settings" title="Bot settings"
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />
       </button>}
