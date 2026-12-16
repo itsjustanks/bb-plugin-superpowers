@@ -42,13 +42,28 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Bots
 
-Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name or avatar to open it. Use the arrow and count to reveal its subthreads, earlier provider sessions and any additional bots. A dot on the arrow signals activity in another bot. Each bot has its own gear and can expand its own subthreads.
+Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads, earlier provider sessions and any additional bots. A dot on the arrow signals activity in another bot. Each bot has its own gear and can expand its own subthreads.
 
 Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
 
 **Remove bot shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use bot rules** and save. Either action disconnects that bot’s webhook and clears its pending references. Other bots keep their settings and inboxes.
+
+### Voice calls
+
+<img src="../screenshots/call.png" width="290" alt="Call controls for the selected bot, with spoken replies on and hands-free off">
+
+Use the phone on the bot’s row to talk in its existing BB chat. A call takes turns. It works inside BB without a phone number, phone carrier or separate voice account.
+
+1. Choose a bot and check the name and provider. Opening the panel checks BB’s transcription setting and the chat’s status. The microphone stays off until **Start call**.
+2. Allow microphone access and speak. Choose **Finish** to review the transcript, edit it and choose **Send**. **Discard** drops the draft. Each recording lasts up to a minute.
+3. The microphone stops before transcription. The original chat handles each sent message with its existing account, tools and permissions. A queued message stays in BB. Check the chat if delivery is uncertain. Superpowers never retries it automatically.
+4. A device voice can read a short excerpt from the matching reply. Switch off **Read replies aloud** for text or use **Stop audio**. Use **Play** if the browser blocks automatic playback. The complete response, links, code and cards remain in the chat.
+
+**Hands-free** starts off for every call. It requires local playback and pause detection. Turn it on in a quiet place where it’s safe to send speech without reviewing it. Background voices can count as speech. After a pause of about 1.5 seconds, the bot receives the transcript. The mic reopens only after a successful spoken reply to a short turn. Tapping **Finish** always goes to review, even with hands-free on.
+
+**Mute** discards the current recording. Leaving the page pauses a live call. Switching threads or choosing **End call** closes it. Work already submitted continues in BB. If a bot is busy, needs a decision, or takes too long to answer, continue in the chat.
 
 ### Give a pinned chat a job
 
@@ -218,6 +233,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
+| Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Device switches | Local browser storage. A private window can keep a choice for its current session. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.

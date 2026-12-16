@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0
+
+- Keep one main bot at the top of the sidebar. Expand it to reach its subthreads and other bots. Saved pins, settings, inboxes and chat relationships stay in place.
+- Talk to a bot from its row. Review a transcript before sending or choose hands-free for this call. BB handles transcription. Devices with a local voice can read a short reply aloud.
+- On small touch screens the settings gear sits on the bot avatar, leaving more space for the name.
+
 ## 0.6.1
 
 - The sidebar, chat menus and settings now call these shortcuts **Bots**. Saved names, profiles, roles, pins and webhook addresses stay the same.

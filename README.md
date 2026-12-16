@@ -55,7 +55,7 @@ Ask your project lead to check what’s blocked and your reviewer to flag missin
 Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose a bot’s context](docs/guide.md#bots)
 
 <p align="center">
-  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="Three bots above the chat list with two incoming references on Helpdesk"></a>
+  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="One main bot expanded to show Helpdesk and Mail, each with its own call button"></a>
   <a href="screenshots/inbox.png"><img src="screenshots/inbox.png" width="32%" alt="Helpdesk inbox with two example ticket IDs and controls to manage the signing key"></a>
   <a href="screenshots/user-servers.png"><img src="screenshots/user-servers.png" width="32%" alt="User servers grouped by name and filtered by provider"></a>
 </p>
@@ -95,6 +95,12 @@ Tap the count in the header to switch children without opening the drawer. **Cha
 ## When the work is done
 
 **Archive child threads** tells you which chats can close and why others stay open. You confirm that you saved the results and merged any changes. The plugin never merges code for you. Review requires BB’s **Automations** plugin to check schedules. [See the checklist and retention rules](docs/guide.md#archive-review)
+
+## Talk to your bot
+
+Tap the phone beside a bot and choose **Start call**. Say what you need, tap **Finish**, then edit the transcript or send it. The reply stays in that same chat. When your device has a local voice, it can read a short excerpt aloud.
+
+For a conversation without tapping Send, turn on **Hands-free** for that call. A pause after speech sends your message. The mic opens again after a spoken reply. BB handles transcription and each message uses the chat’s normal account, permissions and tools. [How calls work](docs/guide.md#voice-calls)
 
 ## What stays in BB
 

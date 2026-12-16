@@ -16,6 +16,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 
 import { Icon } from "@/components/ui/icon";
+import { BotCall } from "./bot-call";
 import type { MessageMatch } from "@/hooks/use-message-search";
 import { useRefreshMuted } from "@/hooks/use-muted";
 import { useSortableItem, type SortableBindings } from "@/hooks/use-sortable";
@@ -259,7 +260,7 @@ export function ChatRow({
   snippet?: MessageMatch;
   parentTitle?: string;
   aliasMatch?: AssistantProfile;
-  assistant?: { profile: AssistantProfile; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
+  assistant?: { profile: AssistantProfile; touch: boolean; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
   subThreads?: { count: number; bots: number; activity: boolean; expanded: boolean; onToggle: () => void } | null;
@@ -316,6 +317,12 @@ export function ChatRow({
       <SubThreadToggle mixed={!!sessions} {...subThreads} />
     );
 
+  const picture = <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />;
+  const portrait = assistant?.count ? <span className="sp-inbox-avatar">
+    {picture}
+    <span className="sp-inbox-badge" aria-hidden="true" title="Pending inbox events">{assistant.count}</span>
+  </span> : picture;
+
   const title = (
     <span className={cn("min-w-0 flex-1 truncate", row.unread ? "font-semibold text-foreground" : "font-medium")}>
       {assistant?.profile.name || aliasMatch?.name || <ThreadTitle threadId={thread.id} />}
@@ -332,6 +339,13 @@ export function ChatRow({
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
+      {!renaming && assistant?.touch && <button type="button" className="sp-bot-portrait sp-strip-button"
+        aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
+        title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
+        onClick={e => assistant.edit(e.currentTarget)}>
+        {portrait}
+        <span className="sp-avatar-gear"><Icon name="Settings" className="size-3" /></span>
+      </button>}
       {renaming ? (
         <div className="flex min-h-8 items-center gap-2 rounded-lg bg-sidebar-accent px-2"
           style={{ minHeight: renameHeight || undefined }}>
@@ -368,12 +382,10 @@ export function ChatRow({
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
             )}
           >
-            {assistant?.count ? <span className="sp-inbox-avatar">
-              <Avatar row={row} size="md" profile={avatarProfile} />
-              <span className="sp-inbox-badge" title="Pending inbox events">
-                {assistant.count}<span className="sr-only"> pending inbox {assistant.count === 1 ? "event" : "events"}</span>
-              </span>
-            </span> : <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />}
+            {!assistant?.touch && portrait}
+            {assistant?.count ? <span className="sr-only">
+              {assistant.count} pending inbox {assistant.count === 1 ? "event" : "events"}
+            </span> : null}
             {agent && <span className="sr-only">{agent.title} rules enabled</span>}
             {compact && (snippet !== undefined || parentTitle) ? (
               <span className="min-w-0 flex-1">
@@ -436,8 +448,14 @@ export function ChatRow({
         </ChatMenu>
       )}
       {!renaming && toggle}
-      {!renaming && assistant && <button type="button" className="sp-profile-open sp-strip-button"
-        aria-haspopup="dialog" aria-label="Bot settings" title="Bot settings"
+      {!renaming && assistant && <BotCall
+        key={JSON.stringify([thread.id, thread.providerId, thread.projectId, thread.environment?.id, assistant.route])}
+        target={{ id: thread.id, providerId: thread.providerId, projectId: thread.projectId, environmentId: thread.environment?.id ?? null }}
+        name={assistant.profile.name || thread.displayTitle} provider={providerName}
+        openChat={() => onOpen(thread.id, false)} icon={assistant.profile.icon} accent={accent ?? "var(--primary)"} />}
+      {!renaming && assistant && !assistant.touch && <button type="button" className="sp-profile-open sp-strip-button"
+        aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
+        title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />
       </button>}

@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Group child chats, spot the right @mention and keep both chat histories in reach when you switch providers.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",

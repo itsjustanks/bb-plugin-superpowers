@@ -387,7 +387,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? { profile, edit, parent: nested ? leadId : undefined, count: inboxCounts.get(id) } : undefined,
+      assistant: isAssistant ? { profile, edit, touch, route: activeThreadId, parent: nested ? leadId : undefined, count: inboxCounts.get(id) } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
