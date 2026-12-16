@@ -1,0 +1,147 @@
+# Superpowers user guide
+
+[Install](../README.md#install) · [Child chats](#child-chats) · [Assistant](#assistant-shortcut) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
+
+## First run
+
+Install [Superpowers](../README.md#install) on the machine running BB. If you use a browser to connect to a remote BB server, install it once on the server. You can then choose different layout options on your phone and computer.
+
+Open **Settings → Plugins → Superpowers → Sidebar setup**. Select **Open Appearance** to change either of BB’s two sidebar choices. Return to setup and select **Refresh** to check them.
+
+| In Appearance | Choose Superpowers for |
+| --- | --- |
+| **Sidebar thread list** | The chat tree, folders, search and assistant shortcut. |
+| **Navigation** | The row of destinations above the chat list. Optional. |
+
+For the layout in the [screenshots](../README.md), return to **Settings → Plugins → Superpowers**.
+
+- Leave **Fold sub-agents into their parent chat** on. Turn on **Expandable sub-agents** to see the arrow beside a parent.
+- Turn on **Main chats**, **Child chat providers** and **Search button**. Leave **Child thread bar** on for the controls in the conversation header.
+- Under **This device**, turn on **Compact desktop navigation** and **Chat tools in desktop composer** if you want the desktop shortcuts.
+
+If nothing changed, check which thread list you selected. BB displays one list at a time. Selecting a navigation provider alone leaves your previous thread list in place.
+
+## Child chats
+
+A parent can show **Needs you** because one of its children needs input. Select the number beside the parent to expand its branch. Selecting the parent’s title always opens the parent.
+
+![A picker showing Payment retries, Receipt copy and Refund emails with their providers and current states](../screenshots/thread-picker.png)
+
+- **Keep one conversation first.** With **Main chats** enabled, open the parent’s menu to choose, open or clear its main chat. An eligible child belongs directly to that parent, is visible and unarchived, and shares its project.
+- **Find a sibling.** Select the count in the chat header. The picker offers a link back to the parent from a child, and a switcher on a leaf that has siblings. With six or more children, type a name, provider or status and press Enter. Opening this picker uses sidebar metadata. Archive checks run separately.
+- **Use the keyboard.** Right Arrow expands a branch or enters it. Left Arrow collapses a branch or returns to the parent. Each branch keeps its own expanded state.
+- **Search across folders.** Enable **Search button** and select the magnifier beside the folder tabs. Child matches include the parent’s name underneath. Escape clears the search and restores focus to the button.
+
+### Folders and pins
+
+Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
+
+**Alphabetical pins** sorts the pins you see by title. Turn it off to use your saved drag order. **Child chat providers** labels each child with the provider it already uses.
+
+## Assistant shortcut
+
+Open the menu of a visible, active top-level chat and choose **Show as assistant**. One chat at a time gets the shortcut. The gear beside it opens its appearance settings.
+
+Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
+
+**Remove assistant shortcut** puts the chat back in the regular list. Each assistant keeps its saved appearance. Use **Reset** and **Save** to return to the defaults. The shortcut leaves the chat title, instructions, model, permissions and schedules alone.
+
+## Thread mentions
+
+Type `@` and a few letters in BB’s stock composer. When several threads match, use the provider and pin badges to tell them apart. **Open** means unarchived. A thread can be open and idle, running or waiting for input.
+
+BB searches active chats. Selected mentions and message links keep their badges. If you archive a referenced chat, an existing link can show **Archived** or **Archived, pinned**. Badges stay out of the draft, clipboard and outgoing message.
+
+BB 0.52 has no plugin slot for picker badges. Superpowers checks the stock picker’s React key and uses BB’s structured reference for selected mentions. An unknown key, unavailable thread or unsupported composer leaves the name plain. It never guesses by title. To turn badges off, use **This device → Thread mention badges**.
+
+## Provider switches
+
+Changing models under one provider keeps the chat. Changing providers starts a new BB thread when you send. With **Keep provider switches together** and **Fold sub-agents into their parent chat** on, the latest session takes the shared sidebar row. Turn on **Expandable sub-agents** to see earlier sessions and their children beneath it.
+
+![Provider sessions with the latest Codex chat, the earlier pinned Claude Code chat and the Replace action](../screenshots/sessions.png)
+
+In this example, *Checkout review* is pinned in Claude Code. The new Codex thread is called *Checkout review · final pass*.
+
+1. **Group only** is the default. Open **Sessions** to visit either history. The shared row reflects the group’s pin. Both underlying BB chats keep their names and pins.
+2. **Sessions → Replace** previews the changes. If you confirm, the Codex thread becomes *Checkout review* at the original pin position. The earlier thread becomes *Checkout review · Claude Code* and loses its pin. If the earlier thread was unpinned, the new one will also be unpinned. Alphabetical pins still follow title order.
+3. **Show separately** splits the row again. You can regroup it later. To reverse a previous rename or pin change, edit the affected chat in BB.
+
+### Make Replace the default
+
+Enable **Settings → Plugins → Superpowers → Replace on provider switch**. Clear the checkbox above the composer to group just the next switch without moving pins or changing names. BB may generate a title during handoff. Replace can still give the new thread the earlier title. If the names or pins change while you review, reopen **Sessions** for an updated preview.
+
+### Why two sessions might stay separate
+
+Superpowers checks the first request of a new, user-started chat for BB’s structured continuation reference. Both chats must be visible and share their project, environment and parent. Forks and ambiguous branches stay separate. A matching reference can group chats. Automatic replacement also requires the provider picker action, submission and linked destination in the same window. Reloading clears a pending choice.
+
+Each provider retains a separate transcript. BB keeps the original parent links and running jobs. Superpowers stores up to 400 pairs of IDs with their grouping and replacement choices. It does not import old message histories on startup. A linked session stays protected from the plugin’s archive action until you separate it or BB confirms that all its linked peers are archived.
+
+## Screen layouts
+
+### Desktop
+
+Double-click a chat or child title in the sidebar to rename it. Enter saves and Escape cancels. BB handles the title above the conversation. Superpowers leaves your choice of header title provider alone.
+
+Both desktop options under **This device** start off.
+
+- **Compact desktop navigation** puts New and the first three visible destinations on one line. Open **…** to search all destinations. Hold Command or Control when opening one to request a split. This requires Superpowers as your navigation provider. Turn it off to restore BB’s Top list.
+- **Chat tools in desktop composer** adds a search shortcut beside the model controls in a wide main composer. It opens **Messages** with the search field focused. Enter jumps to a match. Narrow split panes hide the shortcut until it fits again.
+
+### Phones and folding screens
+
+Choose Superpowers for **Navigation** to use one row of shortcuts in BB’s drawer. Tap **…** to reach all destinations, including hidden ones. **Customize** uses BB’s saved order. On a short landscape screen the shortcuts remain available beside the conversation.
+
+- Swipe the folders sideways or use Tab to reveal each folder. The labels keep 44-pixel touch targets. Small touch windows use smaller chat and assistant avatars.
+- Tap the count next to the title for related threads. A blue ring marks work in progress and stays still under reduced motion. An amber dot flags attention. If the header has too little room, look for the row below the title.
+- Tap a collapsed draft to reveal plugin actions. The split-panel icon in the main composer opens **Chat tools**. In a wide chat a second icon opens **Messages** directly.
+- **Panel tabs** opens an existing tab in the current pane. Use BB’s **Reply in side chat** to start a new side chat. **Hide right panel** leaves tabs open. The rightmost header button opens the native panel. A wide split also has controls in the panel header.
+
+**Phone composer spacing** is available under **This device** and in the **…** menu. The draft starts at one line and grows as you type. On resize, the focused editor scrolls to keep the insertion point visible. BB handles the keyboard, selection, recording, provider settings and sending. Other composers, secondary panes and recording mode may keep their own controls.
+
+Superpowers uses the primary pointer and available window size. Touch layouts apply up to 767 CSS pixels wide and in short landscape windows up to 1024 × 700. A mouse in a narrow desktop window keeps the desktop header.
+
+The compact drawer remembers its scroll position for up to twelve folders in the current window. Returning from search restores the previous folder offset. Back to top sits beside the folder controls. A full reload clears the saved positions.
+
+## Message history
+
+**This device → Load older messages on scroll** is on by default. Follow a live reply without repeatedly loading the same older messages. Scroll up, swipe down inside the conversation or use Page Up to bring in history. If only a short turn fits, it sits near the composer with room to scroll above it. BB still shows a loading message for slow requests and a retry button after a failure.
+
+BB 0.52.0 can preload a page up to three screens away, then drop it while following the latest reply. A long turn with many folded steps can trigger that cycle repeatedly. Superpowers adjusts the position BB measures for its automatic loading marker while the chat follows the latest reply. The visible label stays in place. The adjustment applies to the recognized stock layout and ends when you scroll away. To restore BB’s standard preloading, turn the switch off.
+
+**Messages** is a separate shortcut in Chat tools. It searches the previews of prompts and replies in the current chat. It shows the newest 30 matches first. Choose **Show older messages** for another page. Superpowers reads these previews only while the picker is open.
+
+## Archive review
+
+![The archive checklist leaves a running payment test and a queued email task open while receipt copy is eligible for review](../screenshots/archive.png)
+
+Open **Archive child threads** beneath a parent title or in its sidebar menu. On a phone, tap the count and choose **Review for archive**. For one eligible leaf, select its archive icon in the expanded sidebar.
+
+1. Read the outcome and save any files or results you need. Merge any code you want to keep.
+2. Select the finished children. The checklist starts empty and explains disabled rows.
+3. Confirm that you saved the results and integrated the changes. Choose **Archive selected**. The parent stays open.
+
+**BB retention applies.** BB may delete archived files and history according to your retention settings. Superpowers cannot verify a merge or see unsaved edits.
+
+Superpowers checks each selected thread again before asking BB to archive it. Main chats, protected workspace chats, pins, live work, pending input, unsent drafts, scheduled work, separate checkouts, linked work and threads with dependents stay out of bulk archive. Review separate worktrees individually. BB’s final check and archive are separate operations.
+
+**Can’t check Automations** means Superpowers could not read BB’s schedule list. Enable BB’s **Automations** plugin for this check. If the schedule, background work or archive scope cannot be checked, the affected row stays disabled. If BB returns an ambiguous result, Superpowers stops processing the selection. Check the archive before trying again.
+
+## Data and switching back
+
+| Data | Where it lives |
+| --- | --- |
+| Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
+| Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
+| Device switches | Local browser storage. A private window can keep a choice for its current session. |
+
+The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.
+
+Choose your previous thread list and navigation in **Settings → Appearance**. Chat Sidebar and Superpowers can coexist and have separate folders and settings. If you also want to remove badges and composer changes, disable Superpowers under **Settings → Plugins**. Changes already made to BB titles, pins or archives remain in BB.
+
+## Contributing
+
+Keep the lockfile. Run the [development checks](../README.md#development) with the installed BB CLI. For an editable local installation, run `bb plugin install .` in a checkout you intend to keep.
+
+Use fictional data for screenshots and archive tests. Verify desktop rename, a narrow touch drawer and a wide split before changing a BB integration. When reporting a layout issue, include the BB and plugin versions, viewport size, pointer type and relevant device switches. Remove project names, account details and conversation text from evidence.
+
+For history changes, test a long turn whose folded content fits on screen and one that scrolls. Confirm that following the latest reply stays quiet, scrolling up retains the older page, and returning to the bottom stays quiet again. Exercise a slow request, a failed request and keyboard retry. DOM tests cover selector scope and cleanup. Test the actual scroll behavior in a browser.

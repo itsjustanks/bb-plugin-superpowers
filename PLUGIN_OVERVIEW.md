@@ -1,27 +1,21 @@
-## Follow a conversation across sessions
+## Know which chat needs you
 
-Turn on **Expandable sub-agents** and select the number beside a parent chat to see its children. Open the same count in the chat header to search by name, provider or status. With **Main chats** enabled you can mark one child as the main conversation and keep a favourite chat above the folders as your assistant.
+A checkout review has three child chats. The payment test is running, the refund email is queued, and the receipt is ready to review. Expand the count in the sidebar or open it in the chat header to go straight to a child. Choose a main chat to keep it first. Give a favorite thread its own assistant shortcut above your folders.
 
-When you change providers, BB creates a new session. **Sessions → Replace** lets the new chat take the previous name and pinned position. Turn on **Replace on provider switch** to make that your usual choice. Expand the chat to open either history. BB keeps each transcript and its original parent.
+## Tell similar threads apart
 
-## Mention a thread
+Type `@` in BB’s composer. Provider and pin badges distinguish two chats with the same title. Existing references show when a chat is archived. Badge text stays out of your prompt.
 
-Type `@` and a name. The provider and pin badges distinguish chats with the same title. References in messages also show when a thread has been archived. You can hide these badges under **This device**.
+On a phone, use the header count to switch children or the composer to search messages and reopen panel tabs. Scroll up to load older messages while following a live reply.
 
-## On desktop
+## Keep both histories
 
-To fit more chats in the sidebar, choose Superpowers for Navigation and turn on **Compact desktop navigation** under **This device**. **Chat tools in desktop composer** adds message search and panel switching to wide chats. Both options are independent. Double-click to rename as usual.
+When BB starts a thread with another provider, Superpowers groups a recognized handoff into one sidebar row. Open **Sessions** to visit either history. By default, names and pins stay put. **Replace** lets the new chat take the earlier title and pin position.
 
-## On a phone
+## Get started
 
-Tap the panel icon in the main composer to switch between open tabs or find a previous message. Folder tabs keep full touch targets even when the labels and avatars get smaller. **Phone composer spacing** adjusts touch targets on the current device.
+Use BB 0.52.0 or later. In **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**. In the plugin settings, enable **Expandable sub-agents**.
 
-## Review finished work
+Archive review requires BB’s **Automations** plugin to check schedules. Confirm you saved the work before archiving. BB’s retention rules apply. Superpowers needs no additional account, API key or paid service.
 
-Use **Archive child threads** to check selected children after you have saved their work. You decide which outcomes are complete. The checklist keeps busy and protected chats open. It needs BB’s Automations plugin to check schedules. If that check is unavailable, archiving stays disabled.
-
-## Set up
-
-Use BB 0.52.0 or later. Under **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**. Choose it for **Navigation** as well if you want the phone shortcuts.
-
-Superpowers is an independent adaptation of [Chat Sidebar](https://github.com/seoperin/bb-plugin-chat-sidebar) by Evgeniy Perin. It keeps separate settings and folders. It needs no external account or paid service.
+An independent adaptation of [Chat Sidebar](https://github.com/seoperin/bb-plugin-chat-sidebar) by Evgeniy Perin. Each plugin has its own settings and folders.

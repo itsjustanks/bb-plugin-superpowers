@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
   "version": "0.4.4",
-  "description": "Group provider switches, jump between child chats and review finished work before archiving it.",
+  "description": "Group child chats, spot the right @mention and keep both chat histories in reach when you switch providers.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Group provider switches, jump between child chats and review finished work before archiving it.",
+    "description": "Group child chats, spot the right @mention and keep both chat histories in reach when you switch providers.",
     "branding": {
       "icon": "Zap",
       "experimental_icons": {
@@ -90,6 +90,7 @@
     "dist/app.css",
     "assets/",
     "README.md",
+    "docs/guide.md",
     "PLUGIN_OVERVIEW.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
@@ -141,7 +142,10 @@
     "assistant",
     "folders",
     "provider-switching",
-    "mobile"
+    "mobile",
+    "mentions",
+    "search",
+    "archive"
   ],
   "bbMarketplace": {
     "category": "thread-management",
@@ -150,6 +154,8 @@
     ],
     "screenshots": [
       "./screenshots/threads.png",
+      "./screenshots/mentions.png",
+      "./screenshots/sessions.png",
       "./screenshots/archive.png"
     ]
   }
