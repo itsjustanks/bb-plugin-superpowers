@@ -31,7 +31,9 @@ function deviceToggle(name: string, initial: boolean) {
   return { get, set, subscribe, defaultValue: () => initial };
 }
 
+export type DeviceToggle = ReturnType<typeof deviceToggle>;
 export const phoneSpacing = deviceToggle("phone-composer", true);
 export const desktopShortcuts = deviceToggle("desktop-shortcuts", false);
 export const desktopChatTools = deviceToggle("desktop-chat-tools", false);
 export const threadMentionBadges = deviceToggle("thread-mention-badges", true);
+export const historyLoading = deviceToggle("history-loading", true);

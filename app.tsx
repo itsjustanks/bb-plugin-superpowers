@@ -8,6 +8,7 @@ import { MentionBadges } from "./components/mention-badges";
 import { ChildArchiveBar } from "./components/child-archive";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
+import { mountHistoryLoading } from "./components/history-loading";
 import { mountPhoneSpacing } from "./components/phone-spacing";
 import { definePluginApp } from "@get-bb/plugin-sdk/app";
 
@@ -17,6 +18,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
+  app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   // Bare banners take no space while the device shortcut is off.
   app.composer.customize({

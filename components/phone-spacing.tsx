@@ -1,6 +1,7 @@
 import { touchQuery } from "@/hooks/use-touch-layout";
 import { getMediaQuerySnapshot } from "@/components/ui/hooks/use-media-query";
 import { phoneSpacing } from "@/lib/device-toggle";
+import { mountDeviceStyle } from "@/lib/device-style";
 
 // Keep BB's provider, zoom, editor, attachment picker, voice recording and
 // virtual-keyboard controller intact. Scope touch targets to the stock composer and panel controls.
@@ -246,24 +247,5 @@ function followInsertionPoint(style: HTMLStyleElement) {
 }
 
 export function mountPhoneSpacing({ signal }: { signal: AbortSignal }) {
-  if (signal.aborted || typeof document === "undefined") return;
-  const style = document.createElement("style");
-  style.dataset.superpowers = "phone-composer";
-  style.textContent = css;
-  const refresh = () => {
-    if (phoneSpacing.get() && !signal.aborted) {
-      if (!style.isConnected) document.head.append(style);
-    } else style.remove();
-  };
-  refresh();
-  const unsubscribe = phoneSpacing.subscribe(refresh);
-  const detach = followInsertionPoint(style);
-  const dispose = () => {
-    detach();
-    signal.removeEventListener("abort", dispose);
-    unsubscribe();
-    style.remove();
-  };
-  signal.addEventListener("abort", dispose, { once: true });
-  return dispose;
+  return mountDeviceStyle(signal, "phone-composer", phoneSpacing, css, followInsertionPoint);
 }

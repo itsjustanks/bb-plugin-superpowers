@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+- **Load older messages on scroll** keeps BB 0.52.0 from repeatedly fetching and dropping the same page while you follow the latest reply. Scroll up for history, including when a short turn fits on one screen. BB still handles message links, loading feedback and retries. Turn this off under **Settings → Plugins → Superpowers → This device** to restore standard prefetching.
+
 ## 0.4.3
 
 - The stock `@` picker, draft mentions and references in messages show the thread’s provider and its open, pinned or archived state. Badges use thread IDs even when titles match.

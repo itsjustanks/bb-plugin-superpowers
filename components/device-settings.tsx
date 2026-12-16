@@ -1,9 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { desktopChatTools, desktopShortcuts, phoneSpacing, threadMentionBadges } from "@/lib/device-toggle";
+import { desktopChatTools, desktopShortcuts, historyLoading, phoneSpacing, threadMentionBadges, type DeviceToggle } from "@/lib/device-toggle";
 
-type Toggle = typeof phoneSpacing;
-
-function useDeviceToggle(toggle: Toggle) {
+function useDeviceToggle(toggle: DeviceToggle) {
   return useSyncExternalStore(toggle.subscribe, toggle.get, toggle.defaultValue);
 }
 
@@ -15,7 +13,7 @@ export function useChatTools(touch: boolean) {
   return useDeviceToggle(touch ? phoneSpacing : desktopChatTools);
 }
 
-function DeviceSwitch({ toggle, label }: { toggle: Toggle; label: string }) {
+function DeviceSwitch({ toggle, label }: { toggle: DeviceToggle; label: string }) {
   const active = useDeviceToggle(toggle);
   return <label className="sp-phone-choice">
     <input type="checkbox" role="switch" checked={active}
@@ -34,5 +32,6 @@ export function DeviceSettings() {
     <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
     <PhoneComposerSetting />
     <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
+    <DeviceSwitch toggle={historyLoading} label="Load older messages on scroll" />
   </div>;
 }
