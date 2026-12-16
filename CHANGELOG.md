@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Choose **+ → Inline brief** or use the command palette to draft a catch-up, decision, evidence review or update. Send it to the current chat when ready. No automatic page creation or extra agent.
+- Added an assistant icon and used BB’s built-in icons for history and brief actions.
+
 ## 0.5.0
 
 - Choose **Pin as assistant** for the shortcut, or open **Assistant settings** on another pin. Each can have its own purpose, role, app preferences and briefing.

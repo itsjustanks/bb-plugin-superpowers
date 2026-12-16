@@ -67,7 +67,7 @@ export function ChildBrowser({ rootId, rootTitle, rows, current, close, restoreF
       </DialogHeader>
       {(onParent || onSessions) && <div className="sp-duo-related">
         {onParent && <button type="button" onClick={onParent}><Icon name="ChevronLeft" className="size-4"/>Parent</button>}
-        {onSessions && <button type="button" onClick={onSessions}><Icon name="History" className="size-4"/>Provider history</button>}
+        {onSessions && <button type="button" onClick={onSessions}><Icon name="Clock" className="size-4"/>Provider history</button>}
       </div>}
       {(rows.length >= 6 || query) && <div className="sp-child-find">
         <Input type="search" aria-label="Find a child thread" placeholder="Find by name, provider or status"

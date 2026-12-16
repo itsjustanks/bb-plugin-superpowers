@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from "react";
 import { SidebarArchiveReview } from "./child-archive";
 import { toast } from "sonner";
+import { sparkleIcon } from "./ui/icon";
 import {
   experimental_ThreadActionsContextMenu as ThreadActionsContextMenu,
   experimental_THREAD_ACTION_GROUPS as GROUPS,
@@ -64,7 +65,7 @@ export function ChatMenu({
     const chosen = sessionIds(thread).includes(settings.assistantThreadId);
     if (onRules) inline.push({
       key: "assistant-rules", group: GROUPS.organize,
-      action: { label: "Assistant settings", icon: "Sparkles", run: onRules },
+      action: { label: "Assistant settings", icon: sparkleIcon, run: onRules },
     });
     inline.push({
       key: "assistant-shortcut",

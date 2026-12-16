@@ -70,6 +70,21 @@ The standing brief is limited to 700 characters and goes into each enabled sessi
 
 App discovery runs when you open Apps or save a new preference. The assistant receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
 
+## Inline briefs
+
+Open a chat and choose **+ → Inline brief** or search for **Inline brief** in BB’s command palette. Pick a request with a tap or use the arrow keys and Enter. It lands at the end of the current draft. Edit it, add context or attach evidence, then send when you’re ready.
+
+| Pick | What it asks the agent to return |
+| --- | --- |
+| Catch me up | What needs your attention, progress, blockers and next steps |
+| Help me decide | The main open decision, trade-offs and a recommended choice you can answer in chat |
+| Review the work | What passed, failed or remains untested, with comparisons when real images exist |
+| Refresh the brief | A new snapshot showing what changed and what still needs you |
+
+The picker uses your current composer and provider. It adds no automatic prompt to other chats. There is no background summarizer, generated web page or second agent. Sending uses a regular turn. Replies depend on the provider and the available context. With [Generative UI](https://github.com/ComicBit/bb-plugin-genui) active, the request asks for an inline card. Otherwise it asks for concise text. Each reply stays in the history. Refresh asks for a new answer and leaves earlier ones intact.
+
+If you also use Thread Pages, it controls its own page creation. Turn off **Agent instructions** in that plugin if you prefer manual pages only. Superpowers never changes that setting.
+
 ## Thread mentions
 
 Type `@` and a few letters in BB’s stock composer. When several threads match, use the provider and pin badges to tell them apart. **Open** means unarchived. A thread can be open and idle, running or waiting for input.

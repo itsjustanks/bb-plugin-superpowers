@@ -40,6 +40,10 @@ Review the source in BB’s install prompt. Plugins run with full trust. This co
 
 Already using Chat Sidebar? Your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
+## Get a brief without leaving the chat
+
+Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Superpowers appends an editable request after your draft and keeps your mentions and attachments. You decide when to send. The agent can answer with an inline Gen UI card or plain text. [See all four requests](docs/guide.md#inline-briefs)
+
 ## Give each pin a job
 
 Choose **Pin as assistant** on a chat you return to every day. Open its gear and choose **Rules → Use focused setup**. Give it a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.

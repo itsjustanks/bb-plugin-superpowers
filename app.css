@@ -1108,6 +1108,45 @@
   .sp-duo-items > button { padding-block: .4rem; }
 }
 
+/* BB owns popup placement and the compact drawer. */
+.sp-brief-menu {
+  color: var(--foreground);
+  padding: .375rem;
+  font-size: .875rem;
+  width: min(100%, 23rem);
+  overflow-wrap: anywhere;
+  max-height: min(65dvh, 26rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sp-brief-menu p, .sp-brief-menu small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.sp-brief-menu p { margin: 0; padding: .5rem .625rem; }
+.sp-brief-menu button {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  text-align: start;
+  padding: .625rem;
+  min-height: max(44px, 3rem);
+  border-radius: .625rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sp-brief-menu button:focus-visible {
+  background: var(--muted);
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.sp-brief-menu button:disabled { opacity: .55; cursor: default; }
+@media (hover: hover) { .sp-brief-menu button:enabled:hover { background: var(--muted); } }
+
 /* BB can mount plugin settings in a narrow column even on desktop. */
 .sp-setup {
   width: 100%;

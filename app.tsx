@@ -2,6 +2,8 @@
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
 import { SidebarSetup } from "./components/sidebar-setup";
+import { briefCommand, briefMenu, briefPopup } from "./components/inline-brief";
+import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
@@ -17,6 +19,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
+  app.experimental_icons.register({ name: sparkleIcon, component: Sparkles });
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
   app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
@@ -24,11 +27,14 @@ export default definePluginApp((app) => {
   app.composer.customize({
     id: "duo-tools",
     scopes: ["thread"],
+    plusMenu: [briefMenu],
+    experimental_popups: [briefPopup],
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
     ],
   });
+  app.composer.experimental_registerCommand(briefCommand);
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",
     description: "BB saves the thread list and navigation separately.",

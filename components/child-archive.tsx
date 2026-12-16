@@ -100,7 +100,7 @@ function Header({ threadId, projectId }: Location) {
       {!!sessions.length && !inBrowser && <button type="button" className="sp-sessions-button"
         aria-haspopup="dialog" aria-expanded={panel === "sessions"} aria-label={"Provider sessions · " + sessions.length}
         title="Provider sessions" onClick={e => launch(e.currentTarget, "sessions")}>
-        <Icon name="History" className="size-4" />{sessions.length}<span>sessions</span>
+        <Icon name="Clock" className="size-4" />{sessions.length}<span>sessions</span>
       </button>}
       {count > 0 && <>
         <button type="button" className="sp-browse-children" aria-haspopup="dialog" aria-expanded={panel === "children"}
