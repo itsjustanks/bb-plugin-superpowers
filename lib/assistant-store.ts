@@ -1,0 +1,128 @@
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { z } from "zod";
+import { savedRules } from "./assistant-contract";
+import { assistantApps, assistantTarget, threadBrief, visibleThreads } from "./assistant-context";
+import { BRIEF_TOOL, RULES_CHANNEL, hasBrief, initialRules, instructions, routeKey, type RuleState } from "./assistant-rules";
+
+const prefix = "assistant-rules:";
+const storageKey = (id: string) => prefix + id;
+const changed = "Assistant settings changed. Reopen the chat settings.";
+const unavailable = "The selected chats are unavailable. Check the assistant settings.";
+
+// The host only accepts synchronous configuration. Hydrate from plugin-owned
+// storage before activation and replace a snapshot only after durable writes.
+export function createAssistantStore(bb: BbPluginApi) {
+  const kv = bb.storage.kv;
+  const active = new Map<string, RuleState>();
+  function remember(value: RuleState) {
+    if (value.rules.enabled) active.set(value.threadId, value);
+    else active.delete(value.threadId);
+  }
+  async function restore() {
+    for (const key of await kv.list(prefix)) {
+      const parsed = savedRules.safeParse(await kv.get(key));
+      if (parsed.success && key === storageKey(parsed.data.threadId)) remember(parsed.data);
+    }
+  }
+  const ready = bb.agents ? restore() : Promise.resolve();
+  let queue: Promise<unknown> = ready;
+  function serial<T>(work: () => Promise<T>) {
+    const task = queue.then(work);
+    queue = task.then(() => {}, () => {});
+    return task;
+  }
+  async function read(threadId: string) {
+    const value = await kv.get<unknown>(storageKey(threadId));
+    if (value == null) return { threadId, revision: 0, rules: initialRules() };
+    const current = savedRules.parse(value);
+    if (current.threadId !== threadId) throw new Error(changed);
+    return current;
+  }
+  const get = async ({ threadId }: { threadId: string }) => {
+    await assistantTarget(bb.sdk, threadId);
+    return read(threadId);
+  };
+
+  function save(input: RuleState) {
+    return serial(async () => {
+      const { threadId, revision, rules } = savedRules.parse(input);
+      const target = await assistantTarget(bb.sdk, threadId);
+      const current = await read(threadId);
+      if (revision !== current.revision) throw new Error(changed);
+      const newLinks = rules.links.filter(id => !current.rules.links.includes(id));
+      if ((await visibleThreads(bb.sdk, newLinks)).size !== newLinks.length) throw new Error(unavailable);
+      const added = rules.apps.filter(next => !current.rules.apps.some(old =>
+        routeKey(next) === routeKey(old) && next.mode === old.mode));
+      if (added.length) {
+        const { apps } = await assistantApps(bb.sdk, target);
+        if (added.some(a => !apps.some(app => app.on !== false && routeKey(app) === routeKey(a))))
+          throw new Error("App unavailable. Refresh the list and try again.");
+      }
+      const next = { threadId, revision: revision + 1, rules };
+      await kv.set(storageKey(threadId), next);
+      remember(next);
+      bb.realtime.publish(RULES_CHANNEL, { threadId, revision: next.revision });
+      return next;
+    });
+  }
+
+  const apps = async ({ threadId }: { threadId: string }) => assistantApps(bb.sdk, await assistantTarget(bb.sdk, threadId));
+  async function recap({ threadId, sourceId }: { threadId: string; sourceId: string }) {
+    await assistantTarget(bb.sdk, threadId);
+    const source = (await visibleThreads(bb.sdk, [sourceId])).get(sourceId);
+    if (!source) throw new Error(unavailable);
+    const brief = await threadBrief(bb.sdk, source);
+    if (!(await visibleThreads(bb.sdk, [sourceId])).has(sourceId)) throw new Error(unavailable);
+    return brief;
+  }
+
+  if (bb.agents) {
+    bb.agents.registerTool({
+      name: BRIEF_TOOL,
+      description: "Read current status and short saved BB recaps for this assistant's selected chats. No messages or actions.",
+      parameters: z.object({}).strict(),
+      presentation: { label: { pending: "Checking chat summaries", completed: "Checked chat summaries" } },
+      async execute(_, { threadId, projectId, signal }) {
+        const value = active.get(threadId);
+        const allowed = () => !signal.aborted && active.get(threadId) === value;
+        if (!value || !hasBrief(value.rules) || !allowed()) return unavailable;
+        try {
+          const { selfRecap, links } = value.rules;
+          const ids = selfRecap ? [threadId, ...links] : links;
+          const owner = await assistantTarget(bb.sdk, threadId);
+          if (owner.projectId !== projectId || !allowed()) return unavailable;
+          const sources = await visibleThreads(bb.sdk, ids);
+          if (!allowed() || !sources.size) return unavailable;
+          const snippets = await Promise.all([...sources.values()].map(t => threadBrief(bb.sdk, t)));
+          const still = await visibleThreads(bb.sdk, [threadId, ...links]);
+          const self = still.get(threadId);
+          if (!allowed() || !self || self.parentThreadId || self.projectId !== projectId) return unavailable;
+          // Show a linked assistant's role only. Its instructions, app preferences
+          // and standing brief stay private to that assistant.
+          const chats = snippets.filter(t => still.has(t.id)).map(t => ({
+            ...t, assistantRole: active.get(t.id)?.rules.role,
+          }));
+          return chats.length ? JSON.stringify({ referenceOnly: true, chats, unavailable: ids.length - chats.length }) : unavailable;
+        } catch { return unavailable; }
+      },
+    });
+    bb.agents.configure(({ thread, origin }) => {
+      const rules = active.get(thread.id)?.rules;
+      if (!rules || thread.parentThreadId || thread.sourceThreadId || origin.kind === "fork")
+        return { tools: [], skills: [] };
+      return { tools: hasBrief(rules) ? [BRIEF_TOOL] : [], skills: [], instructions: instructions(rules) };
+    });
+    bb.events.on("thread.deleted", ({ thread }) => serial(async () => {
+      active.delete(thread.id);
+      await kv.delete(storageKey(thread.id));
+      bb.realtime.publish(RULES_CHANNEL, { threadId: thread.id, revision: null });
+    }));
+  }
+  return {
+    ready,
+    handlers: {
+      assistant_rules_get: get, assistant_rules_set: save, assistant_apps: apps, assistant_recap: recap,
+      assistant_roster: () => [...active.values()].map(item => ({ threadId: item.threadId, role: item.rules.role })),
+    },
+  };
+}

@@ -37,6 +37,7 @@ export function ChatMenu({
   disabled,
   onOpen,
   onRename,
+  onRules,
 }: {
   row: Chat;
   children: ReactNode;
@@ -44,6 +45,7 @@ export function ChatMenu({
   disabled?: boolean;
   onOpen: (threadId: string, split: boolean) => void;
   onRename: () => void;
+  onRules?: () => void;
 }) {
   const t = useT();
   const { settings } = useChat();
@@ -60,11 +62,15 @@ export function ChatMenu({
   const [reviewing, setReviewing] = useState(false);
   if (!earlier(thread) && !thread.isArchived && !thread.isHidden && !thread.parentThreadId && !thread.lifecycleOwnerThreadId) {
     const chosen = sessionIds(thread).includes(settings.assistantThreadId);
+    if (onRules) inline.push({
+      key: "assistant-rules", group: GROUPS.organize,
+      action: { label: "Assistant settings", icon: "Sparkles", run: onRules },
+    });
     inline.push({
       key: "assistant-shortcut",
       group: GROUPS.organize,
       action: {
-        label: chosen ? "Remove assistant shortcut" : "Show as assistant",
+        label: chosen ? "Remove assistant shortcut" : "Pin as assistant",
         icon: "Bot",
         run: async () => {
           try {
@@ -75,7 +81,7 @@ export function ChatMenu({
               return;
             }
             await sdk.plugins.updateSettings({ pluginId, values: { assistantThreadId: chosen ? "" : thread.id } });
-            toast.success(chosen ? "Assistant shortcut removed" : "Assistant shortcut updated");
+            toast.success(chosen ? "Assistant shortcut removed" : "Pinned above chats. Use the gear to set its rules.");
           } catch { toast.error("Couldn’t change the assistant shortcut."); }
         },
       },

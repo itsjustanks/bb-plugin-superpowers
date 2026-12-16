@@ -2,7 +2,7 @@
 // two data attributes bb's thread shortcuts (⌘1…9, next/previous) look for,
 // and with bb's split-drag handler, so it behaves like bb's own row. A pinned
 // row is also sortable: its <li> takes the drag, its anchor the split.
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
   ThreadTitle,
   experimental_Icon as RegisteredIcon,
@@ -19,9 +19,10 @@ import { Icon } from "@/components/ui/icon";
 import type { MessageMatch } from "@/hooks/use-message-search";
 import { useRefreshMuted } from "@/hooks/use-muted";
 import { useSortableItem, type SortableBindings } from "@/hooks/use-sortable";
-import { avatarBackground, colorById } from "@/lib/colors";
+import { avatarBackground, colorById, swatch } from "@/lib/colors";
 import { earlier, sessionOf } from "@/lib/provider-sessions";
-import type { AssistantProfile } from "@/lib/assistant";
+import { defaultProfile, type AssistantProfile } from "@/lib/assistant";
+import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
 import { statusMessage } from "@/lib/status";
 import { formatChatTime } from "@/lib/time";
@@ -239,6 +240,8 @@ export function ChatRow({
   parentTitle,
   aliasMatch,
   assistant,
+  role,
+  onRules,
   subThreads = null,
   onOpen,
 }: {
@@ -257,6 +260,8 @@ export function ChatRow({
   parentTitle?: string;
   aliasMatch?: AssistantProfile;
   assistant?: { profile: AssistantProfile; edit: (trigger: HTMLButtonElement) => void };
+  role?: Role;
+  onRules?: (trigger: HTMLElement) => void;
   subThreads?: { expanded: boolean; onToggle: () => void } | null;
   onOpen: (threadId: string, split: boolean) => void;
 }) {
@@ -285,6 +290,12 @@ export function ChatRow({
   // Keep neighbouring chats still when the two-line row becomes one input.
   const rename = () => setRenameHeight(item.current?.getBoundingClientRect().height || 0);
   const details = assistant?.profile.detail;
+  const agent = role && roles[role];
+  const avatarProfile = assistant?.profile ?? aliasMatch ?? (agent
+    ? { ...defaultProfile, color: agent.color, icon: agent.icon } : undefined);
+  const colors = useProjectColors();
+  const accent = agent || assistant || thread.isPinned ? swatch(avatarProfile?.color
+    ? colorById(avatarProfile.color) : colors.threadColorOf(thread, row.project?.id ?? null)) : undefined;
   const compact = details === "minimal" || (!assistant && settings.density === "compact");
   const sessions = sessionOf(thread);
   const providerName = provider?.displayName ?? thread.providerId;
@@ -314,19 +325,24 @@ export function ChatRow({
   return (
     <li
       ref={bindItem}
-      style={sortable?.style}
+      style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       {...sortable?.handleProps}
       data-chat-row={thread.id}
+      data-sp-pinned={thread.isPinned || undefined}
+      data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
       {renaming ? (
         <div className="flex min-h-8 items-center gap-2 rounded-lg bg-sidebar-accent px-2"
           style={{ minHeight: renameHeight || undefined }}>
-          <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={assistant?.profile ?? aliasMatch} />
+          <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />
           <RenameInput thread={thread} onDone={() => setRenameHeight(null)} />
         </div>
       ) : (
-        <ChatMenu row={row} onOpen={onOpen} onRename={rename}>
+        <ChatMenu row={row} onOpen={onOpen} onRename={rename} onRules={onRules ? () => {
+          const trigger = item.current?.querySelector<HTMLElement>("[data-chat-anchor]");
+          if (trigger) onRules(trigger);
+        } : undefined}>
           <a
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
@@ -349,7 +365,8 @@ export function ChatRow({
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
             )}
           >
-            <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={assistant?.profile ?? aliasMatch} />
+            <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />
+            {agent && <span className="sr-only">{agent.title} rules enabled</span>}
             {compact && (snippet !== undefined || parentTitle) ? (
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
@@ -372,7 +389,7 @@ export function ChatRow({
                   <StatusBadge row={row} active={active} short />
                   {muted}
                   {thread.isPinned ? (
-                    <Icon name="Pin" aria-label={t("row.pinned")} className="size-3 shrink-0 text-muted-foreground" />
+                    <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                   ) : null}
                   {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
                   <span className="sp-compact-time">{stamp}</span>
@@ -385,14 +402,16 @@ export function ChatRow({
                     {title}
                     {muted}
                     {thread.isPinned ? (
-                      <Icon name="Pin" aria-label={t("row.pinned")} className="size-3 shrink-0 text-muted-foreground" />
+                      <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                     ) : null}
                   </span>
                   {stamp}
                 </span>
                 <span className="sp-location mt-1 flex h-4 items-center gap-1.5 text-[11.5px]">
                   <StatusBadge row={row} active={active} />
-                  {details === "provider" || (sessions && !parentTitle && details !== "workspace") ?
+                  {agent && (!details || details === "provider") && !parentTitle && !snippet &&
+                    <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
+                  {details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
                     <span className="sp-provider-caption" title={providerName}>
                       <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
                       <span className="truncate">{providerName}</span>

@@ -13,16 +13,46 @@ function saved(list: string, navigation: string) {
   } };
 }
 
-async function setup(list: (options: { signal: AbortSignal }) => Promise<unknown>, settings: Record<string,boolean> = {}) {
+async function setup(list: (options: { signal: AbortSignal }) => Promise<unknown>, settings: Record<string,boolean> = {},
+  plugins: () => Promise<unknown> = async()=>({plugins:[]})) {
   const loaded = await loadPluginApp(app);
   const section = loaded.settingsSections.find(s => s.id === "sidebar-setup")!;
   const set = vi.fn(), reset = vi.fn();
   const view = renderSlot(section, {}, {
     settings,
-    sdk: { system: { uiPreferences: { list: list as never, set, reset } } },
+    sdk: { plugins: {list:plugins as never}, system: { uiPreferences: { list: list as never, set, reset } } },
   });
   return { view, set, reset };
 }
+
+it("recommends Generative UI only when absent and sends the user to BB to manage it",async()=>{
+  const list=vi.fn<()=>Promise<unknown>>()
+    .mockResolvedValueOnce({plugins:[{id:"other-private-name",enabled:true,status:"running"}]})
+    .mockResolvedValueOnce({plugins:[{id:"genui",enabled:false,status:"disabled"}]})
+    .mockResolvedValueOnce({plugins:[{id:"genui",enabled:true,status:"error"}]})
+    .mockResolvedValueOnce({plugins:[{id:"genui",enabled:true,status:"running"}]})
+    .mockRejectedValueOnce(Error("private data"));
+  const {view,set,reset}=await setup(async()=>saved("superpowers/chats","superpowers/adaptive"),{},list);
+  expect(await screen.findByText(/Recommended companion/)).toBeTruthy();
+  expect(document.body.textContent).not.toContain("other-private-name");
+  expect(view.inspection.navigateCalls).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button",{name:"Open Plugins"}));
+  expect(view.inspection.navigateCalls[0]).toEqual({method:"experimental_toSettings",target:{section:"plugins"}});
+  const refresh=()=>fireEvent.click(screen.getByRole("button",{name:"Check Generative UI again"}));
+  for(const label of [/installed but disabled/,/needs attention/,/is running/]) {
+    refresh();
+    expect(await screen.findByText(label)).toBeTruthy();
+    expect(screen.queryByText(/Recommended companion/)).toBeNull();
+  }
+  fireEvent.click(screen.getByRole("button",{name:"Manage Generative UI"}));
+  expect(view.inspection.navigateCalls[1]).toEqual({method:"experimental_toPluginManagement",pluginId:"genui"});
+  refresh();
+  expect(await screen.findByText(/Couldn’t check Generative UI/)).toBeTruthy();
+  expect(document.body.textContent).not.toContain("private data");
+  expect(set).not.toHaveBeenCalled();
+  expect(reset).not.toHaveBeenCalled();
+  expect(list).toHaveBeenCalledTimes(5);
+});
 
 it("reports BB choices separately, never claims Automatic and opens Appearance only on demand", async () => {
   const list = vi.fn(async () => saved("chat-sidebar/chats", "__automatic__"));

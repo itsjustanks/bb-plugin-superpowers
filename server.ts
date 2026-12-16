@@ -4,6 +4,7 @@
 // icons picked for chats, and the quick buttons on a row.
 import { ASSISTANT_CHANNEL, defaultProfile, type AssistantState } from "./lib/assistant";
 import { createSwitchStore } from "./lib/provider-store";
+import { createAssistantStore } from "./lib/assistant-store";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 
 import { MAX_CHAT_ICONS, sanitizeChatIconState, type ChatIconState } from "./lib/chat-icons";
@@ -214,7 +215,9 @@ export default function plugin(bb: BbPluginApi) {
     const values = await settings.get();
     return values.replaceProviderSwitches === true && values.foldChildren !== false;
   });
+  const assistants = createAssistantStore(bb);
   bb.rpc.register(rpcContract, {
+    ...assistants.handlers,
     assistant_get: readAssistant,
     assistant_set: writeAssistant,
     switch_protected: switches.protected,
@@ -254,4 +257,5 @@ export default function plugin(bb: BbPluginApi) {
     thread_colors_set: ({ threadId, color }) =>
       pickColor({ key: THREAD_COLORS_KEY, channel: THREAD_COLORS_CHANNEL, max: MAX_THREAD_COLORS }, threadId, color),
   });
+  return assistants.ready;
 }

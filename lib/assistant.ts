@@ -1,7 +1,7 @@
 import type { ColorId } from "./colors";
 
 export const ASSISTANT_CHANNEL = "assistant-card";
-export const assistantIcons = ["Bot", "Sparkles", "Zap", "Star"] as const;
+export const assistantIcons = ["Bot", "Sparkles", "Zap", "Star", "GitBranch", "Search", "Check"] as const;
 export const assistantDetails = ["provider", "workspace", "minimal"] as const;
 export type AssistantProfile = {
   name: string;

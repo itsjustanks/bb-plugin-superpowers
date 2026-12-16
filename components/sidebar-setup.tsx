@@ -1,6 +1,7 @@
 import { useBbNavigate, useSdk, useSettings } from "@get-bb/plugin-sdk/app";
 import { useEffect, useState } from "react";
 import { parseSettings } from "@/lib/settings";
+import { GenUiCompanion } from "./gen-ui-companion";
 
 type Pick = { label: string; selected: boolean };
 type Choices = { list: Pick; navigation: Pick };
@@ -78,5 +79,6 @@ export function SidebarSetup() {
       <button type="button" aria-label="Refresh sidebar settings" aria-disabled={busy}
         onClick={() => { if (!busy) setRefresh(n => n + 1); }}>Refresh</button>
     </div>
+    <GenUiCompanion />
   </div>;
 }

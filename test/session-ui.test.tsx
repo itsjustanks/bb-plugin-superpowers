@@ -4,6 +4,7 @@ import {afterEach, beforeAll, describe, expect, it, vi} from "vitest";
 import {loadPluginApp, renderSlot} from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
 import {defaultProfile, type AssistantState} from "../lib/assistant";
+import {initialRules, roles, type RuleState} from "../lib/assistant-rules";
 import type {Switch} from "../lib/provider-sessions";
 import {project, thread} from "./fixtures";
 
@@ -19,7 +20,7 @@ afterEach(() => {cleanup(); localStorage.clear();});
 const env = {id:"env_demo",name:"Demo",path:null,branchName:null,isWorktree:false,providerId:null,workspaceDisplayKind:null};
 const previous = thread("thr_first",{title:"Existing review",createdAt:10,environment:env,isPinned:true,pinnedAt:6,pinSortKey:"a"});
 const current = thread("thr_next",{title:"Current review",createdAt:20,environment:env,providerId:"codex"});
-const child = thread("thr_nested",{title:"Accessibility",parentThreadId:previous.id,environment:env});
+const child = thread("thr_nested",{title:"Accessibility",parentThreadId:previous.id,environment:env,hasPendingInteraction:true});
 const edge = {from:previous.id,to:current.id,separate:false};
 const listProps = {
   activeThreadId:null, activeProjectId:null, isCompactViewport:false, onNavigate:()=>{},
@@ -37,6 +38,13 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
   const replace = vi.fn(async () => ({ revision: 2, links: [{ ...edge, replaced: true }] }));
   const get = vi.fn(() => state);
   const save = vi.fn(({threadId,profile,revision}:AssistantState) => ({threadId,profile,revision:revision + 1}));
+  const saveRules = vi.fn((value:RuleState) => ({...value, revision:value.revision+1}));
+  const loadRules = vi.fn(({threadId}:{threadId:string}) => ({threadId,revision:0,rules:initialRules()}));
+  const apps = vi.fn(({threadId}:{threadId:string}) => ({threadId, gateway:true, provider:"ok", truncated:false, apps:[
+    {source:"codex-config", name:"Calendar", on:null}, {source:"gateway", name:"Calendar", on:false},
+  ]}));
+  const recap = vi.fn(({sourceId}:{sourceId:string}) => ({id:sourceId, title:"Review", provider:"codex",
+    status:"idle", summary:"Awaiting layout review.", generatedAt:1000}));
   const options = {
     settings:{language:"English",expandChildren:true,foldChildren:true,compactSearch:true,groupProviderSwitches:true,...overrides},
     sidebarThreads:{status:"ready" as const,threads:[previous,current,child],projects:[project("proj_a","Studio")],sections:[]},
@@ -45,12 +53,15 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
       switches_get:get, switch_set:setSwitch, switch_preview:preview, switch_replace:replace,
       assistant_get:()=>({threadId:previous.id,revision:1,profile:{...defaultProfile, name:"Planning desk"}}),
       assistant_set:save,
+      assistant_roster:()=>[], assistant_rules_get:loadRules, assistant_rules_set:saveRules,
+      assistant_recap:recap, assistant_apps:apps,
     } as never,
-    sdk:{threads:{experimental_listPluginMetadata:async()=>({threads:[]}),
+    sdk:{plugins:{list:async()=>({plugins:[{id:"genui",enabled:true,status:"running"}]})} as never,
+      threads:{experimental_listPluginMetadata:async()=>({threads:[]}),
       search:async()=>({active:{total:0,results:[]},archived:{total:0,results:[]}})} as never},
   };
   return {
-    get,save,setSwitch,preview,replace,
+    get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,
     list:(compact=false)=>renderSlot(loaded.threadLists[0]!,{...listProps,isCompactViewport:compact},options),
     header:()=>renderSlot(loaded.threadHeaderRows[0]!,{threadId:current.id,projectId:current.projectId,environment:null},options),
   };
@@ -124,9 +135,65 @@ describe("Navigating provider switches",()=>{
     fireEvent.click(screen.getByRole("button",{name:/Group with/}));
     await waitFor(()=>expect(h.setSwitch).toHaveBeenLastCalledWith(edge));
   });
+
+  it("can set up a pinned assistant without moving the main shortcut or changing any other chat",async()=>{
+    const h=await setup({groupProviderSwitches:false});
+    h.list();
+    await waitFor(()=>expect(roots()).toHaveLength(2));
+    const menu=(id:string)=>fireEvent.contextMenu(document.querySelector(`[data-chat-row="${id}"] [data-chat-anchor]`)!);
+    menu(current.id);
+    const ordinary=await screen.findByRole("menu");
+    expect(within(ordinary).getByRole("menuitem",{name:"Pin as assistant"})).toBeTruthy();
+    expect(within(ordinary).queryByRole("menuitem",{name:"Assistant settings"})).toBeNull();
+    fireEvent.keyDown(ordinary,{key:"Escape"});
+    menu(previous.id);
+    fireEvent.click(await screen.findByRole("menuitem",{name:"Assistant settings"}));
+    const dialog=within(screen.getByRole("dialog"));
+    expect(dialog.queryByRole("tab",{name:"Profile"})).toBeNull();
+    fireEvent.click(await dialog.findByRole("switch"));
+    fireEvent.click(dialog.getByRole("button",{name:"Reviewer"}));
+    fireEvent.click(dialog.getByRole("button",{name:"Save"}));
+    await waitFor(()=>expect(h.saveRules).toHaveBeenCalledWith({threadId:previous.id,revision:0,
+      rules:{...initialRules(),enabled:true,role:"review",purpose:roles.review.purpose}}));
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.replace).not.toHaveBeenCalled();
+    expect(roots()).toHaveLength(2);
+  });
 });
 
 describe("Assistant shortcut linked to an earlier session",()=>{
+  it("applies a focused draft in one click, checks linked status locally and resets only the open tab",async()=>{
+    const h = await setup({assistantThreadId:previous.id});
+    h.list(true);
+    await grouped();
+    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    const dialog=within(screen.getByRole("dialog"));
+    const tab=(name:string)=>fireEvent.click(dialog.getByRole("tab",{name}));
+    tab("Rules");
+    fireEvent.click(await dialog.findByRole("button",{name:"Use focused setup"}));
+    expect(document.activeElement).toBe(dialog.getByRole("button",{name:"Assistant"}));
+    expect((dialog.getByRole("switch") as HTMLInputElement).checked).toBe(true);
+    const checked=(name:RegExp)=>(dialog.getByRole("checkbox",{name}) as HTMLInputElement).checked;
+    expect(checked(/Focus mode/)).toBe(true);
+    expect(checked(/Visual replies/)).toBe(true);
+    expect(h.saveRules).not.toHaveBeenCalled();
+    tab("Briefing");
+    expect(checked(/Check this chat’s latest/)).toBe(true);
+    const match=dialog.getByRole("button",{name:/Link Accessibility/});
+    expect(match.textContent).toContain("Needs you");
+    fireEvent.click(match);
+    expect(dialog.getByText(/Needs you/)).toBeTruthy();
+    expect(h.recap).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button",{name:"Reset"}));
+    expect(checked(/Check this chat’s latest/)).toBe(false);
+    tab("Rules");
+    expect(checked(/Visual replies/)).toBe(true);
+    fireEvent.click(dialog.getByRole("button",{name:"Reset"}));
+    expect(checked(/Visual replies/)).toBe(false);
+    expect(checked(/Focus mode/)).toBe(false);
+    fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
+    expect(h.saveRules).not.toHaveBeenCalled();
+  });
   it("retains one assistant, finds both names and always opens the current chat",async()=>{
     const view=(await setup({assistantThreadId:previous.id})).list(true);
     await grouped();
@@ -161,5 +228,95 @@ describe("Assistant shortcut linked to an earlier session",()=>{
     expect(screen.getByText("My desk")).toBeTruthy();
     tap(".sp-assistant [data-chat-anchor]");
     expect(view.inspection.navigateCalls).toMatchObject([{threadId:current.id,options:{split:true}}]);
+    expect(h.saveRules).not.toHaveBeenCalled();
+    expect(h.recap).not.toHaveBeenCalled();
+    expect(h.apps).not.toHaveBeenCalled();
+  });
+
+  it("loads rules for this session only, preserves custom purpose and shows the exact prompt", async()=>{
+    const h=await setup({assistantThreadId:previous.id});
+    h.list();
+    await grouped();
+    expect(h.loadRules).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    const dialog=within(screen.getByRole("dialog"));
+    fireEvent.keyDown(await dialog.findByRole("tab",{name:"Profile"}), {key:"ArrowRight"});
+    const tab=dialog.getByRole("tab",{name:"Rules"});
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab);
+    const toggle=await dialog.findByRole("switch");
+    expect(h.loadRules).toHaveBeenCalledWith({threadId:current.id});
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(toggle);
+    fireEvent.click(dialog.getByRole("button",{name:"Researcher"}));
+    const purpose=dialog.getByRole("textbox",{name:"Purpose"}) as HTMLTextAreaElement;
+    expect(purpose.value).toBe(roles.research.purpose);
+    fireEvent.change(purpose,{target:{value:"Review the launch."}});
+    fireEvent.click(dialog.getByRole("button",{name:"Project lead"}));
+    expect(purpose.value).toBe("Review the launch.");
+    fireEvent.click(dialog.getByRole("checkbox",{name:/Use disk space/}));
+    expect(dialog.queryByText(/Generative UI is running/)).toBeNull();
+    fireEvent.click(dialog.getByRole("checkbox",{name:/Focus mode/}));
+    fireEvent.click(dialog.getByRole("checkbox",{name:/Visual replies/}));
+    expect(await dialog.findByText(/Generative UI is running/)).toBeTruthy();
+    const preview=dialog.getByText(/Preview instructions/).parentElement!.querySelector("p")!;
+    expect(preview.textContent).toContain("one next action");
+    expect(preview.textContent).toContain("one inline card");
+    expect(preview.textContent).toContain("Review the launch.");
+    expect(preview.textContent).not.toContain("reclaim_status");
+    fireEvent.click(dialog.getByRole("button",{name:"Save"}));
+    await waitFor(()=>expect(h.saveRules).toHaveBeenCalledWith({threadId:current.id,revision:0,
+      rules:{...initialRules(), enabled:true, role:"lead", purpose:"Review the launch.", conserveSpace:false,
+        focusReplies:true,visualReplies:true}}));
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.recap).not.toHaveBeenCalled();
+    expect(h.apps).not.toHaveBeenCalled();
+  });
+
+  it("only inserts reviewed recaps and keeps a preference specific to its own connector",async()=>{
+    const h=await setup({assistantThreadId:previous.id});
+    h.list();
+    await grouped();
+    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    const dialog=within(screen.getByRole("dialog"));
+    fireEvent.click(await dialog.findByRole("tab",{name:"Briefing"}));
+    fireEvent.click(await dialog.findByRole("button",{name:/Link Accessibility/}));
+    expect(h.recap).not.toHaveBeenCalled();
+    const brief=dialog.getByRole("textbox",{name:"Standing brief"}) as HTMLTextAreaElement;
+    fireEvent.click(dialog.getByRole("checkbox",{name:/Check this chat’s latest/}));
+    expect(h.recap).not.toHaveBeenCalled();
+    expect(dialog.getByRole("button",{name:"Preview this chat’s recap"})).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button",{name:/Preview linked recap · Accessibility/}));
+    const action=await dialog.findByRole("button",{name:/Add to briefing · Accessibility/});
+    expect(h.recap).toHaveBeenCalledWith({threadId:current.id, sourceId:child.id});
+    expect(brief.value).toBe("");
+    fireEvent.click(action);
+    expect(brief.value).toBe("Awaiting layout review.");
+    expect(h.apps).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("tab",{name:"Apps"}));
+    const route=await dialog.findByRole("combobox",{name:"Calendar · Codex"});
+    expect((dialog.getByRole("combobox",{name:"Calendar · BB Gateway"}) as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.change(route,{target:{value:"ask"}});
+    fireEvent.click(dialog.getByRole("button",{name:"Save"}));
+    await waitFor(()=>expect(h.saveRules).toHaveBeenCalledWith({threadId:current.id,revision:0,
+      rules:{...initialRules(),selfRecap:true,notes:"Awaiting layout review.",links:[child.id],apps:[
+        {source:"codex-config",name:"Calendar",mode:"ask"}]}}));
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed write open for review and makes no automatic retry",async()=>{
+    const h=await setup({assistantThreadId:previous.id});
+    h.saveRules.mockImplementationOnce(()=>{throw Error("Stale");});
+    h.list();
+    await grouped();
+    fireEvent.click(await screen.findByRole("button",{name:"Assistant settings"}));
+    const dialog=within(screen.getByRole("dialog"));
+    fireEvent.click(await dialog.findByRole("tab",{name:"Rules"}));
+    fireEvent.click(await dialog.findByRole("switch"));
+    fireEvent.click(dialog.getByRole("button",{name:"Save"}));
+    expect((await dialog.findByRole("alert")).textContent).toContain("Couldn’t save");
+    expect((dialog.getByRole("switch") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
+    expect(h.saveRules).toHaveBeenCalledTimes(1);
   });
 });

@@ -40,11 +40,35 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Assistant shortcut
 
-Open the menu of a visible, active top-level chat and choose **Show as assistant**. One chat at a time gets the shortcut. The gear beside it opens its appearance settings.
+Choose **Pin as assistant** from a visible top-level chat’s menu. One shortcut sits above the chat list. Choosing another moves the shortcut and keeps BB’s regular pins in their original order. The gear beside the shortcut opens **Assistant settings**. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
 
-**Remove assistant shortcut** puts the chat back in the regular list. Each assistant keeps its saved appearance. Use **Reset** and **Save** to return to the defaults. The shortcut leaves the chat title, instructions, model, permissions and schedules alone.
+**Remove assistant shortcut** puts the chat back in the regular list. Removing a shortcut or unpinning a chat keeps the saved profile and rules. To stop using the instructions, turn off **Use assistant rules** and save. You can still open **Assistant settings** on a chat with active rules.
+
+### Give a pinned chat a job
+
+<img src="../screenshots/assistant.png" width="290" alt="Assistant rules on a phone, showing the focused setup button, four roles and the editable purpose.">
+
+1. In **Rules**, start with Assistant, Project lead, Researcher or Reviewer. Edit the purpose in your own words. Changing roles keeps custom text. **Use template** restores the selected role’s example.
+2. Turn on **Use assistant rules**. For a new profile, **Use focused setup** also selects Focus mode, Visual replies and on-demand access to this chat’s latest saved recap. You can adjust every choice before saving.
+3. In **Briefing**, write a short standing brief or preview a saved BB Recap. Copy only the parts you want in every session. Link up to four other chats. The list uses BB’s current status to show which ones need you.
+4. In **Apps**, set a preference for each connection you care about. **Prefer**, **Ask first** and **Avoid** guide the assistant. BB and the provider enforce access. A configured server may still need sign-in. An entry in BB Gateway can be on or off for this chat.
+5. Return to **Rules** to preview the instructions and their size. **Reset** affects the open tab. **Save** applies changes when BB next starts the provider session. It leaves any current run alone.
+
+Rules can ask the assistant to check thread ownership before duplicating work, reuse checkouts, preview disk cleanup and give a short handoff with evidence. No cleanup runs automatically. Rules belong to that exact BB chat. A provider handoff can retain the visual shortcut while the new thread starts with its own rules off. Child chats and forks never inherit them.
+
+### Short answers and visual evidence
+
+**Focus mode** adapts the MIT-licensed *I Have ADHD* skill. It leads with the outcome, groups instructions into short steps and ends with one next action when needed. Ask for a full explanation or normal mode at any time. You don’t need to install a second skill.
+
+**Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. **Settings → Plugins → Superpowers → Sidebar setup** checks the optional **Generative UI** plugin by ComicBit. Open Plugins there to install it or manage an existing copy. Superpowers never installs or enables it. Sessions without its rendering instructions use ordinary text.
+
+### What enters the assistant’s context
+
+The standing brief is limited to 700 characters and goes into each enabled session. Leave secrets out of it. With chat checks enabled, the assistant can request current status and short saved summaries of the chats you selected via `superpowers_thread_brief`. Each summary is limited to 700 characters, marked as reference material and may be stale. No transcript is copied. If BB Recap is unavailable, the assistant can still check status. Linking chats can make their summaries visible to the selected provider.
+
+App discovery runs when you open Apps or save a new preference. The assistant receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
 
 ## Thread mentions
 
@@ -132,6 +156,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | --- | --- |
 | Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
+| Assistant profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Device switches | Local browser storage. A private window can keep a choice for its current session. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.

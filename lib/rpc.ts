@@ -9,6 +9,7 @@ import { MAX_SWITCHES, threadIdPattern } from "./provider-sessions";
 
 import { CHAT_ICONS_CHANNEL, MAX_CHAT_ICONS, isChatIcon } from "./chat-icons";
 import { assistantDetails, assistantIcons } from "./assistant";
+import { assistantRpc } from "./assistant-contract";
 import { COLOR_IDS } from "./colors";
 import { isFolderImage } from "./folder-images";
 import { MAX_ROW_ACTIONS } from "./row-actions";
@@ -105,6 +106,7 @@ export const assistantState = z.object({
 }).strict();
 
 export const rpcContract = defineRpcContract({
+  ...assistantRpc,
   assistant_get: { input: z.object({ threadId: sidebarId }).strict(), output: assistantState },
   assistant_set: { input: assistantState, output: assistantState },
   switch_protected: { input: z.object({ threadId: sidebarId }).strict(), output: z.boolean() },

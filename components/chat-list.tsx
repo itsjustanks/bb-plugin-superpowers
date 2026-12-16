@@ -48,8 +48,10 @@ import { ArchivedHits } from "./archived-hits";
 import { BackToTop } from "./back-to-top";
 import { ChatProvider, useChat } from "./chat-context";
 import { AssistantSettings, useAssistant } from "./assistant-settings";
+import { useAssistantRoster } from "@/hooks/use-assistant-rules";
 import { defaultProfile } from "@/lib/assistant";
-import { sessionIds } from "@/lib/provider-sessions";
+import { laneOf } from "@/lib/status";
+import { providerLabel, sessionIds } from "@/lib/provider-sessions";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
 import { ChatIconsProvider } from "./chat-icons";
 import { ChatRow, SortableChatRow, type ProviderSummary } from "./chat-row";
@@ -199,8 +201,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const sessionGrouping = settings.groupProviderSwitches && settings.foldChildren;
   const { projected } = useProviderSessions(threads, sessionGrouping);
   const assistantTools = useAssistant(settings.assistantThreadId);
+  const roster = useAssistantRoster();
   const profile = assistantTools.state?.profile ?? defaultProfile;
-  const [editor, setEditor] = useState<{ id: string; trigger: HTMLButtonElement } | null>(null);
+  const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement } | null>(null);
   const restoreAssistantFocus = () => {
     if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
   };
@@ -278,9 +281,21 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistantRow, profile.name]);
   const assistant = (profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen
     ? assistantRow : undefined;
+  const editing = editor && (editor.shortcut
+    ? editor.shortcut === settings.assistantThreadId && assistantRow?.thread.id === editor.id ? assistantRow : null
+    : chats.find(row => row.thread.id === editor.id && !row.thread.isHidden && !row.thread.isArchived && !row.thread.parentThreadId));
   useEffect(() => {
-    if (editor && (editor.id !== settings.assistantThreadId || !assistant)) setEditor(null);
-  }, [editor, settings.assistantThreadId, assistant]);
+    if (editor && !editing) setEditor(null);
+  }, [editor, editing]);
+  const editorId = editor?.id;
+  const choices = useMemo(() => {
+    if (!editorId) return [];
+    const names = new Map(projects.map(p => [p.id, p.name]));
+    return threads.filter(t => t.id !== editorId && !t.isHidden && !t.isArchived && !t.lifecycleOwnerThreadId)
+      .map(t => ({ id:t.id, title:t.displayTitle, project:names.get(t.projectId) ?? "", pinned:t.isPinned, role:roster.get(t.id),
+        provider:providerLabel(t.providerId), lane:laneOf(t) }))
+      .sort((a,b) => Number(!!b.role) - Number(!!a.role) || Number(b.pinned) - Number(a.pinned) || a.title.localeCompare(b.title));
+  }, [editorId, threads, projects, roster]);
   const matched = search?.rows ?? (archiveMode ? archivedChats : ordered).filter(chat =>
     chat.thread.id !== assistant?.thread.id && (archiveMode || !currentFolder || currentFolder.matches(chat)),
   );
@@ -317,6 +332,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
     const isAssistant = assistant?.thread.id === id;
+    const role = roster.get(id);
+    const edit = (trigger: HTMLElement) => setEditor({ id, trigger,
+      shortcut: assistantRow?.thread.id === id ? settings.assistantThreadId : "" });
     const hasChildren = expandable && chat.children.length > 0;
     const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
     // An open chat shows where you are among its children, so it lets go of the highlight.
@@ -332,10 +350,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? {
-        profile,
-        edit: (trigger: HTMLButtonElement) => setEditor({ id: settings.assistantThreadId, trigger }),
-      } : undefined,
+      assistant: isAssistant ? { profile, edit } : undefined,
+      role,
+      onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
+        (chat.thread.isPinned || role || assistantRow?.thread.id === id) ? edit : undefined,
       onOpen: assistantRow?.thread.id === id && profile.split && !isCompactViewport
         ? (target: string, split: boolean) => open(target, target === id || split) : open,
     };
@@ -552,10 +570,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
         </div>
         </div>
         <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
-        {editor && editor.id === settings.assistantThreadId && assistant &&
-          <AssistantSettings key={editor.id} assistant={assistantTools} row={assistant}
-            provider={providerById.get(assistant.thread.providerId)?.displayName ?? assistant.thread.providerId}
-            project={assistant.project?.name || assistant.thread.environment?.name || "Personal"}
+        {editor && editing &&
+          <AssistantSettings key={editor.id} assistant={editor.shortcut ? assistantTools : undefined} row={editing} choices={choices}
+            provider={providerById.get(editing.thread.providerId)?.displayName ?? editing.thread.providerId}
+            project={editing.project?.name || editing.thread.environment?.name || "Personal"}
             close={closeAssistant} restoreFocus={restoreAssistantFocus} />}
         {archive && <SidebarArchiveReview threadId={archive.parent.id} projectId={archive.parent.projectId}
           childId={archive.childId}

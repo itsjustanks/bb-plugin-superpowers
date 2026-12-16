@@ -40,6 +40,14 @@ Review the source in BB’s install prompt. Plugins run with full trust. This co
 
 Already using Chat Sidebar? Your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
+## Give each pin a job
+
+Choose **Pin as assistant** on a chat you return to every day. Open its gear and choose **Rules → Use focused setup**. Give it a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
+
+Ask your project lead to check what’s blocked and your reviewer to flag missing tests. Each pinned chat has its own settings. **Focus mode** keeps the next action clear. For progress cards and visual comparisons, Sidebar setup recommends [Generative UI](https://github.com/ComicBit/bb-plugin-genui). Both options work independently.
+
+Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose an assistant’s context](docs/guide.md#assistant-shortcut)
+
 ## Two chats called “Checkout flow”
 
 Type `@flow` in BB’s composer. **Pinned · Codex** tells you which chat you meant before you send. If you archive a referenced thread later, its badge changes in the conversation. The label stays out of the prompt.

@@ -18,7 +18,7 @@ export const SETTINGS = {
   assistantThreadId: {
     type: "string",
     label: "Assistant shortcut",
-    description: "Choose Show as assistant in a chat’s menu. Clear this thread ID to restore the normal list.",
+    description: "Choose Pin as assistant in a chat’s menu. This shortcut is separate from your regular pins.",
     default: "",
   },
   groupProviderSwitches: {

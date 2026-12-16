@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useId, useEffect, useRef, useState } from "react";
 import { useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 import { ASSISTANT_CHANNEL, assistantIcons, defaultProfile, type AssistantProfile, type AssistantState } from "@/lib/assistant";
 import { avatarBackground, colorById, swatch, type ColorId } from "@/lib/colors";
@@ -7,6 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "./ui/input";
 import { Icon } from "./ui/icon";
 import type { Chat } from "@/lib/model";
+import { useAssistantRules } from "@/hooks/use-assistant-rules";
+import { initialRules, roles } from "@/lib/assistant-rules";
+import { Apps, Briefing, Rules, type ChatOption } from "./assistant-rules";
 import { useProjectColors } from "./project-colors";
 
 export function useAssistant(id: string) {
@@ -54,42 +57,91 @@ const details = [
   ["provider", "Provider"], ["workspace", "Workspace"], ["minimal", "Name only"],
 ] as const;
 
-function Form({ assistant, initial, title, automatic, provider, project, close }: {
-  assistant: Controller; initial: AssistantState; title: string; automatic: ColorId; provider: string; project: string; close: () => void;
+type Tab = "Profile" | "Rules" | "Briefing" | "Apps";
+const allTabs: Tab[] = ["Profile","Rules","Briefing","Apps"];
+type EditorProps = {
+  assistant?: Controller;
+  row: Chat;
+  choices: ChatOption[];
+  provider: string;
+  project: string;
+  close: () => void;
+  restoreFocus: () => void;
+};
+
+function Form({ assistant, row, initial, automatic, choices, provider, project, close }: EditorProps & {
+  initial?: AssistantState; automatic: ColorId;
 }) {
-  const [draft, setDraft] = useState(initial.profile);
-  const [base] = useState(initial.revision);
+  const id = row.thread.id;
+  const title = row.thread.displayTitle;
+  const [draft, setDraft] = useState(initial?.profile ?? defaultProfile);
+  const [base, setBase] = useState(initial?.revision);
+  const [tab, setTab] = useState<Tab>(initial ? "Profile" : "Rules");
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState("");
-  const stale = initial.revision !== base && !saving;
+  const setup = useAssistantRules(id);
+  const { rules, change } = setup;
+  const stale = !saving && (initial?.revision !== base || setup.stale);
   const edit = (patch: Partial<AssistantProfile>) => { setDraft(d => ({ ...d, ...patch })); setError(""); };
   const submit = async () => {
     if (lock.current || stale) return;
     lock.current = true;
+    setError("");
     setSaving(true);
+    let savedProfile = false;
     try {
-      await assistant.save({ ...initial, revision: base, profile: { ...draft, name: draft.name.trim() } });
+      const profile = { ...draft, name: draft.name.trim() };
+      if (initial && assistant && base !== undefined && JSON.stringify(profile) !== JSON.stringify(initial.profile)) {
+        await assistant.save({ ...initial, revision: base, profile });
+        setBase(base + 1);
+        setDraft(profile);
+        savedProfile = true;
+      }
+      await setup.save();
       close();
     } catch {
-      setError("Couldn’t save. Check the connection or reopen settings to refresh.");
+      setError(savedProfile ? "Profile saved. Rules could not be saved. Review linked chats and app preferences." :
+        "Couldn’t save. Check your connection, linked chats and app preferences.");
     } finally {
       lock.current = false;
       setSaving(false);
     }
   };
+  const group = useId();
+  const tabs = initial ? allTabs : allTabs.slice(1);
+  const role = rules ? roles[rules.role] : roles.assistant;
+  const label = draft.name.trim() || title;
   return <form className="sp-assistant-form" onSubmit={event => { event.preventDefault(); void submit(); }}>
-    <div className="sp-assistant-fields">
-      <div className="sp-assistant-example">
-        <span className="sp-sample-icon" style={{ background: avatarBackground(colorById(draft.color ?? automatic)) }}>
-          <Icon name={draft.icon} className="size-5" />
-        </span>
-        <div className="min-w-0"><strong className="block truncate">{draft.name.trim() || title}</strong>
-          {draft.detail !== "minimal" && <span className="block truncate text-xs text-muted-foreground">
-            {draft.detail === "provider" ? provider : project}
-          </span>}
-        </div>
+    <DialogHeader className="sp-agent-head">
+      <span className="sp-sample-icon" aria-hidden style={{
+        background: avatarBackground(colorById(initial ? draft.color ?? automatic : role.color)),
+      }}><Icon name={initial ? draft.icon : role.icon} className="size-5" /></span>
+      <div className="min-w-0">
+        <DialogTitle className="truncate" title={label}>{label}<span className="sr-only"> · Assistant settings</span></DialogTitle>
+        <DialogDescription className="truncate">
+          {initial && draft.detail === "workspace" ? project : provider}
+          {rules && (rules.enabled ? " · " + role.title : " · Rules off")}
+        </DialogDescription>
       </div>
+    </DialogHeader>
+    <div role="tablist" aria-label="Assistant settings" className="sp-agent-tabs">
+      {tabs.map((name,index) => <button role="tab" type="button" key={name} id={group+name}
+        aria-selected={tab===name} aria-controls={group+"panel"} tabIndex={tab===name ? 0 : -1}
+        onClick={() => setTab(name)}
+        onKeyDown={event => {
+          const next = event.key==="ArrowLeft" ? index-1 : event.key==="ArrowRight" ? index+1 :
+            event.key==="Home" ? 0 : event.key==="End" ? tabs.length-1 : null;
+          if (next===null) return;
+          event.preventDefault();
+          const target=tabs[(next+tabs.length)%tabs.length]!;
+          setTab(target);
+          document.getElementById(group+target)?.focus();
+        }}>{name}</button>)}
+    </div>
+    <div key={tab} className="sp-assistant-fields" role="tabpanel" id={group+"panel"}
+      aria-labelledby={group+tab} tabIndex={0} data-sp-tab={tab} inert={saving}>
+      {tab==="Profile" ? <>
       <label className="grid gap-1.5">Sidebar name
         <Input value={draft.name} placeholder={title} maxLength={64}
           onChange={e => edit({ name: e.target.value })}/>
@@ -119,33 +171,53 @@ function Form({ assistant, initial, title, automatic, provider, project, close }
         <label><input type="checkbox" checked={draft.split}
           onChange={e => edit({ split: e.target.checked })}/>Open in a split on desktop</label>
       </div>
+      </> : !rules ? <div role="status">
+        {setup.failed ? <>Couldn’t load rules. <button type="button" className="sp-text-action" onClick={setup.retry}>Try again</button></> : "Loading settings…"}
+      </div> : <>
+        <label className="sp-rules-enable" data-enabled={rules.enabled || undefined}>
+          <span>Use assistant rules
+            <small>{rules.enabled ? "For this chat when BB next starts its provider session." : "Off for this chat. You can still save a draft."}</small>
+          </span>
+          <input type="checkbox" role="switch" aria-label="Use assistant rules" checked={rules.enabled}
+            onChange={event => change({ enabled: event.currentTarget.checked })} />
+        </label>
+        {tab==="Rules" && <Rules rules={rules} change={change} fresh={setup.fresh} />}
+        {tab==="Briefing" && <Briefing rules={rules} change={change} choices={choices} threadId={id} />}
+        {tab==="Apps" && <Apps rules={rules} change={change} threadId={id} provider={row.thread.providerId} />}
+      </>}
     </div>
     {(stale || error) && <p className="px-4 py-2 text-sm" role="alert">
       {stale ? "Changed on another device. Reopen settings to see the latest version." : error}
     </p>}
     <div className="sp-browser-foot">
-      <button type="button" disabled={saving} className="mr-auto text-muted-foreground" onClick={() => edit(defaultProfile)}>Reset</button>
+      <button type="button" disabled={saving || (tab!=="Profile" && !rules)} className="mr-auto text-muted-foreground"
+        onClick={() => {
+          if (tab==="Profile") edit(defaultProfile);
+          else if (tab==="Rules") {
+            const {role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies} = initialRules();
+            change({role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies});
+          } else if (tab==="Briefing") change({notes:"",links:[],selfRecap:false});
+          else change({apps:[]});
+        }}>Reset</button>
       <button type="button" disabled={saving} onClick={close}>Cancel</button>
-      <button type="submit" disabled={saving || stale}>{saving ? "Saving…" : "Save"}</button>
+      <button type="submit" disabled={saving || stale || (!initial && !rules)}>{saving ? "Saving…" : "Save"}</button>
     </div>
   </form>;
 }
 
-export function AssistantSettings({ assistant, row, provider, project, close, restoreFocus }: {
-  assistant: Controller; row: Chat; provider: string; project: string; close: () => void; restoreFocus: () => void;
-}) {
+export function AssistantSettings(props: EditorProps) {
+  const { row, assistant, close, restoreFocus } = props;
   const automatic = useProjectColors().threadColorOf(row.thread, row.project?.id ?? null).id;
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
     <DialogContent className="sp-children-dialog sp-assistant-dialog gap-0 p-0"
       onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restoreFocus}>
-      <DialogHeader className="gap-1 border-b border-border px-4 pb-3 pt-4">
-        <DialogTitle>Assistant settings</DialogTitle>
-        <DialogDescription>These choices only affect the sidebar.</DialogDescription>
-      </DialogHeader>
-      {assistant.state ? <Form assistant={assistant} initial={assistant.state} title={row.thread.displayTitle} automatic={automatic}
-        provider={provider} project={project} close={close}/> :
-        <div className="p-4 text-sm" role="status">{assistant.failure || "Loading settings…"}
-          {assistant.failure && <button type="button" onClick={assistant.retry} className="ml-2 underline">Retry</button>}</div>}
+      {!assistant || assistant.state ?
+        <Form {...props} initial={assistant?.state ?? undefined} automatic={automatic} /> :
+        <DialogHeader className="p-4">
+          <DialogTitle>Assistant settings</DialogTitle>
+          <DialogDescription role="status">{assistant.failure || "Loading settings…"}</DialogDescription>
+          {assistant.failure && <button type="button" onClick={assistant.retry}>Retry</button>}
+        </DialogHeader>}
     </DialogContent>
   </Dialog>;
 }

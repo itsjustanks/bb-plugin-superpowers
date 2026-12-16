@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Choose **Pin as assistant** for the shortcut, or open **Assistant settings** on another pin. Each can have its own purpose, role, app preferences and briefing.
+- **Use focused setup** combines concise answers, optional Generative UI cards and this chat’s saved recap on demand. Check companion availability in Sidebar setup.
+- Link up to four related chats for status and short BB Recap summaries. Rules apply to the selected chat when BB next starts a provider session.
+- Fixed repeated history loading on BB 0.52.0 when the timeline has an image preview wrapper, including text-only chats. Upward scrolling and failed-page retries remain available.
+
 ## 0.4.4
 
 - **Load older messages on scroll** keeps BB 0.52.0 from repeatedly fetching and dropping the same page while you follow the latest reply. Scroll up for history, including when a short turn fits on one screen. BB still handles message links, loading feedback and retries. Turn this off under **Settings → Plugins → Superpowers → This device** to restore standard prefetching.
