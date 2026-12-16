@@ -410,6 +410,22 @@
   overflow: hidden;
 }
 .sp-children-dialog:not([data-bb-portaled-overlay]), .sp-nav-drawer:not([data-bb-portaled-overlay]) { width: 100%; }
+/* Unfolded touch screens get a floating dialog, not the phone drawer.
+   Keep the small glyph centred and the entire touch target clear of text. */
+@media (pointer: coarse) {
+  .sp-children-dialog:has(> button.absolute:last-child) > :first-child {
+    padding-right: max(52px, calc(1.5rem + 28px));
+    overflow-wrap: anywhere;
+  }
+  .sp-children-dialog > button.absolute:last-child {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    top: max(2px, calc(1.5rem - 22px));
+    right: max(2px, calc(1.5rem - 22px));
+  }
+}
 .sp-child-links, .sp-nav-scroll {
   overflow-y: auto;
   overscroll-behavior-y: contain;
