@@ -17,9 +17,10 @@ afterEach(() => {
   window.dispatchEvent(new StorageEvent("storage", { key: null }));
 });
 
-// Mirrors BB 0.52's auto-load marker and the sibling top-level row list.
-// jsdom checks selector scope and lifecycle. The browser checks real geometry.
-function page({ attached = true, retry = false, level = "top-level" } = {}) {
+// BB 0.52's timeline image preview puts a display:contents div between the
+// marker and the row container. It has no layout box, but affects selectors.
+function page({ attached = true, retry = false, level = "top-level", boundary = "contents" } = {}) {
+  const rows = <div className="relative"><div data-timeline-row-list={level} /></div>;
   const view = render(
     <div data-thread-window="">
       <div data-page-scroll-viewport="">
@@ -30,7 +31,7 @@ function page({ attached = true, retry = false, level = "top-level" } = {}) {
                 {retry ? <button type="button">Load older messages</button> :
                   <span role="status" aria-live="polite">Loading older messages…</span>}
               </div>
-              <div className="relative"><div data-timeline-row-list={level} /></div>
+              {boundary ? <div className={boundary}>{rows}</div> : rows}
             </div>
           </div>
         </div>
@@ -43,10 +44,10 @@ function page({ attached = true, retry = false, level = "top-level" } = {}) {
 }
 
 describe("history loading", () => {
-  it("gates only the attached timeline and restores its marker on scroll", () => {
+  it.each(["contents", ""])("gates only the attached timeline with boundary %j and restores on scroll", boundary => {
     mount();
-    const pinned = page();
-    const reading = page({ attached: false });
+    const pinned = page({ boundary });
+    const reading = page({ attached: false, boundary });
     const offset = (el: Element) => getComputedStyle(el).translate;
     expect(offset(pinned.marker)).toContain("--sp-history-distance");
     expect(offset(pinned.status)).toContain("--sp-history-distance");
@@ -73,14 +74,17 @@ describe("history loading", () => {
     mount();
     const retry = page({ retry: true });
     const nested = page({ level: "bundle" });
+    const unrelated = page({ boundary: "unrelated" });
     const unknown = page();
     unknown.status.removeAttribute("aria-live");
-    for (const el of [retry.marker, retry.status, nested.marker, nested.status, unknown.marker]) {
+    for (const el of [retry.marker, retry.status, nested.marker, nested.status, unknown.marker, unrelated.marker]) {
       expect(getComputedStyle(el).translate).toBe("none");
     }
     const normalHeight = getComputedStyle(document.body).minHeight;
     expect(getComputedStyle(nested.root).minHeight).toBe(normalHeight);
     expect(getComputedStyle(unknown.root).minHeight).toBe(normalHeight);
+    expect(getComputedStyle(unrelated.root).minHeight).toBe(normalHeight);
+    expect(getComputedStyle(retry.root).minHeight).toContain("100% +");
   });
 
   it("responds to the device switch and cleans up on reload", () => {

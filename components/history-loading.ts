@@ -7,18 +7,22 @@ import { mountDeviceStyle } from "@/lib/device-style";
 // Target only BB's top-level marker, never text or a message's own live region.
 const page = "[data-thread-window] [data-page-scroll-viewport] > .min-h-full";
 const marker = ".flex.flex-1 > .flex.justify-center.pt-2.mb-3";
-const list = '+ .relative > [data-timeline-row-list="top-level"]';
+// The timeline's image-preview provider renders a display:contents element.
+// It is invisible in the box tree, but still the marker's actual DOM sibling.
+// Accept only the two known paths to BB's top-level list.
+const rows = '.relative > [data-timeline-row-list="top-level"]';
+const followedByRows = (prefix = "") => `:has(${prefix}+ .contents > ${rows}, ${prefix}+ ${rows})`;
 const live = 'span[role="status"][aria-live="polite"]:only-child';
 const control = `:is(${live}, button[type="button"]:only-child)`;
-const attached = `${page} > [data-scroll-attached] ${marker}:has(${list}):has(> ${live})`;
+const attached = `${page} > [data-scroll-attached] ${marker}${followedByRows()}:has(> ${live})`;
 
 const css = `
 /* Even a single short turn needs a scroll gesture beyond BB's 4px bottom
    threshold. Keep the turn at the composer so its anchor survives a prepend. */
-${page}:has(> .min-w-0 ${marker} ${list}):has(> .min-w-0 ${marker} > ${control}) {
+${page}${followedByRows(`> .min-w-0 ${marker} `)}:has(> .min-w-0 ${marker} > ${control}) {
   min-height: calc(100% + 16px);
 }
-${page} > .min-w-0 ${marker}:has(${list}):has(> ${control}) {
+${page} > .min-w-0 ${marker}${followedByRows()}:has(> ${control}) {
   margin-block-start: auto;
 }
 /* Move only the measurement box outside the preload band. Counter-translate
