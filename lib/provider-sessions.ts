@@ -1,12 +1,33 @@
 import type { PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 
-/** A sidebar relationship only. The owner of a BB thread never changes. */
-export type Switch = { from: string; to: string; separate: boolean };
+/** A relationship, never a reassignment of a provider's thread or messages. */
+export type Switch = { from: string; to: string; separate: boolean; replaced?: true };
+export type Pair = Pick<Switch, "from" | "to">;
+export type Replacement = {
+  key: string;
+  title: string;
+  earlierTitle: string;
+  currentTitle: string | null;
+  pinned: boolean;
+  currentPinned: boolean;
+};
+export type ReplaceRequest = Pair & (
+  { mode: "confirmed"; key: string } | { mode: "automatic"; providerId: string; arrivalTitle: string | null }
+);
 export type Switches = { revision: number; links: Switch[] };
 export const SWITCH_CHANNEL = "provider-sessions";
 export const EMPTY_SWITCHES: Switches = { revision: 0, links: [] };
 export const MAX_SWITCHES = 400;
 export const threadIdPattern = /^thr_[a-zA-Z0-9_-]{1,128}$/;
+
+export function providerLabel(id: string) {
+  switch (id) {
+    case "claude-code": return "Claude Code";
+    case "codex": return "Codex";
+    case "opencode": return "OpenCode";
+    default: return id;
+  }
+}
 
 type Source = {
   id: string; projectId: string; parentThreadId: string | null;

@@ -33,7 +33,7 @@ export function useProviderSessions(threads: readonly PluginSidebarThread[], ena
   }, [connection, enabled, receive]);
 
   const setSeparate = async (link: Switch, separate: boolean) => {
-    receive(await rpc.current.call("switch_set", { ...link, separate }));
+    receive(await rpc.current.call("switch_set", { from:link.from, to:link.to, separate }));
   };
   const links = enabled ? data.links : EMPTY_SWITCHES.links;
   const projected = useMemo(() => projectSessions(threads, links), [threads, links]);

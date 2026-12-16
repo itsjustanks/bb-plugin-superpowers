@@ -210,7 +210,10 @@ export default function plugin(bb: BbPluginApi) {
     return task;
   };
 
-  const switches = createSwitchStore(bb, async () => (await settings.get()).groupProviderSwitches !== false);
+  const switches = createSwitchStore(bb, async () => (await settings.get()).groupProviderSwitches !== false, async () => {
+    const values = await settings.get();
+    return values.replaceProviderSwitches === true && values.foldChildren !== false;
+  });
   bb.rpc.register(rpcContract, {
     assistant_get: readAssistant,
     assistant_set: writeAssistant,
@@ -218,6 +221,8 @@ export default function plugin(bb: BbPluginApi) {
     switches_get: switches.get,
     switch_check: switches.check,
     switch_set: switches.set,
+    switch_preview: switches.preview,
+    switch_replace: switches.replace,
     folders_get: () => folders.get(),
     folders_set: ({ layout, baseRevision }) => folders.save(layout, baseRevision),
     folders_history: () => folders.history(),

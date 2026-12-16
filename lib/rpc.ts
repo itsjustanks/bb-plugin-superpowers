@@ -83,10 +83,12 @@ const layoutSchema = z
 const folderState = z.object({ layout: layoutSchema.nullable(), revision: z.number().int().min(0) }).strict();
 
 const threadId = z.string().regex(threadIdPattern);
-const switchSchema = z.object({ from: threadId, to: threadId, separate: z.boolean() }).strict();
+const pair = z.object({ from: threadId, to: threadId }).strict();
+const switchSchema = pair.extend({ separate: z.boolean() });
+const replacementKey = z.string().regex(/^[a-f0-9]{64}$/);
 export const switchesSchema = z.object({
   revision: z.number().int().nonnegative(),
-  links: z.array(switchSchema).max(MAX_SWITCHES),
+  links: z.array(switchSchema.extend({ replaced: z.literal(true).optional() })).max(MAX_SWITCHES),
 }).strict();
 
 const sidebarId = z.string().regex(/^[A-Za-z0-9_-]{1,160}$/);
@@ -109,6 +111,23 @@ export const rpcContract = defineRpcContract({
   switches_get: { input: z.null(), output: switchesSchema },
   switch_check: { input: z.object({ threadId }).strict(), output: z.object({linked: z.boolean()}).strict() },
   switch_set: { input: switchSchema, output: switchesSchema },
+  switch_preview: {
+    input: pair,
+    output: z.object({
+      key: replacementKey, title: z.string(), earlierTitle: z.string(), currentTitle: z.string().nullable(),
+      pinned: z.boolean(), currentPinned: z.boolean(),
+    }).strict(),
+  },
+  switch_replace: {
+    input: z.discriminatedUnion("mode", [
+      pair.extend({mode: z.literal("confirmed"), key: replacementKey}),
+      pair.extend({
+        mode: z.literal("automatic"), providerId: z.string().min(1).max(128),
+        arrivalTitle: z.string().max(512).nullable(),
+      }),
+    ]),
+    output: switchesSchema,
+  },
   colors_get: { input: z.null(), output: colorMap },
   colors_set: {
     input: z.object({ projectId: z.string().min(1).max(200), color: z.enum(COLOR_IDS).nullable() }).strict(),

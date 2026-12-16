@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- **Sessions → Replace** previews the two titles and the pin transfer before applying a provider switch to an existing group.
+- Enable **Replace on provider switch** to carry the chat name and pinned position into the next provider. Clear the checkbox above the composer to keep both names and pins for one switch.
+- Both histories stay available. Superpowers checks the pair again before changing it and leaves ambiguous handoffs for review.
+
 ## 0.4.1
 
 - Smaller folder pills and Chat tools tabs keep 44 px touch targets. Narrow touch screens use smaller avatars for both the assistant and chats.

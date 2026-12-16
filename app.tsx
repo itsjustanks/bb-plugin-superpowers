@@ -3,6 +3,7 @@
 import "./app.css";
 import { SidebarSetup } from "./components/sidebar-setup";
 import { DuoTools } from "./components/duo-tools";
+import { ProviderHandoff } from "./components/provider-handoff";
 import { ChildArchiveBar } from "./components/child-archive";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
@@ -19,7 +20,10 @@ export default definePluginApp((app) => {
   app.composer.customize({
     id: "duo-tools",
     scopes: ["thread"],
-    banners: [{ id: "quick-access", chrome: "bare", component: DuoTools }],
+    banners: [
+      { id: "quick-access", chrome: "bare", component: DuoTools },
+      { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
+    ],
   });
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",

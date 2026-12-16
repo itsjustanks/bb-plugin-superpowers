@@ -2,7 +2,7 @@
 
 Turn on **Expandable sub-agents** and select the number beside a parent chat to see its children. Open the same count in the chat header to search by name, provider or status. With **Main chats** enabled you can mark one child as the main conversation and keep a favourite chat above the folders as your assistant.
 
-When BB creates a provider continuation, Superpowers can show the latest session in the original sidebar position. Open **Sessions** to revisit earlier chats or show them separately. BB keeps each transcript and its original parent.
+When you change providers, BB creates a new session. **Sessions → Replace** lets the new chat take the previous name and pinned position. Turn on **Replace on provider switch** to make that your usual choice. Expand the chat to open either history. BB keeps each transcript and its original parent.
 
 ## On desktop
 

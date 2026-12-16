@@ -29,13 +29,13 @@ const rows = buildChats(data, []);
 const root = rows.find(row => row.thread.id === "lead")!;
 
 describe("Independent sidebar state", () => {
-  it("registers a single alternate list and one thread-only banner without replacing native actions", async () => {
+  it("registers a single alternate list and thread-only banners without replacing native actions", async () => {
     const loaded = await loadPluginApp(app);
     expect(loaded.threadLists.map(x => [x.id, x.title])).toEqual([["chats", "Superpowers"]]);
     expect(loaded.composerCustomizations).toHaveLength(1);
     const tools = loaded.composerCustomizations[0]!;
     expect(tools.scopes).toEqual(["thread"]);
-    expect(tools.banners?.map(b => [b.id, b.chrome])).toEqual([["quick-access", "bare"]]);
+    expect(tools.banners?.map(b => [b.id, b.chrome])).toEqual([["quick-access", "bare"], ["provider-handoff", "bare"]]);
     expect(tools.actions ?? []).toEqual([]);
     expect(tools.sendMenu ?? []).toEqual([]);
     expect(tools.richText).toBeUndefined();

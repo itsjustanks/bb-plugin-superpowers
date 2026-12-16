@@ -27,6 +27,12 @@ export const SETTINGS = {
     description: "A new provider opens in the previous chat’s place. Expand it to see earlier sessions. BB retains both histories.",
     default: true,
   },
+  replaceProviderSwitches: {
+    type: "boolean",
+    label: "Replace on provider switch",
+    description: "Default to Replace when switching providers in a chat. Move the name and pin to the new thread and label the earlier one by provider. Requires grouped sessions and folded sub-agents.",
+    default: false,
+  },
   childArchiveBar: {
     type: "boolean",
     label: "Child thread bar",

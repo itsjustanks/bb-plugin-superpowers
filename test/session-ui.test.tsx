@@ -30,6 +30,11 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
   const loaded = await loadPluginApp(app);
   const state = {revision:1,links:[edge]};
   const setSwitch = vi.fn((link:Switch) => ({revision:2,links:[link]}));
+  const preview = vi.fn(async () => ({
+    key: "a".repeat(64), title: previous.title, earlierTitle: previous.title + " · Claude Code",
+    pinned: true, currentTitle: current.title, currentPinned: false,
+  }));
+  const replace = vi.fn(async () => ({ revision: 2, links: [{ ...edge, replaced: true }] }));
   const get = vi.fn(() => state);
   const save = vi.fn(({threadId,profile,revision}:AssistantState) => ({threadId,profile,revision:revision + 1}));
   const options = {
@@ -37,7 +42,7 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
     sidebarThreads:{status:"ready" as const,threads:[previous,current,child],projects:[project("proj_a","Studio")],sections:[]},
     rpc:{
       folders_get:()=>({layout:null,revision:0}),
-      switches_get:get, switch_set:setSwitch,
+      switches_get:get, switch_set:setSwitch, switch_preview:preview, switch_replace:replace,
       assistant_get:()=>({threadId:previous.id,revision:1,profile:{...defaultProfile, name:"Planning desk"}}),
       assistant_set:save,
     } as never,
@@ -45,7 +50,7 @@ async function setup(overrides:Record<string,string|boolean> = {}) {
       search:async()=>({active:{total:0,results:[]},archived:{total:0,results:[]}})} as never},
   };
   return {
-    get,save,setSwitch,
+    get,save,setSwitch,preview,replace,
     list:(compact=false)=>renderSlot(loaded.threadLists[0]!,{...listProps,isCompactViewport:compact},options),
     header:()=>renderSlot(loaded.threadHeaderRows[0]!,{threadId:current.id,projectId:current.projectId,environment:null},options),
   };
@@ -56,6 +61,37 @@ const grouped = () => waitFor(()=>expect(roots()).toEqual([current.id]));
 const tap = (selector:string) => fireEvent.click(document.querySelector(selector)!);
 
 describe("Navigating provider switches",()=>{
+  it("opens a preview for a previous switch and requires an explicit confirmation", async () => {
+    const h = await setup();
+    h.header();
+    fireEvent.click(await screen.findByRole("button", { name: "Provider sessions · 2" }));
+    const open = () => fireEvent.click(screen.getByRole("button", { name: /^Replace .*…$/ }));
+    open();
+    expect(await screen.findByText("Existing review · Claude Code")).toBeTruthy();
+    expect(h.preview).toHaveBeenCalledWith({ from: previous.id, to: current.id });
+    expect(screen.getByText("Takes the earlier chat’s pinned position.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(document.activeElement?.getAttribute("data-replace-id")).toBe(current.id);
+    expect(h.replace).not.toHaveBeenCalled();
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(h.replace).toHaveBeenCalledExactlyOnceWith({
+      mode: "confirmed", from: previous.id, to: current.id, key: "a".repeat(64),
+    });
+    expect(h.setSwitch).not.toHaveBeenCalled();
+  });
+  it("returns to the list after a stale preview without retrying a change", async () => {
+    const h = await setup();
+    h.replace.mockRejectedValueOnce(new Error("denied"));
+    h.header();
+    fireEvent.click(await screen.findByRole("button", { name: "Provider sessions · 2" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Replace .*…$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Check both names/);
+    expect(h.replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: /^Replace .*…$/ })).toBe(document.activeElement);
+  });
   it("leaves one root, the earlier session and its own children independently addressable",async()=>{
     const view=(await setup()).list(true);
     await grouped();

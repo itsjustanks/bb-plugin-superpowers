@@ -1,5 +1,6 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
-import { EMPTY_SWITCHES, MAX_SWITCHES, SWITCH_CHANNEL, sameLevel, threadIdPattern, type Switches } from "./provider-sessions";
+import { EMPTY_SWITCHES, MAX_SWITCHES, SWITCH_CHANNEL, sameLevel, threadIdPattern, type Pair, type ReplaceRequest, type Switches } from "./provider-sessions";
+import { eligible, matchesArrival, preview, readPair, replaceSession } from "./provider-replacement";
 import { switchesSchema } from "./rpc";
 
 const KEY = "provider-switches";
@@ -24,34 +25,53 @@ export function openingReference(payload: unknown) {
       typeof ref.projectId !== "string" || !ref.projectId) return;
   const prefix = "Continue from ";
   const header = prefix + "@thread:" + id;
-  if (first.text !== header && !first.text.startsWith(header + "\n\n")) return;
+  if (first.text !== header && !first.text.startsWith(header + "\n")) return;
   if (mention.start !== prefix.length || mention.end !== header.length) return;
   return { id, projectId: ref.projectId };
 }
 
-/** No transcript, title, or model output is retained. One bounded index lives
- * in Superpowers storage; changing it cannot affect BB routing or pins. */
-export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolean>) {
+/** Only IDs and choices persist. A handoff reference alone may group a pair
+ * in the sidebar. It is never authority to edit a native thread. */
+export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolean>, automatic: () => Promise<boolean>) {
   async function get(): Promise<Switches> {
     const value = await bb.storage.kv.get<unknown>(KEY);
     return value == null ? EMPTY_SWITCHES : switchesSchema.parse(value);
   }
 
   let queue = Promise.resolve();
-  function change(apply: (value: Switches) => Switches["links"] | undefined) {
+  const fresh = new Map<string, {key: string; until: number}>();
+  function change(apply: (value: Switches) => Switches["links"] | undefined, request?: ReplaceRequest) {
     const task = queue.then(async () => {
       const old = await get();
       const links = apply(old);
       if (!links) return old;
       const next = switchesSchema.parse({ revision: old.revision + 1, links });
-      await bb.storage.kv.set(KEY, next);
-      bb.realtime.publish(SWITCH_CHANNEL, next);
+      const commit = () => bb.storage.kv.set(KEY, next);
+      if (request) {
+        const pair = await snapshot(request,old);
+        if (request.mode === "automatic") {
+          const pending = fresh.get(request.to);
+          if (!pending || !matchesArrival(pair,request,pending) || !await automatic()) {
+            throw new Error("Open Provider sessions to review this switch.");
+          }
+        } else if (preview(pair).key !== request.key) {
+          throw new Error("The title or pin changed. Review the sessions again.");
+        }
+        await replaceSession(bb.sdk.threads,pair,commit);
+        fresh.delete(request.to);
+      } else await commit();
+      // A notification failure cannot undo an already committed choice.
+      try { bb.realtime.publish(SWITCH_CHANNEL, next); } catch { /* refreshed on reconnect */ }
       return next;
     });
     queue = task.then(() => {}, () => {});
     return task;
   }
-  async function discover(threadId: string): Promise<"pending" | "other" | "linked"> {
+  async function snapshot(pair: Pair, state: Switches) {
+    if (!eligible(pair,state) || !await enabled()) throw new Error("Review the latest grouped sessions.");
+    return readPair(bb.sdk.threads,pair);
+  }
+  async function discover(threadId: string, initiallyBlank: boolean): Promise<"pending" | "other" | "linked"> {
     if (!await enabled() || !threadIdPattern.test(threadId)) return "other";
     const [entry] = await bb.sdk.threads.events.list({
       threadId, limit: 1, order: "asc", types: [requestType],
@@ -68,6 +88,13 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
     if (!await enabled()) return "other";
     const state = await change(old => {
       if (old.links.some(l => l.to === threadId || l.from === ref.id && !l.separate)) return;
+      // Only an unedited, just-created destination can match a successful
+      // submission observed by a live picker. No replay on plugin reload.
+      const age = Date.now() - b.createdAt;
+      if (initiallyBlank && a.title?.trim() && b.pinnedAt === null && age >= 0 && age < 60_000) {
+        if (fresh.size >= 64) fresh.delete(fresh.keys().next().value!);
+        fresh.set(b.id,{key:preview({before:a,after:b}).key,until:b.createdAt+60_000});
+      }
       return [...old.links, { from: ref.id, to: threadId, separate: false }].slice(-MAX_SWITCHES);
     });
     return state.links.some(l => l.to === threadId && l.from === ref.id && !l.separate) ? "linked" : "other";
@@ -75,7 +102,7 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
 
   // Only first turns in threads created while this plugin is loaded. Never
   // rescan history on boot, tab activation or every streaming update.
-  const candidates = new Map<string, { busy: boolean; again: boolean; attempts: number }>();
+  const candidates = new Map<string, { busy: boolean; again: boolean; attempts: number; initiallyBlank: boolean }>();
   const inspect = async (id: string) => {
     const item = candidates.get(id);
     if (!item) return;
@@ -85,7 +112,7 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
       do {
         item.again = false;
         item.attempts++;
-        if (await discover(id) !== "pending") { candidates.delete(id); return; }
+        if (await discover(id,item.initiallyBlank) !== "pending") { candidates.delete(id); return; }
       } while (item.again && item.attempts < 3);
     } catch {
       // Best effort. Never interfere with a provider start or expose its input.
@@ -98,7 +125,7 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
     bb.events.on("thread.created", ({ thread: t }) => {
       if (t.originPluginId || t.sourceThreadId || t.originKind || t.lifecycleOwnerThreadId ||
           t.visibility !== "visible") return;
-      candidates.set(t.id, { busy: false, again: false, attempts: 0 });
+      candidates.set(t.id, { busy: false, again: false, attempts: 0, initiallyBlank: t.title === null && t.pinnedAt === null });
       if (candidates.size > 256) candidates.delete(candidates.keys().next().value!);
       if (t.status === "active") void inspect(t.id);
     });
@@ -109,6 +136,11 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
   }
   return {
     get,
+    preview: async (pair: Pair) => preview(await snapshot(pair,await get())),
+    replace: (request: ReplaceRequest) => change(old => {
+      if (!eligible(request,old)) throw new Error("Review the latest grouped sessions.");
+      return old.links.map(l => l.from === request.from && l.to === request.to ? {...l,replaced:true} : l);
+    },request),
     // Public checks only read the index. Only the new-thread lifecycle above
     // can inspect an opening request and create a link.
     check: async ({ threadId }: {threadId: string}) => ({
@@ -142,6 +174,7 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
       const match = old.links.find(l => l.from === from && l.to === to);
       if (!match) throw new Error("The provider session changed. Reopen the thread.");
       if (match.separate === separate) return;
+      fresh.delete(to);
       if (!separate && old.links.some(l => l !== match && l.from === from && !l.separate))
         throw new Error("The earlier chat already has a continuation.");
       return old.links.map(l => l === match ? { ...l, separate } : l);
