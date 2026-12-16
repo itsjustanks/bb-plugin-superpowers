@@ -4,6 +4,10 @@ Turn on **Expandable sub-agents** and select the number beside a parent chat to 
 
 When you change providers, BB creates a new session. **Sessions → Replace** lets the new chat take the previous name and pinned position. Turn on **Replace on provider switch** to make that your usual choice. Expand the chat to open either history. BB keeps each transcript and its original parent.
 
+## Mention a thread
+
+Type `@` and a name. The provider and pin badges distinguish chats with the same title. References in messages also show when a thread has been archived. You can hide these badges under **This device**.
+
 ## On desktop
 
 To fit more chats in the sidebar, choose Superpowers for Navigation and turn on **Compact desktop navigation** under **This device**. **Chat tools in desktop composer** adds message search and panel switching to wide chats. Both options are independent. Double-click to rename as usual.

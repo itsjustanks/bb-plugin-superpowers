@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { desktopChatTools, desktopShortcuts, phoneSpacing } from "@/lib/device-toggle";
+import { desktopChatTools, desktopShortcuts, phoneSpacing, threadMentionBadges } from "@/lib/device-toggle";
 
 type Toggle = typeof phoneSpacing;
 
@@ -33,5 +33,6 @@ export function DeviceSettings() {
     <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
     <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
     <PhoneComposerSetting />
+    <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
   </div>;
 }

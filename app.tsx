@@ -4,6 +4,7 @@ import "./app.css";
 import { SidebarSetup } from "./components/sidebar-setup";
 import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
+import { MentionBadges } from "./components/mention-badges";
 import { ChildArchiveBar } from "./components/child-archive";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
@@ -16,6 +17,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
+  app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   // Bare banners take no space while the device shortcut is off.
   app.composer.customize({
     id: "duo-tools",

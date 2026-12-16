@@ -34,6 +34,12 @@ Choose **Show as assistant** in the menu of one top-level chat. Use the gear bes
 
 The shortcut scrolls with the list. Show it above every folder or only above All. On desktop it can open in a split. Small screens open the current pane. **Remove assistant shortcut** restores the normal list position. Each chosen thread keeps its own saved appearance. Reset and Save to restore the defaults. These options leave the agent’s title, instructions, model, permissions and schedules alone.
 
+## Pick the right @mention
+
+Type `@` and part of a thread name. In BB’s stock composer, the badge beside each thread shows its provider and whether the chat is open or pinned. Selected mentions and message links keep their badges in the conversation. If the thread is archived later, the badge changes to **Archived**. An archived thread can also retain its pin. **Open** describes the archive state, regardless of whether the agent is working.
+
+BB searches active threads. The picker in BB 0.52 has no badge slot, so Superpowers reads the stock row’s React key to identify the thread. If that key changes format, the row stays plain. Selected mentions use BB’s structured reference. Superpowers never matches by title, reads a transcript for a badge or adds badge text to the prompt. Turn off **Thread mention badges** in **Settings → Plugins → Superpowers → This device** to hide them.
+
 ## Switch providers without losing your place
 
 Choosing another model from the same provider keeps the current thread. Moving to another provider starts a new BB thread when you send. With **Keep provider switches together** and **Fold sub-agents into their parent chat**, the newest session takes the sidebar row. Turn on **Expandable sub-agents** to see **Earlier** sessions and their children under that row.

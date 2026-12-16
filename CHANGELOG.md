@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3
+
+- The stock `@` picker, draft mentions and references in messages show the thread’s provider and its open, pinned or archived state. Badges use thread IDs even when titles match.
+- Narrow menus put project and relationship details below the name. Turn badges off under **This device**.
+
 ## 0.4.2
 
 - **Sessions → Replace** previews the two titles and the pin transfer before applying a provider switch to an existing group.

@@ -34,3 +34,4 @@ function deviceToggle(name: string, initial: boolean) {
 export const phoneSpacing = deviceToggle("phone-composer", true);
 export const desktopShortcuts = deviceToggle("desktop-shortcuts", false);
 export const desktopChatTools = deviceToggle("desktop-chat-tools", false);
+export const threadMentionBadges = deviceToggle("thread-mention-badges", true);
