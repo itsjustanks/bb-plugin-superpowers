@@ -18,6 +18,8 @@ Choose **Pin as bot** on the chats you use most. Open **Bots and inbox** for the
 
 Tap the phone to talk to a bot in its existing chat. BB transcribes your voice. Review each message before sending, or turn on **Hands-free** to send after a pause and hear replies through a local device voice.
 
+Choose **Call me when done** to leave a bot working. Answer in BB, read a missed reply in **Voicemail**, or jump straight to the original message.
+
 Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
 
 ## Make a result useful

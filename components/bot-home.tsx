@@ -60,6 +60,7 @@ export function BotHome({ bots, counts, active, close, restore, select, edit, ex
         })}</ul>
         {lead && primary && <div className="sp-bot-actions">
           <BotCall key={JSON.stringify([primary.id, primary.providerId, primary.projectId, primary.environment?.id, active])}
+            working={primary.status === "active"}
             target={{ id: primary.id, providerId: primary.providerId, projectId: primary.projectId, environmentId: primary.environment?.id ?? null }}
             icon={lead.profile.icon} provider={providerLabel(primary.providerId)}
             name={lead.profile.name || primary.displayTitle} accent="var(--primary)" showLabel openChat={() => select(lead)}/>

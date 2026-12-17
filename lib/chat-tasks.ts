@@ -1,3 +1,4 @@
+import { latestStart } from "./turn-events";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { visibleThreads } from "./assistant-context";
 import { linkedTasks, shortLabel } from "./linked-tasks";
@@ -20,17 +21,7 @@ async function chat(sdk: Sdk, target: TaskTarget) {
 }
 
 async function latestTurn(sdk: Sdk, threadId: string) {
-  // One event normally suffices. A nested agent can start several turns
-  // before the parent publishes its next update.
-  const query = { threadId, types: ["turn/started"], order: "desc" } as const;
-  const [first] = await sdk.threads.events.list({ ...query, limit: 1 });
-  if (first?.type !== "turn/started" || first.threadId !== threadId) return;
-  if (!first.data.parentToolCallId && first.scope.kind === "turn") return first.scope.turnId;
-  const recent = await sdk.threads.events.list({ ...query, beforeSeq: first.seq, limit: 100 });
-  for (const start of recent) {
-    if (start.type === "turn/started" && start.threadId === threadId &&
-        start.scope.kind === "turn" && !start.data.parentToolCallId) return start.scope.turnId;
-  }
+  return (await latestStart(sdk, threadId))?.turnId;
 }
 
 // Head state is indexed and cheap, but BB maps failed steps to completed.

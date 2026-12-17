@@ -1,0 +1,80 @@
+/* Bot calls share BB's device scale. The invitation never captures focus
+   or covers the composer with a full-screen ringing overlay. */
+.sp-call-open[data-callback] { position: relative; }
+.sp-call-open[data-callback]::after {
+  content: ""; position: absolute; inset: 12% 12% auto auto;
+  width: .4375rem; height: .4375rem; border-radius: 50%;
+  background: var(--primary); box-shadow: 0 0 0 2px var(--sidebar);
+}
+.sp-call-open[data-callback="waiting"]::after { background: transparent; border: 1.5px solid currentColor; }
+.sp-callback-request, .sp-voicemails {
+  display: grid; gap: .5rem; width: 100%; min-width: 0; margin-block-start: .25rem;
+  grid-template-columns: minmax(0,1fr);
+}
+.sp-callback-request > p { justify-self: center; }
+.sp-callback-request .sp-call-option {
+  align-items: center; border-top: 1px solid var(--border); padding: .625rem .25rem;
+}
+.sp-callback-request .sp-call-option input { margin-top: 0; }
+.sp-callback-request .sp-call-option small { max-width: none; font-size: .75rem; }
+.sp-voicemails h4 {
+  margin: 0; text-align: start; font-size: .8125rem; font-weight: 600;
+}
+.sp-callback-row {
+  display: flex; align-items: center; flex-wrap: wrap; width: 100%; min-width: 0;
+  gap: .375rem; border-radius: .875rem; padding: .375rem .4375rem .375rem .875rem;
+  background: var(--muted); text-align: start;
+}
+.sp-callback-row > span { flex: 1 1 auto; }
+.sp-callback-row strong { display: block; font-size: .8125rem; font-weight: 500; }
+.sp-incoming small, .sp-callback-row small {
+  display: block; color: var(--muted-foreground); font-size: .75rem; line-height: 1.4;
+}
+.sp-call .sp-clear-voicemail,
+.sp-callback-row button, .sp-incoming button, .sp-callback-request button {
+  min-width: 44px; min-height: max(44px,2.625rem); border: 0;
+  font: inherit; font-size: .8125rem; font-weight: 550; line-height: 1.25;
+  border-radius: 1.75rem; cursor: pointer; padding: .5rem .875rem;
+  background: var(--muted); color: var(--foreground);
+}
+.sp-call .sp-clear-voicemail {
+  background: transparent; color: var(--muted-foreground); font-weight: 400;
+}
+.sp-callback-row button { background: var(--background); }
+.sp-incoming .sp-callback-primary, .sp-callback-request .sp-callback-primary {
+  color: var(--primary-foreground); background: var(--primary);
+}
+.sp-callback-request .sp-callback-primary { font-size: .875rem; }
+.sp-voicemail { --sp-call-accent: var(--primary); }
+.sp-incoming {
+  position: fixed; z-index: 60;
+  inset-block-start: max(.75rem, calc(env(safe-area-inset-top, 0px) + .5rem));
+  inset-inline: max(.75rem, env(safe-area-inset-left, 0px)) max(.75rem, env(safe-area-inset-right, 0px));
+  margin-inline: auto; box-sizing: border-box; max-width: 28rem;
+  display: flex; align-items: center; gap: .625rem; flex-wrap: wrap;
+  background: var(--popover, var(--background)); color: var(--popover-foreground, var(--foreground));
+  box-shadow: 0 8px 32px rgb(0 0 0 / .14), 0 1px 4px rgb(0 0 0 / .07);
+  padding: .625rem .6875rem;
+  border-radius: 1.375rem; border: 1px solid var(--border); font-size: .875rem;
+}
+.sp-incoming-label {
+  display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; flex: 1 1 11rem;
+  padding-inline: .3125rem; gap: .0625rem;
+}
+.sp-incoming-label strong { font-weight: 600; }
+.sp-incoming-actions { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: .375rem; }
+.sp-incoming button { flex: 1 0 auto; }
+.sp-incoming button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+:is(.sp-callback-request, .sp-callback-row, .sp-incoming, .sp-voicemail) button:disabled {
+  opacity: .6; cursor: default;
+}
+@media (hover:hover) {
+  :is(.sp-callback-request, .sp-callback-row, .sp-incoming) button:enabled:hover { filter: brightness(.93); }
+  .sp-call .sp-clear-voicemail:enabled:hover { color: var(--foreground); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .sp-incoming { animation: sp-call-arrive .2s ease-out; }
+  @keyframes sp-call-arrive {
+    from { opacity: 0; transform: translateY(-.375rem); }
+  }
+}

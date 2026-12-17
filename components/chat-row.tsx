@@ -474,6 +474,7 @@ export function ChatRow({
       {!renaming && toggle}
       {!renaming && assistant?.tray && <BotTray {...assistant.tray} />}
       {!renaming && assistant && <BotCall
+        working={thread.status === "active"}
         key={JSON.stringify([thread.id, thread.providerId, thread.projectId, thread.environment?.id, assistant.route])}
         target={{ id: thread.id, providerId: thread.providerId, projectId: thread.projectId, environmentId: thread.environment?.id ?? null }}
         name={assistant.profile.name || thread.displayTitle} provider={providerName}

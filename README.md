@@ -130,6 +130,8 @@ Tap the phone beside a bot and choose **Start call**. Say what you need, tap **F
 
 For a conversation without tapping Send, turn on **Hands-free** for that call. A pause after speech sends your message. The mic opens again after a spoken reply. BB handles transcription and each message uses the chat’s normal account, permissions and tools. [How calls work](docs/guide.md#voice-calls)
 
+**Need to step away?** While a bot is working, tap its phone button and choose **Call me when done**. Answer in BB to hear the reply or read it later in **Voicemail**. No extra model, phone number or voice subscription is required. [Callbacks and privacy](docs/guide.md#callbacks-and-voicemail)
+
 ## What stays in BB
 
 Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches. BB owns the histories, pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)

@@ -103,6 +103,18 @@ Messages scheduled for later can stay in the queue during a call. Work that is r
 
 **Mute** discards the current recording. Leaving the page pauses a live call. Switching threads or choosing **End call** closes it. Work already submitted continues in BB. If a bot is busy, needs a decision, or takes too long to answer, continue in the chat.
 
+### Callbacks and voicemail
+
+Open the phone button on a working bot, or stay in the call after sending a voice message. Choose **Call me when done**. You can leave BB. The bot continues its current run in the same chat. This starts no new model turn. To stop waiting, reopen the phone button and choose **Cancel callback**.
+
+When the reply is ready, BB shows a silent incoming call for 30 seconds. **Answer** opens short notes and tries to play them using a local voice. It never turns on the microphone. Use **Play** if the browser requires another tap. Without a local voice the notes still work. Playback stops when you close the player or hide the window.
+
+Choose **Voicemail** or let the call time out. Look for a dot on the bot’s phone button. **Read notes** opens the reply silently and marks it read. **Open chat** jumps to the full message when available. If the run stopped, was edited or no longer has a verifiable reply, check the chat. Superpowers never substitutes a newer answer.
+
+**Also notify my devices** is off by default. It requests one extra generic alert from BB’s Push Notifications plugin, even for muted chats. It includes a thread link and no reply text. Delivery depends on device registration, permissions and enabled channels. Ordinary BB alerts still follow your settings. Calls stay in BB and never dial a number.
+
+Superpowers keeps one pending callback and up to three recent voicemail references per bot. Each expires after seven days. Cleanup runs when the plugin next checks the list or starts. Superpowers saves neither audio nor a copy of the text. Unpinning a bot or archiving the chat clears its callbacks. **Clear voicemail** keeps the original chat intact.
+
 ### Give a pinned chat a job
 
 <img src="../screenshots/assistant.png" width="290" alt="Bot rules on a phone, showing the focused setup button, four roles and the editable purpose.">

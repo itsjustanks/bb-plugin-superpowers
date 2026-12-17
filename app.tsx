@@ -1,6 +1,7 @@
 // Superpowers owns a selectable chat list and an optional navigation slot.
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
+import "./bot-callbacks.css";
 import "./experience.css";
 import "./chat-tasks.css";
 import "./mcp-apps.css";
@@ -14,6 +15,7 @@ import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
+import { BotCallbacks } from "./components/bot-callbacks";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
 import { ChatTasksSection } from "./components/chat-tasks";
@@ -41,6 +43,7 @@ export default definePluginApp((app) => {
   app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });
+  app.slots.experimental_appOverlay({ id: "bot-callbacks", component: BotCallbacks });
   app.slots.settingsSection({
     id: "user-servers", title: "MCP connections",
     description: "Check provider settings on a machine and manage BB connections.",

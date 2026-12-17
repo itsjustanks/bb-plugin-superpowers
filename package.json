@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.10.2",
+  "version": "0.11.0",
   "description": "Find chats that need you, pin bots, search results and open interactive MCP apps in BB.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",

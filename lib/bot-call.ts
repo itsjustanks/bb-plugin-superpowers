@@ -20,7 +20,9 @@ export const callProblems = {
 };
 export type CallProblem = keyof typeof callProblems;
 
-export function sameBot(live: Awaited<ReturnType<CallThreads["get"]>>, target: CallTarget) {
+type BotIdentity = Pick<Awaited<ReturnType<CallThreads["get"]>>, keyof CallTarget | "visibility" |
+  "parentThreadId" | "lifecycleOwnerThreadId" | "archivedAt" | "deletedAt">;
+export function sameBot(live: BotIdentity, target: CallTarget) {
   return live.id === target.id && live.projectId === target.projectId &&
     live.providerId === target.providerId && live.environmentId === target.environmentId &&
     live.visibility === "visible" && !live.parentThreadId && !live.lifecycleOwnerThreadId &&
@@ -71,16 +73,29 @@ export async function sendToBot(threads: CallThreads, target: CallTarget, text: 
 
 // BB leaves the first user row's turnId null when a session starts. Only
 // accept it if the exact request sequence links to an accepted turn.
-async function matchesOpening(threads: CallThreads, threadId: string, seq: number, turnId: string, end: number, signal: AbortSignal) {
+async function matchesOpening(threads: Pick<CallThreads, "events">, threadId: string, seq: number, turnId: string, end: number | undefined, signal?: AbortSignal) {
   const [requests, accepted] = await Promise.all([
     threads.events.list({ threadId, afterSeq: seq - 1, beforeSeq: seq + 1, types: ["client/turn/requested"], limit: 1, signal }),
     threads.events.list({ threadId, afterSeq: seq, beforeSeq: end, types: ["turn/input/accepted"], limit: 2, signal }),
   ]);
   const request = requests[0], input = accepted[0];
-  return !signal.aborted && request?.type === "client/turn/requested" && request.seq === seq &&
+  return !signal?.aborted && request?.type === "client/turn/requested" && request.seq === seq &&
     request.threadId === threadId && request.data.target.kind === "thread-start" &&
     accepted.length === 1 && input?.type === "turn/input/accepted" && input.threadId === threadId &&
     input.scope.kind === "turn" && input.scope.turnId === turnId && input.data.clientRequestId === request.data.requestId;
+}
+
+type Rows = Extract<Awaited<ReturnType<CallThreads["timeline"]>>, {rows: unknown}>["rows"];
+// A callback requested from a voice send must still refer to that sole
+// user message, including BB's thread-start case. A steer changes the scope.
+export async function matchesVoiceSend(threads: Pick<CallThreads, "events">, rows: Rows,
+  threadId: string, turnId: string, seq: number, end?: number) {
+  const users = rows.filter(row => row.kind === "conversation" && row.role === "user" &&
+    row.threadId === threadId && (row.turnId === turnId || row.messageSeq === seq));
+  const row = users[0];
+  if (users.length !== 1 || row?.kind !== "conversation" || row.role !== "user" ||
+      row.messageSeq !== seq || row.turnRequest?.isGrouped || row.turnRequest?.kind === "steer") return false;
+  return row.turnId === turnId || (row.turnId === null && await matchesOpening(threads, threadId, seq, turnId, end));
 }
 
 // A completion is a wake-up, not proof that a reply belongs to this call.

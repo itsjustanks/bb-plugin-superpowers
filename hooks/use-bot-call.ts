@@ -13,6 +13,7 @@ export function useBotCall(target: CallTarget) {
   const sdk = useSdk();
   const [phase, setPhase] = useState<Phase>("checking");
   const [problem, setProblem] = useState<CallProblem | null>(null);
+  const [waitingSeq, setWaitingSeq] = useState<number | null>(null);
   const [handsFree, setHandsFree] = useState(false);
   const [readAloud, setAloud] = useState(true);
   const [speaker, setSpeaker] = useState(() => !!localVoice());
@@ -114,6 +115,7 @@ export function useBotCall(target: CallTarget) {
       return false;
     }
     setDraft("");
+    setWaitingSeq(sent.seq);
     setPhase("waiting");
     const answer = await waitForBot(sdk.threads, target.id, sent.seq, signal).catch(() => null);
     if (signal.aborted) return false;
@@ -199,6 +201,15 @@ export function useBotCall(target: CallTarget) {
 
   return {
     phase, problem, note, draft, setDraft, reply, speaker, handsFree, setHandsFree, start, readAloud,
+    waitingSeq: phase === "waiting" ? waitingSeq : null,
+    detach: () => {
+      // Hand the wait to BB without stopping the bot or re-opening the mic.
+      if (phase !== "waiting") return;
+      job.current?.abort();
+      job.current = null;
+      setHandsFree(false);
+      return () => checkChat("Your message was sent. The callback couldn’t be confirmed. Check the chat.");
+    },
     setReadAloud: (enabled: boolean) => { setAloud(enabled); if (!enabled) setHandsFree(false); },
     finish: () => finish.current?.(),
     pause: () => pause(),

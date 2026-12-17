@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- Choose **Call me when done** during a bot’s current run. Answer in BB to hear the reply, or let it go to **Voicemail** after 30 seconds.
+- Read the short notes, play them with a local device voice, or open the original message. Superpowers keeps up to three message references per bot for seven days.
+- Opt in to one additional device alert for a callback. Reply text stays out of notifications.
+
 ## 0.10.2
 
 - Calls now work when an idle bot has posts scheduled for later. The call panel explains busy chats, approvals and queued work separately.

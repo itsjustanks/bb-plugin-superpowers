@@ -5,6 +5,7 @@
 import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
 import { companionReads } from "./lib/companion-data";
 import { registerChatTasks } from "./lib/chat-tasks";
+import { registerCallbacks } from "./lib/bot-callbacks";
 import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
@@ -182,16 +183,27 @@ export default function plugin(bb: BbPluginApi) {
   }
   let suggestViews: boolean | undefined;
   let suggestPlans: boolean | undefined;
+  const currentPins = async () => inboxIds((await settings.get()).assistantThreadId);
   const assistants = createAssistantStore(
-    bb, async () => inboxIds((await settings.get()).assistantThreadId), () => suggestViews === true,
+    bb, currentPins, () => suggestViews === true,
     () => suggestPlans === true,
   );
+  const loadProfile = async (threadId: string): Promise<AssistantState> => {
+    const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
+    if (saved == null) return { threadId, revision: 0, profile: defaultProfile };
+    const value = assistantState.parse(saved);
+    if (value.threadId !== threadId) throw new Error("Bot changed");
+    return value;
+  };
+  const callbacks = registerCallbacks(bb, currentPins, async id => (await loadProfile(id)).profile.name);
   // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {
     suggestViews = next.preferMcpViews === true;
     suggestPlans = next.suggestTaskPlans === true;
     if (next.assistantThreadId !== prev.assistantThreadId) {
-      assistants.syncInboxPins(inboxIds(next.assistantThreadId));
+      const ids = inboxIds(next.assistantThreadId);
+      assistants.syncInboxPins(ids);
+      void callbacks.syncPins(ids);
     }
     if (keyOf(legacy(next)) === keyOf(legacy(prev))) return;
     const own = ownWrites.indexOf(keyOf(legacy(next)));
@@ -211,13 +223,6 @@ export default function plugin(bb: BbPluginApi) {
   });
 
   const profileKey = (id: string) => "assistant:" + id;
-  const loadProfile = async (threadId: string): Promise<AssistantState> => {
-    const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
-    if (saved == null) return { threadId, revision: 0, profile: defaultProfile };
-    const value = assistantState.parse(saved);
-    if (value.threadId !== threadId) throw new Error("Bot changed");
-    return value;
-  };
   const readAssistant = async ({ threadId }: { threadId: string }): Promise<AssistantState> => {
     if (!shortcutIds((await settings.get()).assistantThreadId).includes(threadId)) throw new Error("Bot changed");
     return loadProfile(threadId);
@@ -310,5 +315,5 @@ export default function plugin(bb: BbPluginApi) {
     suggestViews ??= values.preferMcpViews === true;
     suggestPlans ??= values.suggestTaskPlans === true;
   }).catch(() => { suggestViews ??= false; suggestPlans ??= false; });
-  return Promise.all([assistants.ready,preferences]).then(() => undefined);
+  return Promise.all([assistants.ready, callbacks.ready, preferences]).then(() => undefined);
 }
