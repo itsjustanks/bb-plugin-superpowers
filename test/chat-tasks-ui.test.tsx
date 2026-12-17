@@ -43,6 +43,31 @@ async function mount({ inChild=false, parent={}, compact=false,
 }
 
 describe("Parent Tasks in BB’s native context card",()=>{
+  it("moves keyboard focus to the first new step without opening it, then keeps Show less available", async()=>{
+    const read=vi.fn(async()=>({...plan,steps:steps.map((s,i)=>({...s,ref:"step"+i}))}));
+    await mount({compact:true,read,list:vi.fn(async()=>({...linked,boards:[]}))});
+    const more=await screen.findByRole("button",{name:"Show 1 more"});
+    more.focus();
+    fireEvent.click(more,{detail:0});
+    const next=screen.getByRole("button",{name:/Read the brief/});
+    expect(document.activeElement).toBe(next);
+    expect(next.getAttribute("aria-expanded")).toBe("false");
+    more.focus();
+    fireEvent.click(more,{detail:0});
+    expect(document.activeElement).toBe(more);
+    expect(screen.queryByText("Read the brief")).toBeNull();
+  });
+  it("lets a keyboard user reach the newly revealed ticket and leaves pointer focus alone", async()=>{
+    const rows=Array.from({length:7},(_,i)=>({...linked.rows[0]!,id:String(i),key:"UX-"+(i+1),title:"Task "+(i+1)}));
+    await mount({list:vi.fn(async()=>({...linked,rows}))});
+    const more=await screen.findByRole("button",{name:"Show 2 more"});
+    more.focus();
+    fireEvent.click(more,{detail:1});
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more,{detail:1});
+    fireEvent.click(more,{detail:0});
+    expect(document.activeElement).toBe(screen.getByRole("link",{name:/Task 6/}));
+  });
   it("uses the same chat target in the parent card and exposes all steps",async()=>{
     const {read,list}=await mount();
     expect((await screen.findByText("Measure tap targets")).textContent).toContain("In progress");

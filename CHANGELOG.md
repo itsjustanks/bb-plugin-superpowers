@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+- **Show more** keeps newly revealed checklist steps and ticket links in view on short screens. Keyboard users land on the first new action.
+
 ## 0.10.0
 
 - Use BB’s per-device **UI Scale** for chat labels, task rows and menus. The old **Larger chat text** switch no longer changes the list or settings preview. Superpowers leaves the composer font to BB.

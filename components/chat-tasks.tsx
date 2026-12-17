@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   experimental_InfoSection as InfoSection, experimental_useThread as useThread,
   useRealtime, useRpc,
@@ -164,7 +164,10 @@ function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { act
   </button>;
   const empty = pending ? "Checking tasks…" : nextPage ? "No matches on this page" :
     active ? "No plan shared yet" : "No tasks linked";
-  return <div className="sp-tasks" ref={root}>
+  return <div className="sp-tasks" ref={root} onFocusCapture={event => {
+    // A short drawer can leave a keyboard target partly under its bottom edge.
+    if (event.target.matches(":focus-visible")) event.target.scrollIntoView?.({ block: "nearest" });
+  }}>
     {hasPlan && <Steps plan={plan} active={active && visible} visible={visible} generation={generation} chatLabel={chatLabel}
       page={typeof saved === "object" ? saved : null} refresh={refreshButton} />}
     {hasTasks && <Linked page={saved} active={active && visible} refresh={hasPlan ? null : refreshButton} />}
@@ -243,11 +246,30 @@ function Linked({ page, refresh, active }: { page: TaskPage; refresh: React.Reac
   </div>;
 }
 
+const collapsedRows = 5;
 function Rows<T>({ items, label, render }: { items: T[]; label: string; render: (item: T, index: number) => React.ReactNode }) {
   const [all, expand] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const activation = useRef<"keyboard" | "pointer" | null>(null);
+  useLayoutEffect(() => {
+    const source = activation.current;
+    activation.current = null;
+    if (!source || !toggle.current) return;
+    // The new rows precede the button. Tab would otherwise skip all of them.
+    const first = all ? list.current?.children.item(collapsedRows) : null;
+    const action = first?.querySelector<HTMLElement>("a[href],button:enabled");
+    if (source === "keyboard" && action && document.activeElement === toggle.current) {
+      action.focus({ preventScroll: true });
+    }
+    (first ?? toggle.current).scrollIntoView?.({ block: "nearest" });
+  }, [all]);
   return <>
-    <ul aria-label={label}>{(all ? items : items.slice(0,5)).map(render)}</ul>
-    {items.length > 5 && <button type="button" className="sp-tasks-more" aria-expanded={all}
-      onClick={() => expand(v => !v)}>{all ? "Show less" : "Show " + (items.length-5) + " more"}</button>}
+    <ul ref={list} aria-label={label}>{(all ? items : items.slice(0,collapsedRows)).map(render)}</ul>
+    {items.length > collapsedRows && <button ref={toggle} type="button" className="sp-tasks-more" aria-expanded={all}
+      onClick={event => {
+        activation.current = event.detail === 0 ? "keyboard" : "pointer";
+        expand(v => !v);
+      }}>{all ? "Show less" : "Show " + (items.length-collapsedRows) + " more"}</button>}
   </>;
 }
