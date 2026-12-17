@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { alphabetizePins, loadMainChats, mainCandidates, withMainChats } from "../lib/main-chat";
 import { buildChats, childTree } from "../lib/model";
@@ -121,6 +121,7 @@ describe("Superpowers list in the BB SDK", () => {
     expect(view.inspection.navigateCalls).toHaveLength(0);
   });
   it("closes an inline search with Escape, clears the query and returns focus", async () => {
+    localStorage.setItem("superpowers/focus-tabs", "off");
     const { view, onNavigate } = await setup();
     const trigger = screen.getByRole("button", {name:"Search chats"});
     expect(screen.queryByRole("searchbox")).toBeNull();
@@ -169,6 +170,7 @@ describe("Superpowers list in the BB SDK", () => {
     expect(screen.queryByText("Main")).toBeNull();
   });
   it("honours full search and manual order, skipping unused metadata", async () => {
+    localStorage.setItem("superpowers/focus-tabs", "off");
     const {view, list} = await setup({mainChats:false,compactSearch:false,alphabeticalPins:false});
     expect(screen.getByRole("searchbox")).toBeTruthy();
     expect(list).not.toHaveBeenCalled();
@@ -177,6 +179,7 @@ describe("Superpowers list in the BB SDK", () => {
 });
 
 describe("Sidebar scroll and shortcut",()=>{
+  beforeEach(() => { localStorage.setItem("superpowers/focus-tabs", "off"); });
   it("anchors offscreen status labels inside the folder scroller", async () => {
     const { view } = await setup();
     const strip = view.container.querySelector<HTMLElement>(".chat-tab-strip")!;

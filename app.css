@@ -975,8 +975,7 @@
   }
 }
 
-/* Chat tools take trailing space on the existing model line. The two
-   destinations also share a picker when the composer only fits one icon. */
+/* One control on the model line. Keep the draft and send button clear. */
 .sp-duo-tools {
   display: flex;
   flex: none;
@@ -1003,17 +1002,13 @@
   background: var(--muted);
 }
 .sp-duo-tools svg { width: max(18px, 1.1rem); height: max(18px, 1.1rem); }
-.sp-duo-tools button[data-tool="messages"] { display: none; }
-.sp-duo-tools[data-desktop] button[data-tool="messages"] {
+.sp-duo-tools[data-desktop] button[data-tool="tools"] {
   display: grid;
   width: 2rem;
   height: 2rem;
   border-radius: .5rem;
 }
 .sp-duo-tools[data-desktop] svg { width: 1.125rem; height: 1.125rem; }
-@container duo-model (min-width: 328px) and (min-width: 20rem) {
-  .sp-duo-tools button[data-tool="messages"] { display: grid; }
-}
 .sp-duo-dialog { gap: 0; }
 .sp-duo-dialog[data-desktop] :is(.sp-child-find input, .sp-duo-items > button, .sp-duo-hide) {
   font-size: .875rem;

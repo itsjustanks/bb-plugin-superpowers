@@ -114,3 +114,25 @@ it.each([
   expect(set).not.toHaveBeenCalled();
   expect(reset).not.toHaveBeenCalled();
 });
+
+it("checks only known companion badges and keeps installation and activation in BB",async()=>{
+  const plugins=vi.fn(async()=>({plugins:[
+    {id:"memory",enabled:true,status:"running"}, {id:"bb--mcp-gateway",enabled:false,status:"disabled"},
+    {id:"automations",enabled:true,status:"stopped"}, {id:"private-name",enabled:true,status:"running"},
+  ]}));
+  const {view,set,reset}=await setup(async()=>saved("superpowers/chats","superpowers/adaptive"),{},plugins);
+  const memory=await screen.findByRole("button",{name:"Memory · Running"});
+  const recap=screen.getByRole("button",{name:"Recap · Find in Plugins"});
+  expect(screen.getByRole("button",{name:"MCP connections · Disabled"})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Automations · Check plugin"})).toBeTruthy();
+  expect(plugins).toHaveBeenCalledOnce();
+  expect(document.body.textContent).not.toContain("private-name");
+  fireEvent.click(memory);
+  fireEvent.click(recap);
+  expect(view.inspection.navigateCalls).toEqual([
+    {method:"experimental_toPluginManagement",pluginId:"memory"},
+    {method:"experimental_toSettings",target:{section:"plugins"}},
+  ]);
+  expect(set).not.toHaveBeenCalled();
+  expect(reset).not.toHaveBeenCalled();
+});

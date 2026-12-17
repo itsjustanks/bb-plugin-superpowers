@@ -79,6 +79,14 @@ export function SidebarSetup() {
       <button type="button" aria-label="Refresh sidebar settings" aria-disabled={busy}
         onClick={() => { if (!busy) setRefresh(n => n + 1); }}>Refresh</button>
     </div>
+    <details className="sp-setup-guide">
+      <summary>Get started in three steps</summary>
+      <ol>
+        <li><b>Choose a layout.</b> Open This device to preview row sizes. View options in the sidebar opens your folders.</li>
+        <li><b>Pin a bot.</b> Use a top-level chat’s menu, then its avatar to set a purpose, rules and apps.</li>
+        <li><b>Find your next action.</b> Needs you goes straight to the waiting chat. Chat tools in the composer can add context to a draft.</li>
+      </ol>
+    </details>
     <GenUiCompanion />
   </div>;
 }

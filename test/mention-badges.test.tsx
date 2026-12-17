@@ -11,6 +11,8 @@ const rows = new Map<string, ReturnType<typeof row>>();
 const lookup = vi.fn((id: string) => ({ thread: rows.get(id) ?? null }));
 
 vi.mock("@get-bb/plugin-sdk/app", () => ({
+  experimental_Icon: () => null,
+  useSettings: () => ({ values: { density: "Comfortable" } }),
   experimental_useThread: (id: string) => lookup(id),
   experimental_useProviders: () => ({
     providers: [

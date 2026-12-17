@@ -1,5 +1,9 @@
 // Shared by the editor's preview and BB's synchronous per-session hook.
 // Never read a transcript, call a model or scan a machine from this path.
+export const visualGuidance =
+  'For a verified public MCP app use ::mcp-app{server="slug" tool="name"} on its own line. ' +
+  'For MCP result lists use an mcp-result JSON fence {"title":"…","items":[{"title":"…","detail":"…"}]}. ' +
+  'Never invent an app, expose secrets or rerun tools for display. If BB Generative UI is active use one inline card when helpful. Otherwise use plain text.';
 export const RULES_CHANNEL = "assistant-rules";
 export const BRIEF_TOOL = "superpowers_thread_brief";
 export const ROLES = ["assistant", "lead", "research", "review"] as const;
@@ -80,7 +84,7 @@ export function instructions(rules: AssistantRules) {
   // Compact adaptation of i-have-adhd (see THIRD_PARTY_NOTICES.md). No separate
   // skill, personal diagnosis or second set of rendering instructions is needed.
   if (rules.focusReplies) lines.push("Lead with the result or the action I need to take. On follow-ups, say what changed and what remains. Number steps in groups of at most five. Skip preambles, tangents and repeated summaries. State errors plainly with the fix. Give a time estimate only with evidence. End with one next action only if needed. Honor requests for detail or normal mode.");
-  if (rules.visualReplies) lines.push("If BB Generative UI is active for this chat and its instructions are present, use one inline card for useful comparisons, progress, decisions or visual evidence. Follow its syntax. Keep the takeaway in prose without repeating the card. Otherwise use plain text.");
+  if (rules.visualReplies) lines.push(visualGuidance);
   if (rules.apps.length) lines.push("App preferences (verify availability and account before use, ask means ask first, avoid means do not use): " +
     JSON.stringify(rules.apps.map(a => [routeKey(a), a.mode])) + ". Check with me before substituting accounts.");
   if (rules.extra.trim()) lines.push("Owner preferences: " + JSON.stringify(rules.extra.trim()));

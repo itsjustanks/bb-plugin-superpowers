@@ -2,14 +2,13 @@ import { readStored, writeStored } from "./storage";
 
 // Settings, the sidebar and the composer have separate React roots. Notify
 // this window immediately and let storage events keep other windows in sync.
-function deviceToggle(name: string, initial: boolean) {
+function devicePreference<T extends boolean | string>(name: string, initial: T, parse: (raw: string) => T | undefined) {
   const key = "superpowers/" + name;
   const changed = "superpowers:" + name;
-  let temporary: boolean | undefined;
-  const get = () => temporary ?? readStored(key, raw =>
-    raw === "on" ? true : raw === "off" ? false : undefined, initial);
-  const set = (enabled: boolean) => {
-    writeStored(key, enabled ? "on" : "off");
+  let temporary: T | undefined;
+  const get = () => temporary ?? readStored(key, parse, initial);
+  const set = (enabled: T) => {
+    writeStored(key, typeof enabled === "string" ? enabled : enabled ? "on" : "off");
     // A private window may deny writes. Keep that choice for this session.
     temporary = undefined;
     if (get() !== enabled) temporary = enabled;
@@ -30,6 +29,19 @@ function deviceToggle(name: string, initial: boolean) {
   };
   return { get, set, subscribe, defaultValue: () => initial };
 }
+
+function deviceToggle(name: string, initial: boolean) {
+  return devicePreference(name, initial, raw =>
+    raw === "on" ? true : raw === "off" ? false : undefined);
+}
+
+export const layouts = ["adaptive", "comfortable", "compact"] as const;
+export type DeviceLayout = typeof layouts[number];
+export const deviceLayout = devicePreference<DeviceLayout>("layout", "adaptive",
+  raw => layouts.find(layout => layout === raw));
+export const focusTabs = deviceToggle("focus-tabs", true);
+export const phoneChatTools = deviceToggle("phone-chat-tools", true);
+export const returnBrief = deviceToggle("return-brief", true);
 
 export type DeviceToggle = ReturnType<typeof deviceToggle>;
 export const phoneSpacing = deviceToggle("phone-composer", true);

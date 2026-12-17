@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeviceSettings } from "../components/device-settings";
 import { mountHistoryLoading } from "../components/history-loading";
+
+// The adaptive row preview reads the shared BB density even on the history settings page.
+vi.mock("@get-bb/plugin-sdk/app", () => ({
+  experimental_Icon: () => null,
+  useSettings: () => ({ values: { density: "Compact" } }),
+}));
 
 let mounted: AbortController;
 function mount() {
@@ -91,6 +97,7 @@ describe("history loading", () => {
     const style = () => document.querySelector('style[data-superpowers="history-loading"]');
     const dispose = mount();
     const view = render(<DeviceSettings />);
+    expect(view.container.querySelector(".sp-layout-sample")?.getAttribute("data-size")).toBe("compact");
     const setting = view.getByRole("switch", { name: "Load older messages on scroll" });
     expect(style()).not.toBeNull();
     fireEvent.click(setting);

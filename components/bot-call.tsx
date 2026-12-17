@@ -91,7 +91,7 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
   </Dialog>;
 }
 
-export function BotCall(props: Props) {
+export function BotCall(props: Props & { showLabel?: boolean }) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const button = useRef<HTMLButtonElement>(null);
@@ -108,7 +108,7 @@ export function BotCall(props: Props) {
     <button ref={button} type="button" className="sp-strip-button sp-call-open"
       aria-haspopup="dialog" aria-label={"Call " + props.name} title={"Call " + props.name}
       onClick={() => setOpen(true)}>
-      <Phone />
+      <Phone />{props.showLabel && <span className="truncate">Call {props.name}</span>}
     </button>
     {open && <VoicePanel {...props} key={attempt} recheck={() => setAttempt(n => n + 1)} end={close} restore={restore} />}
   </>;

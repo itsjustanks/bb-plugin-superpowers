@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.7.0",
-  "description": "Group child chats, spot the right @mention and keep both chat histories in reach when you switch providers.",
+  "version": "0.8.0",
+  "description": "Find chats that need you, pin bots, search results and open interactive MCP apps in BB.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Group child chats, spot the right @mention and keep both chat histories in reach when you switch providers.",
+    "description": "Find chats that need you, pin bots, search results and open interactive MCP apps in BB.",
     "branding": {
       "icon": "Zap",
       "experimental_icons": {
@@ -97,6 +97,9 @@
     "server.ts",
     "app.tsx",
     "app.css",
+    "experience.css",
+    "mcp-apps.css",
+    "docs/mcp-apps.md",
     "components/",
     "lib/",
     "hooks/",
@@ -141,7 +144,7 @@
   "keywords": [
     "chat-sidebar",
     "child-threads",
-    "assistant",
+    "mcp-apps",
     "bots",
     "folders",
     "provider-switching",
@@ -157,7 +160,7 @@
     ],
     "screenshots": [
       "./screenshots/threads.png",
-      "./screenshots/mentions.png",
+      "./screenshots/interactive-results.png",
       "./screenshots/sessions.png",
       "./screenshots/archive.png"
     ]

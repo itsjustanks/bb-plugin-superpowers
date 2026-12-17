@@ -33,6 +33,7 @@ const briefs = [
 ] as const;
 const format = " Use one inline BB Gen UI card if available, otherwise concise text. Reply here without creating a page or taking action.";
 const requests = briefs.map(b => b.prompt + format);
+export const briefChoices = briefs.map(({ name, detail, icon }, i) => ({ name, detail, icon, text: requests[i]! }));
 const id = "inline-brief";
 const supported = (c: PluginComposerApi) => c.scope.kind === "thread" && !!c.scope.threadId && !c.isSubmitting;
 function open({ composer }: ExperimentalComposerActionContext) {

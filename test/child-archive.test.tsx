@@ -232,11 +232,11 @@ describe("Opening children", () => {
     fireEvent.click(screen.getByRole("button",{name:/3 children/}));
     await screen.findByText("Main");
     const links=screen.getAllByRole("link");
-    expect(links.map(a=>a.getAttribute("href"))).toEqual(["main","child","worker"].map(id=>thread(id).href));
+    expect(links.map(a=>a.getAttribute("href"))).toEqual(["main","worker","child"].map(id=>thread(id).href));
     expect(screen.getByText("Working")).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
     expect(client.threads.get).not.toHaveBeenCalled();
-    fireEvent.click(links[2]!);
+    fireEvent.click(links[1]!);
     expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:"worker",options:{split:false}}]);
     expect(archive).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();

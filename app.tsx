@@ -1,6 +1,11 @@
 // Superpowers owns a selectable chat list and an optional navigation slot.
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
+import "./experience.css";
+import "./mcp-apps.css";
+import { interactiveReply } from "./lib/interactive-reply";
+import { ResultFence } from "./components/mcp-results";
+import { AppDirective, AppFence } from "./components/mcp-apps";
 import { GatewayUserServers, UserServers } from "./components/user-mcp";
 import { SidebarSetup } from "./components/sidebar-setup";
 import { briefCommand, briefMenu, briefPopup } from "./components/inline-brief";
@@ -8,6 +13,7 @@ import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
+import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
@@ -20,6 +26,14 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
+  app.slots.messageAction?.(interactiveReply);
+  app.slots.messageDirective?.({ id:"mcp-app", component:AppDirective });
+  app.slots.experimental_codeFenceRenderer?.({
+    id:"mcp-apps", languages:["mcp-app","mcp-ui"], component:AppFence,
+  });
+  app.slots.experimental_codeFenceRenderer?.({
+    id: "mcp-result", languages: ["mcp-result"], component: ResultFence,
+  });
   app.experimental_icons.register({ name: sparkleIcon, component: Sparkles });
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
   app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
@@ -44,12 +58,12 @@ export default definePluginApp((app) => {
   app.composer.experimental_registerCommand(briefCommand);
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",
-    description: "BB saves the thread list and navigation separately.",
+    description: "Choose your sidebar, check child chats and connect optional plugins.",
     component: SidebarSetup,
   });
   app.slots.settingsSection({
     id: "phone-spacing", title: "This device",
-    description: "Compact navigation needs Superpowers selected in Appearance. Chat tools opens message search and panel tabs. Phone spacing also enlarges touch targets.",
+    description: "Preview and change this device’s layout. Your shared BB settings, folders and bot profiles stay intact.",
     component: DeviceSettings,
   });
   app.slots.experimental_sidebarNavigation({
@@ -63,6 +77,11 @@ export default definePluginApp((app) => {
     id: "child-archive",
     order: 40,
     component: ChildArchiveBar,
+  });
+  app.slots.experimental_threadHeaderRow({
+    id: "since-visit",
+    order: 50,
+    component: VisitHeader,
   });
   // Folder actions only operate when this list has mounted its bridge.
   app.slots.experimental_threadAction(addToFolderAction);

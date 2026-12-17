@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Reach the waiting child from **Needs you**. Keep working, queued and unread chats in **Activity** and folders under **View options**.
+- Open **Bots and inbox** for pinned chats, pending items, rules, app preferences, memory summaries and schedules.
+- Catch up with **Since your last visit**, including links to available evidence and saved recaps.
+- Use **Chat tools** for files, thread mentions, voice notes, MCP connections, inline briefs and recent activity. Desktop search still opens on Messages.
+- Preview Adaptive, Comfortable and Compact layouts, check optional plugins during setup and reset one device.
+- Switch children from the phone drawer or a wide header. Keep keyboard focus on return and touch targets usable with larger text.
+- Open self-contained MCP Apps and legacy HTML previews in assistant replies. Choose **Draft interactive view** on a finished reply. Discover public app tools through BB Gateway, review calls and text drafts, and filter offline agent summaries. See [support and limits](docs/mcp-apps.md).
+
 ## 0.7.0
 
 - Keep one main bot at the top of the sidebar. Expand it to reach its subthreads and other bots. Saved pins, settings, inboxes and chat relationships stay in place.

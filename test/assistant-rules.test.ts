@@ -13,7 +13,7 @@ const chosen = { source: "codex-config" as const, name: "team_mail", mode: "ask"
 const finish: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for (const dispose of finish.splice(0)) await dispose(); });
 
-async function host(prev?: RuleState) {
+async function host(prev?: RuleState, preferMcpViews=false) {
   const data = [main,child,other].map(id => ({
     ...thread({ id, projectId, providerId: "codex", title: "Example " + id, pinnedAt: 22,
       visibility: "visible", parentThreadId: null, sourceThreadId: null, originKind: null, lifecycleOwnerThreadId: null }),
@@ -35,7 +35,7 @@ async function host(prev?: RuleState) {
     throw Error("Unexpected plugin call");
   });
   const sdkCall = vi.fn(async ({method}: {method:string}) => rpc(method));
-  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",sdk:{
+  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",settings:{preferMcpViews},sdk:{
     threads:{list:list as never}, plugins:{callRpc:sdkCall as never},
   }});
   finish.push(() => harness.lifecycle.dispose());
@@ -46,7 +46,7 @@ async function host(prev?: RuleState) {
   const save = (item:RuleState) => call("rules_set",item) as Promise<RuleState>;
   const config = (id=main,provider="codex") => b.resolveAgentConfiguration(context({thread:{id,parentThreadId:null,sourceThreadId:null},project:{id:projectId},provider:{id:provider}}));
   const brief = (threadId=main,project=projectId) => b.callAgentTool(BRIEF_TOOL,{},{threadId,projectId:project});
-  return {bb,data,list,rpc,sdkCall,recap,b,call,save,config,brief};
+  return {bb,data,list,rpc,sdkCall,recap,b,call,save,config,brief,harness};
 }
 
 describe("Assistant rules",()=>{
@@ -99,6 +99,18 @@ describe("Assistant rules",()=>{
     expect(instructions(initialRules())).toBe("");
     expect(instructions(entry().rules).length).toBeLessThan(1100);
   });
+  it("offers short MCP guidance only on opt-in and respects a bot's own choice",async()=>{
+    const h=await host(undefined,true);
+    const config=await h.config(other);
+    expect(config.instructions).toContain("::mcp-app");
+    expect(config.tools).toEqual([]);
+    expect(config.skills).toEqual([]);
+    expect(h.sdkCall).not.toHaveBeenCalled();
+    await h.save(entry({visualReplies:false}));
+    expect((await h.config(main)).instructions).not.toContain("::mcp-app");
+    await h.harness.setSettings({preferMcpViews:false});
+    expect((await h.config(other)).instructions).toBeNull();
+  });
   it("keeps focus and Gen UI optional, compact, and scoped to a person’s chat",async()=>{
     const h=await host();
     const base=instructions(entry().rules);
@@ -113,6 +125,8 @@ describe("Assistant rules",()=>{
       expect(prompt).toContain("one next action");
       expect(prompt).toContain("If BB Generative UI is active");
       expect(prompt).toContain("Otherwise use plain text");
+      expect(prompt).toContain('::mcp-app{server="slug" tool="name"}');
+      expect(prompt).toContain("Never invent an app");
       expect(prompt).not.toMatch(/ADHD|ui_examples|check_ui|install|diagnosis/i);
       expect(prompt.length-base.length).toBeLessThan(700);
       expect(result.tools).toEqual([]);

@@ -5,7 +5,7 @@
 <h1 align="center">BB Superpowers</h1>
 
 <p align="center">
-  See which agent needs you. Keep both chat histories when you switch providers.
+  Jump to the chat that needs you. Catch up, inspect results and keep working in the same drawer.
 </p>
 
 <p align="center">
@@ -19,10 +19,10 @@
   <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="screenshots/compact-dark.png">
   <source media="(max-width: 560px)" srcset="screenshots/compact-light.png">
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/threads-dark.png">
-  <img src="screenshots/threads.png" width="100%" alt="Checkout review needs a decision. Its sidebar branch shows three child chats, with Payment retries marked Main.">
+  <img src="screenshots/threads.png" width="100%" alt="Checkout review needs a decision. The sidebar links directly to Receipt copy, one of three children.">
 </picture>
 
-**One checkout, three agents.** The payment test is running, the refund email is queued, and the receipt is ready for review. Select the **3** in the sidebar to see the children. Select *Checkout review* to answer the parent’s question.
+**One checkout, three agents.** The payment test is running, a refund email is queued and the receipt needs a decision. Select **Receipt copy** in the sidebar to answer it directly. Open the header count to switch between all three chats.
 
 ## Install
 
@@ -40,13 +40,19 @@ Review the source in BB’s install prompt. Plugins run with full trust. This co
 
 Already using Chat Sidebar? Your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
+## Go straight to the next decision
+
+**All** keeps the chat tree. **Needs you** opens the exact chat waiting for a reply and separates failures from questions. **Activity** shows work in progress, queued messages and unread results. Your folders live under **View options**.
+
+Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Recent activity**.
+
 ## Get a brief without leaving the chat
 
 Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Superpowers appends an editable request after your draft and keeps your mentions and attachments. You decide when to send. The agent can answer with an inline Gen UI card or plain text. [See all four requests](docs/guide.md#inline-briefs)
 
 ## Give each pin a job
 
-Choose **Pin as bot** to keep one main conversation above your chats. Expand its row to open subthreads or reach your other bots. Each bot keeps its own history, inbox and settings. A dot on the arrow flags activity inside.
+Choose **Pin as bot** to keep a main conversation above the chat list. The tray opens **Bots and inbox**. See who has new items, call the primary bot or open a bot’s settings. **Memory** shows shared notes written from that chat. **Schedules** shows automations targeting it.
 
 Open the gear and choose **Rules → Use focused setup**. Give the bot a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
 
@@ -55,7 +61,7 @@ Ask your project lead to check what’s blocked and your reviewer to flag missin
 Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose a bot’s context](docs/guide.md#bots)
 
 <p align="center">
-  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="One main bot expanded to show Helpdesk and Mail, each with its own call button"></a>
+  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="Bots and inbox showing each bot, its status, pending items and settings"></a>
   <a href="screenshots/inbox.png"><img src="screenshots/inbox.png" width="32%" alt="Helpdesk inbox with two example ticket IDs and controls to manage the signing key"></a>
   <a href="screenshots/user-servers.png"><img src="screenshots/user-servers.png" width="32%" alt="User servers grouped by name and filtered by provider"></a>
 </p>
@@ -63,6 +69,24 @@ Rules are off by default. Enabling them takes effect at the next provider sessio
 **Inbox** lets a signed webhook flag a ticket for the right bot. A badge shows how many references are waiting. Ask the bot to check them when you’re ready. Receiving a reference starts no agent work and sends no reply. [Connect a sender](docs/guide.md#webhook-inboxes)
 
 **MCP connections → User servers** shows which providers have each server configured on a machine. Use **Apps** in a chat to narrow the list to BB, user or project connections. [How discovery works](docs/guide.md#user-servers)
+
+## From a tool result to a working view
+
+For a specific answer, open its **…** menu and choose **Draft interactive view**. The draft points to that reply. You decide when to send it.
+
+Open **Chat tools → Tools → MCP connections** to check which BB connections are on for this chat and which servers are configured by its provider.
+
+- **Interactive MCP apps** opens a supported view from an enabled public server. Check the hostname and arguments before choosing **Run once**.
+- **Make a searchable list** asks your agent to organize a result already in the conversation. Filter and expand email summaries or tickets locally. No companion installation is required.
+- **Visualize last result** drafts a request for a Generative UI card.
+
+<p>
+  <a href="screenshots/tools.png"><img src="screenshots/tools.png" width="32%" alt="Phone composer with six chat tools"></a>
+  <a href="screenshots/results.png"><img src="screenshots/results.png" width="32%" alt="Searchable results from an example inbox"></a>
+  <a href="screenshots/mcp-review.png"><img src="screenshots/mcp-review.png" width="32%" alt="A chart app asks for permission to run a tool once"></a>
+</p>
+
+BB can keep authenticated results and native tool events inside a provider. Superpowers renders supported app references and self-contained resources in assistant replies. [Supported servers, examples and privacy](docs/mcp-apps.md)
 
 ## Two chats called “Checkout flow”
 
@@ -85,12 +109,12 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 ## On a small screen
 
 <p align="center">
-  <a href="screenshots/phone-sidebar.png"><img src="screenshots/phone-sidebar.png" width="32%" alt="Phone drawer with the bot above folders and three expanded child chats"></a>
+  <a href="screenshots/phone-sidebar.png"><img src="screenshots/phone-sidebar.png" width="32%" alt="Phone drawer pointing to Receipt copy, the child waiting for a reply"></a>
   <a href="screenshots/phone-family.png"><img src="screenshots/phone-family.png" width="32%" alt="Child picker showing which agent is working, idle or queued"></a>
   <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
 </p>
 
-Tap the count in the header to switch children without opening the drawer. **Chat tools** brings open panel tabs and message search to the composer. On desktop, double-click a title to rename it. [Phone, desktop and split views](docs/guide.md#screen-layouts)
+Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device** and check the preview before adjusting the rest. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
 
 ## When the work is done
 
@@ -106,7 +130,7 @@ For a conversation without tapping Send, turn on **Hands-free** for that call. A
 
 Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches. BB owns the histories, pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
-The screenshots show the installed plugin and BB composer with fictional chats in a test window.
+The screenshots use fictional chats and services in a BB test window. The MCP app example uses the official MCP Apps client.
 
 ## Development
 

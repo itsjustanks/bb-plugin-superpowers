@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
+import { project, thread } from "./fixtures";
+import { appendToDraft } from "../lib/composer-action";
+import { safeFile } from "../components/chat-files";
 import { touchQuery } from "../hooks/use-touch-layout";
 
 afterEach(() => {
@@ -29,8 +32,8 @@ const item = (n: number, role: "user" | "assistant", preview: string) => ({
 });
 const draft = "Keep my draft and attachments.";
 type Options = { role?: string; id?: string; other?: boolean; duplicate?: boolean; stale?: boolean;
-  open?: boolean; blank?: boolean; compact?: boolean; hidden?: boolean };
-async function setup({ role = "primary", id = "current", other, duplicate, stale, open, blank, compact, hidden }: Options = {}) {
+  open?: boolean; blank?: boolean; compact?: boolean; hidden?: boolean; extras?: boolean; paths?: ReturnType<typeof vi.fn>; rpc?: ReturnType<typeof vi.fn> };
+async function setup({ role = "primary", id = "current", other, duplicate, stale, open, blank, compact, hidden, extras, paths, rpc }: Options = {}) {
   const loaded = await loadPluginApp(app);
   const Banner = loaded.composerCustomizations[0]!.banners![0]!.component;
   const selectTab = vi.fn(() => !stale);
@@ -46,13 +49,22 @@ async function setup({ role = "primary", id = "current", other, duplicate, stale
       </form>
     </div>;
   }
+  const preview = vi.fn(() => true);
   const view = renderSlot({ component: () => <div data-app-composer="" data-app-composer-role={role}>
     <div className="grid"><div className="contents"><Banner /></div></div>
     <div data-follow-up-composer-anchor=""><div data-follow-up-composer="" hidden={hidden}>
       <MockForm />{duplicate && <MockForm />}
     </div></div></div> }, {}, {
+    ...(extras ? {
+      sdk: { threads:{ storagePaths:paths }, environments:{paths} } as never,
+      sidebarThreads: { status:"ready" as const, threads:[
+        thread(id,{projectId:"project"}), thread("hidden",{isHidden:true}),
+        thread("archived",{isArchived:true}), thread("other",{title:"Weekly report", isPinned:true,providerId:"codex"})],
+        projects:[project("proj_a","Reports")],sections:[] },
+      openFilePreview: preview, rpc: {thread_apps:rpc ?? vi.fn()},
+    } : {}),
     composer: { text:draft, attachmentCount:2,
-      scope:{ kind:"thread", threadId:id, projectId:"project", environmentId:null } },
+      scope:{ kind:"thread", threadId:id, projectId:"project", environmentId:extras ? "worktree" : null } },
     experimental_panel: { selectTab, close, closeTab },
     experimental_panelTabs: { selectedKey:blank ? null : "tab-A", open:!!open, tabs:blank ? [] : [
       { key:"tab-A", title:"Info", detail:{ kind:"info" }, status:null, closable:false },
@@ -65,21 +77,24 @@ async function setup({ role = "primary", id = "current", other, duplicate, stale
     timelineViewport: { visibleMessageIds:["m12"], atLatest:true },
   });
   const query = within(view.container);
-  const click = (name: RegExp) => fireEvent.click(query.getByRole("button",{name}));
-  return { view, query, selectTab, close, closeTab, click };
+  const click = (name?: RegExp) => {
+    fireEvent.click(query.getByRole("button",{name:"Chat tools"}));
+    if (name) fireEvent.click(screen.getByRole("button",{name}));
+  };
+  return { view, query, selectTab, close, closeTab, click, preview };
 }
-const tabs = /Right panel tabs/;
-const jump = /Jump to message/;
+const tabs = /Panel tabs/;
+const jump = /Messages/;
 
 it("remains absent on desktop and unmounts on pointer change without altering the native draft", async () => {
   const touch = pointer(false);
   const { query, view } = await setup();
   const send = query.getByText("Send");
-  expect(query.queryByRole("button",{name:tabs})).toBeNull();
+  expect(query.queryByRole("button",{name:"Chat tools"})).toBeNull();
   touch(true);
-  expect(query.getByRole("button",{name:tabs}).getAttribute("type")).toBe("button");
+  expect(query.getByRole("button",{name:"Chat tools"}).getAttribute("type")).toBe("button");
   touch(false);
-  expect(query.queryByRole("button",{name:tabs})).toBeNull();
+  expect(query.queryByRole("button",{name:"Chat tools"})).toBeNull();
   expect(query.getByText("Send")).toBe(send);
   expect(view.composer.text).toBe(draft);
   expect(view.composer.attachmentCount).toBe(2);
@@ -99,13 +114,13 @@ it("adds a single desktop search shortcut only to a wide primary composer after 
   const settings = (await loadPluginApp(app)).settingsSections.find(s => s.id === "phone-spacing")!;
   renderSlot(settings, {});
   const choice = screen.getByRole("switch", {name:"Chat tools in desktop composer"});
-  const tool = {name:/Chat tools — search messages/};
+  const tool = {name:"Chat tools"};
   expect(screen.queryByRole("button", tool)).toBeNull();
   fireEvent.click(choice);
   expect(localStorage.getItem("superpowers/desktop-chat-tools")).toBe("on");
   expect(screen.getAllByRole("button", tool)).toHaveLength(1);
   fireEvent.click(wide.query.getByRole("button", tool));
-  expect(screen.getByRole("searchbox", {name:"Find a message preview"})).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("searchbox", {name:"Find a message preview"}));
   fireEvent.click(screen.getByRole("button", {name:/Panel tabs/}));
   fireEvent.click(screen.getByRole("button", {name:/Terminal/}));
   expect(wide.selectTab.mock.calls).toEqual([["tab-B"]]);
@@ -136,7 +151,10 @@ it("follows compact and voice transitions and removes itself on device opt-out",
   await waitFor(() => expect(form.querySelector(selector)).toBeNull());
   delete form.dataset.promptboxVoiceActive;
   await waitFor(() => expect(form.querySelector(selector)).toBeTruthy());
-  const key = "superpowers/phone-composer";
+  localStorage.setItem("superpowers/phone-composer", "off");
+  act(() => { window.dispatchEvent(new StorageEvent("storage",{key:"superpowers/phone-composer"})); });
+  expect(form.querySelector(selector)).toBeTruthy();
+  const key = "superpowers/phone-chat-tools";
   localStorage.setItem(key,"off");
   act(() => { window.dispatchEvent(new StorageEvent("storage", { key })); });
   expect(form.querySelector(selector)).toBeNull();
@@ -250,4 +268,187 @@ it("honours BB's CSS-only collapsed state and lets a blurred editor collapse", a
   click(tabs);
   expect(form.querySelector('[aria-haspopup][aria-expanded="true"]')).toBeNull();
   expect(form.querySelectorAll(controls)).toHaveLength(1);
+});
+
+it("presents six on-demand tools without requesting files, message history or connections on open", async () => {
+  pointer();
+  const rpc = vi.fn(), paths = vi.fn();
+  const { click,view } = await setup({ extras:true, paths, rpc });
+  expect(view.container.querySelectorAll("[data-tool]")).toHaveLength(1);
+  click();
+  expect(document.querySelectorAll("button[data-action]")).toHaveLength(6);
+  expect(view.sdkCalls).toEqual([]);
+  expect(paths).not.toHaveBeenCalled();
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("inserts an exact cross-project chat pill and keeps attachments",async()=>{
+  pointer();
+  const {click,view} = await setup({extras:true});
+  click(/Mention a chat/);
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"report"}});
+  expect(screen.queryByText("archived")).toBeNull();
+  expect(screen.queryByText("hidden")).toBeNull();
+  expect(screen.getByText(/Reports.*Pinned/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Weekly report"));
+  expect(view.composer.text).toBe(draft+" @thread:other ");
+  expect(view.composer.draft.mentions[0]).toMatchObject({kind:"thread",threadId:"other",projectId:"proj_a",
+    from:draft.length+1,to:draft.length+1+"@thread:other".length});
+  expect(view.composer.attachmentCount).toBe(2);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("uses BB file preview on the current environment only and rejects unsafe paths", async () => {
+  pointer();
+  const paths = vi.fn(async ({environmentId}) => ({paths:[
+    {kind:"file",path:environmentId?"src/app.tsx":"screens/home.png",name:environmentId?"app.tsx":"home.png"},
+    {kind:"file",path:"../private",name:"private"},
+  ],truncated:false}));
+  const { click,view,preview } = await setup({extras:true,paths});
+  click(/^Files/);
+  expect(await screen.findByText("home.png")).toBeTruthy();
+  expect(paths.mock.calls[0]?.[0]).toMatchObject({threadId:"current",limit:30,includeDirectories:false});
+  expect(screen.queryByText("private")).toBeNull();
+  fireEvent.click(screen.getByText("Workspace"));
+  expect(screen.queryByText("home.png")).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"Preview src/app.tsx"}));
+  expect(paths.mock.calls[1]?.[0]).toMatchObject({environmentId:"worktree",folders:"main",includeFiles:true});
+  expect(preview).toHaveBeenCalledWith({target:{kind:"workspace",path:"src/app.tsx",environmentId:"worktree"},location:null});
+  expect(view.composer.text).toBe(draft);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("inserts an attachment reference without reading or uploading it", async () => {
+  pointer();
+  const paths = vi.fn(async () => ({paths:[{kind:"file",path:"folder/a.md",name:"a.md"}],truncated:false}));
+  const {click,view,preview} = await setup({extras:true,paths});
+  click(/^Files/);
+  fireEvent.click(await screen.findByRole("button",{name:"Mention folder/a.md"}));
+  expect(view.composer.draft.mentions[0]).toMatchObject({kind:"path",path:"folder/a.md",source:"thread-storage",entryKind:"file"});
+  expect(view.composer.attachmentCount).toBe(2);
+  expect(preview).not.toHaveBeenCalled();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it.each(["../other","dir/../x","\\\\machine","/root/b","C:/Windows","a//b","a\u0000b"])("rejects a nonrelative or unsafe file %j",path=>{
+  expect(safeFile({path,name:"test"})).toBe(false);
+});
+
+it("drops a late file response on a pane change",async()=>{
+  pointer();
+  let finish!: (data: unknown)=>void;
+  const paths=vi.fn((_args: {signal: AbortSignal})=>new Promise(resolve=>{finish=resolve;}));
+  const {click,view}=await setup({extras:true,paths});
+  click(/^Files/);
+  await waitFor(()=>expect(paths).toHaveBeenCalledOnce());
+  const signal=paths.mock.calls[0]![0]!.signal;
+  await view.setComposerScope({kind:"thread",threadId:"other",projectId:"project",environmentId:"worktree"});
+  expect(signal.aborted).toBe(true);
+  await act(async()=>finish({paths:[{kind:"file",name:"stale",path:"stale"}]}));
+  expect(screen.queryByText("stale")).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("keeps voice input editable, asks before inserting and never sends",async()=>{
+  pointer();
+  const { click,view }=await setup();
+  click(/^Voice note/);
+  const input=screen.getByRole("textbox",{name:"Voice note"});
+  expect(screen.getByText("Add to draft").hasAttribute("disabled")).toBe(true);
+  fireEvent.change(input,{target:{value:"Another idea"}});
+  expect(view.composer.text).toBe(draft);
+  fireEvent.click(screen.getByRole("button",{name:"Back to Chat tools"}));
+  fireEvent.click(screen.getByText("Voice note"));
+  expect(screen.getByDisplayValue("Another idea")).toBeTruthy();
+  fireEvent.click(screen.getByText("Add to draft"));
+  expect(view.composer.text).toBe(draft+"\n\nAnother idea");
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("only appends the selected brief",async()=>{
+  pointer();
+  const {click,view}=await setup();
+  click(/^Inline brief/);
+  fireEvent.click(screen.getByText("Review the work"));
+  expect(view.composer.text.startsWith(draft+"\n\nReview this chat")).toBe(true);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("shows Gateway access separately from provider configuration and retries wrong-owner results",async()=>{
+  pointer();
+  const data={threadId:"current",projectId:"project",gateway:true,provider:"ok",truncated:false,
+    apps:[{name:"Reports",source:"gateway",on:false},{name:"Billing",source:"codex-config",on:null}]};
+  const rpc=vi.fn().mockResolvedValueOnce({...data,threadId:"other"}).mockResolvedValueOnce(data);
+  const {click,view}=await setup({extras:true,rpc});
+  click(/^MCP connections/);
+  expect(await screen.findByText("Connections unavailable.")).toBeTruthy();
+  expect(screen.queryByText("Billing")).toBeNull();
+  fireEvent.click(screen.getByText("Refresh"));
+  expect(await screen.findByText("Configured")).toBeTruthy();
+  expect(screen.getByText("Off")).toBeTruthy();
+  expect(rpc.mock.calls[0]![0]).toMatchObject({threadId:"current",projectId:"project"});
+  expect(view.composer.text).toBe(draft);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("rejects any draft whose editor, thread, project or environment has changed",()=>{
+  const owner={kind:"thread" as const,key:"a",threadId:"t",environmentId:"env",projectId:"p"};
+  const insert=vi.fn();
+  for(const change of [{key:"b"},{threadId:"other"},{projectId:"other"},{environmentId:"other"},{kind:"queued-message"}]){
+    const editor={...owner,...change};
+    expect(appendToDraft({key:editor.key,scope:editor,insert} as never,owner,"test")).toBe(false);
+  }
+  expect(insert).not.toHaveBeenCalled();
+});
+
+it("drafts an MCP result card request without copying server data, calling tools or submitting", async () => {
+  pointer();
+  const rpc = vi.fn().mockResolvedValue({threadId:"current",projectId:"project",gateway:true,
+    provider:"ok",truncated:false,apps:[{name:"Private connection",source:"gateway",on:true}]});
+  const {click,view} = await setup({extras:true,rpc});
+  click(/^MCP connections/);
+  expect(await screen.findByText("On for this chat")).toBeTruthy();
+  fireEvent.click(screen.getByText("Visualize last result"));
+  expect(view.composer.text.startsWith(draft+"\n\nShow the latest MCP tool result")).toBe(true);
+  expect(view.composer.text).toContain("Gen UI card");
+  expect(view.composer.text).not.toContain("Private connection");
+  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("keeps app discovery on demand and drafts only the chosen server and view", async () => {
+  pointer();
+  const rpc = vi.fn().mockResolvedValue({threadId:"current",projectId:"project",gateway:true,
+    provider:"ok",truncated:false,apps:[{name:"charts",source:"gateway",on:true},{name:"notes",source:"gateway",on:false}]});
+  const sent:string[]=[];
+  vi.stubGlobal("fetch",vi.fn(async (_:string,request:RequestInit)=>{
+    const op=JSON.parse(String(request.body));
+    expect(op.connection).toBe("charts");
+    sent.push(op.action);
+    return {ok:true,json:async()=>({apps:["summary"],host:"example.org",token:"e".repeat(64)})};
+  }));
+  const {click,view} = await setup({extras:true,rpc});
+  click(/^MCP connections/);
+  fireEvent.click(await screen.findByText("Interactive MCP apps"));
+  const choice = await screen.findByText("Check for apps · charts");
+  expect(sent).toEqual([]);
+  expect(screen.queryByText("Check for apps · notes")).toBeNull();
+  fireEvent.click(choice);
+  fireEvent.click(await screen.findByText("Ask in chat"));
+  expect(view.composer.text).toContain('::mcp-app{server="charts" tool="summary"}');
+  expect(view.composer.text).not.toContain("e".repeat(64));
+  expect(view.composer.submits).toEqual([]);
+  expect(sent).toEqual(["discover","close"]);
+});
+
+it("drafts an offline list request even with no gateway",async()=>{
+  pointer();
+  const rpc=vi.fn().mockRejectedValue(new Error("Unavailable"));
+  const {click,view}=await setup({extras:true,rpc});
+  click(/^MCP connections/);
+  fireEvent.click(await screen.findByText("Make a searchable list"));
+  expect(view.composer.text).toContain("mcp-result JSON code fence");
+  expect(view.composer.text).toContain("Don’t call tools");
+  expect(view.composer.submits).toEqual([]);
 });

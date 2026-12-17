@@ -1,5 +1,5 @@
 import { usePickerNavigation } from "@/hooks/use-picker-navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
 import {
   experimental_ProviderIcon as ProviderIcon, experimental_useProviders,
   type PluginSidebarThread, useSdk,
@@ -8,22 +8,55 @@ import { normalizeSearch, titleSearchScore } from "@/lib/search";
 import { Input } from "./ui/input";
 import { sessionIds } from "@/lib/provider-sessions";
 import { laneOf } from "@/lib/status";
+import { reasonFor, isDecision } from "@/lib/chat-activity";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 import { Icon } from "./ui/icon";
 
 function activity(row: PluginSidebarThread) {
-  const lane = laneOf(row);
-  if (row.status === "error" || row.queuedWork === "failed" || row.indicator === "unread-error") return "Error";
-  if (lane === "attention") return "Needs you";
-  if (row.queuedWork !== "none") return "Queued";
-  if (lane === "working") return "Working";
-  if (lane === "done") return "Finished";
+  const reason = reasonFor(row);
+  if (reason === "reply") return "Needs you";
+  if (reason === "failed") return "Error";
+  if (reason === "queued") return "Queued";
+  if (reason === "working") return "Working";
+  if (reason === "unread") return row.indicator === "unread-success" ? "Finished" : "Unread";
   if (row.indicator === "draft") return "Draft";
   return row.status === "pending" ? "Not started" : "Idle";
 }
 
+function priority(row: PluginSidebarThread) {
+  const state = reasonFor(row);
+  return state === "reply" ? 0 : state === "failed" ? 1 : state === "working" ? 2 : state === "queued" ? 3 : 4;
+}
+
+// Recompute against this pane only. BB's compact drawer handles narrow screens.
+function useAnchor(anchor?: HTMLElement | null) {
+  const [placement, setPlacement] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!anchor) { setPlacement(undefined); return; }
+    const measure = () => {
+      const { bottom, right } = anchor.getBoundingClientRect();
+      const width = Math.min(380, Math.max(306, 20 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)));
+      if (!anchor.isConnected || !bottom || innerWidth < 768 || innerHeight - bottom < 245) {
+        setPlacement(undefined);
+        return;
+      }
+      setPlacement({
+        width, top: bottom + 4, left: Math.min(innerWidth - width - 12, Math.max(12, right - width)),
+        maxHeight: Math.min(600, innerHeight - bottom - 20), translate: "none", transform: "none",
+      });
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(anchor);
+    window.addEventListener("resize", measure);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); };
+  }, [anchor]);
+  return placement;
+}
+
 /** Only the saved main ID is needed in addition to BB’s live sidebar snapshot. */
-export function ChildBrowser({ rootId, rootTitle, rows, current, close, restoreFocus, go, onReview, onParent, onSessions }: {
+export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, restoreFocus, go, onReview, onParent, onSessions }: {
+  anchor?: HTMLElement | null;
   onParent?: () => void;
   onSessions?: () => void;
   onReview?: () => void;
@@ -36,6 +69,7 @@ export function ChildBrowser({ rootId, rootTitle, rows, current, close, restoreF
   go: (row: PluginSidebarThread, split: boolean) => void;
 }) {
   const sdk = useSdk();
+  const placement = useAnchor(anchor);
   const { providers } = experimental_useProviders();
   const [query, setQuery] = useState("");
   const [main, setMain] = useState<string | null>(null);
@@ -53,12 +87,12 @@ export function ChildBrowser({ rootId, rootTitle, rows, current, close, restoreF
     if (!find) return true;
     const name = providers.find(p => p.id === row.providerId)?.displayName;
     return titleSearchScore([row.displayTitle, row.providerId, name, activity(row), isMain(row) ? "Main" : ""].join(" "), find) > 0;
-  }).sort((a, b) => Number(isMain(b)) - Number(isMain(a)));
+  }).sort((a, b) => Number(isMain(b)) - Number(isMain(a)) || priority(a) - priority(b));
   const picker = usePickerNavigation<HTMLElement>("a", query, setQuery, split => {
     if (ordered[0]) go(ordered[0], split);
   });
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
-    <DialogContent className="sp-children-dialog gap-0 p-0"
+    <DialogContent className="sp-children-dialog sp-family-dialog gap-0 p-0" data-anchored={!!placement || undefined} style={placement}
       onEscapeKeyDown={picker.clear}
       onCloseAutoFocus={event => event.preventDefault()} onAfterCloseAutoFocus={restoreFocus}>
       <DialogHeader className="sp-duo-child-heading gap-1 border-b border-border px-4 pb-3 pt-4">
@@ -80,7 +114,7 @@ export function ChildBrowser({ rootId, rootTitle, rows, current, close, restoreF
           const provider = providers.find(p => p.id === row.providerId);
           const state = activity(row);
           return <a key={row.id} href={row.href} aria-current={current === row.id ? "page" : undefined}
-            className="sp-child-link" data-lane={laneOf(row) ?? undefined}
+            className="sp-child-link" data-lane={isDecision(reasonFor(row)) ? "attention" : laneOf(row) ?? undefined}
             onClick={e => {
               if (e.button !== 0 || e.shiftKey || e.altKey) return;
               e.preventDefault();

@@ -16,7 +16,8 @@ function localActions(header: Element | null) {
 
 export function useHeaderActions(visible: boolean, twoButtons: boolean) {
   const touch = useTouchLayout();
-  const enabled = touch && visible;
+  const enabled = visible;
+  const [wide, setWide] = useState(false);
   const marker = useRef<HTMLSpanElement>(null);
   const [target, setTarget] = useState<HTMLElement | null>(null);
 
@@ -44,8 +45,13 @@ export function useHeaderActions(visible: boolean, twoButtons: boolean) {
       const rem = parseFloat(getComputedStyle(actions.ownerDocument.documentElement).fontSize) || 16;
       if (chip) measured = (chip.firstElementChild ?? chip).getBoundingClientRect().width + rem * .25;
       const reserved = Math.max(measured, twoButtons ? 100 : 64, (twoButtons ? 6 : 4.25) * rem);
-      const fits = chip ? free >= 84 : free >= 96 + reserved;
-      setTarget(fits ? actions : null);
+      // Add the current chip width back before choosing the next size.
+      // Otherwise the label itself can make the available width oscillate.
+      const available = free + (chip ? measured : 0);
+      const roomy = available >= Math.max(410, 25 * rem);
+      const fits = chip ? free >= (touch ? 84 : 148) : free >= (touch ? 96 : 164) + reserved;
+      setWide(roomy);
+      setTarget(fits && (touch || roomy) ? actions : null);
     };
 
     const resize = new ResizeObserver(measure);
@@ -74,7 +80,7 @@ export function useHeaderActions(visible: boolean, twoButtons: boolean) {
       observer.disconnect();
       resize.disconnect();
     };
-  }, [enabled, twoButtons]);
+  }, [enabled, twoButtons, touch]);
 
-  return { marker, enabled, target: enabled ? target : null };
+  return { marker, enabled, wide: wide && enabled, target: enabled ? target : null };
 }

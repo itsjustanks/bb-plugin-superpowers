@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHeaderActions } from "@/hooks/use-header-actions";
 import { usePortalScopeProps } from "@/lib/portal-scope";
-import { laneOf } from "@/lib/status";
+import { beforeOpen } from "@/lib/visits";
+import { reasonFor, isDecision } from "@/lib/chat-activity";
 import { experimental_useSidebarThreads, useBbNavigate, useSdk, useSettings } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { SessionBrowser } from "./session-browser";
@@ -48,7 +49,7 @@ function Header({ threadId, projectId }: Location) {
   const siblings = ancestor && !count && current && !earlier(current) ? directChildren(ancestor, projected).filter(t => !earlier(t)) : [];
   const visible = status !== "error" && !!(count || ancestor || sessions.length);
   const browse = count > 0 || siblings.length > 1;
-  const { marker, enabled, target } = useHeaderActions(visible, !browse && !!ancestor && sessions.length > 0);
+  const { marker, enabled, target, wide } = useHeaderActions(visible, !browse && !!ancestor && sessions.length > 0);
   const scope = usePortalScopeProps();
   const controls = useRef<HTMLDivElement>(null);
   const inline = target !== null;
@@ -75,26 +76,30 @@ function Header({ threadId, projectId }: Location) {
   };
   const inBrowser = inline && browse;
   const related = count ? children : siblings;
-  const waiting = inBrowser && related.some(item => laneOf(item) === "attention");
-  const working = inBrowser && !waiting && related.some(item => laneOf(item) === "working");
+  const waiting = related.filter(item => isDecision(reasonFor(item))).length;
+  const working = !waiting && related.some(item => reasonFor(item) === "working");
   const number = related.length;
-  const statusText = waiting ? ", needs you" : working ? ", working" : "";
+  const statusText = waiting ? `, ${waiting} needs you` : working ? ", working" : "";
   const badge = inBrowser && <span className="sp-family">
     <Icon name="GitBranch" className="size-3.5" />
-    {number}{(waiting || working) && <i aria-hidden data-waiting={waiting || undefined} />}
+    {number}{wide && (count ? count === 1 ? " child" : " children" : " threads")}
+    {!!waiting && <span className="sp-family-wait"><i aria-hidden data-waiting />{wide && `${waiting} needs you`}</span>}
+    {working && <i aria-hidden />}
+    {wide && <Icon name="ChevronDown" className="size-3.5" />}
   </span>;
   const group = panel === "siblings" ? ancestor : current;
   const go = (id: string, split: boolean) => {
     if (id === threadId) { close(); return; }
     opener.current = null;
     setPanel(null);
+    beforeOpen(threads.find(t => t.id === id));
     navigate.toThread(id, { split });
   };
   const buttons = (
-    <div ref={controls} className="sp-child-bar" data-inline={inline || undefined}>
+    <div ref={controls} className="sp-child-bar" data-inline={inline || undefined} data-wide={inline && wide || undefined}>
       {ancestor && !inBrowser && <button className="sp-return-parent" type="button"
         title={ancestor.displayTitle} aria-label={"Back to parent · " + ancestor.displayTitle}
-        onClick={() => navigate.toThread(ancestor.id)}>
+        onClick={() => go(ancestor.id, false)}>
         <Icon name="ChevronLeft" className="size-4 shrink-0" /><span className="truncate">{ancestor.displayTitle}</span>
       </button>}
       {!!sessions.length && !inBrowser && <button type="button" className="sp-sessions-button"
@@ -106,7 +111,9 @@ function Header({ threadId, projectId }: Location) {
         <button type="button" className="sp-browse-children" aria-haspopup="dialog" aria-expanded={panel === "children"}
           aria-label={inline ? count + (count === 1 ? " child" : " children") + statusText : undefined}
           onClick={e => launch(e.currentTarget, "children")}>
-          {badge || <><Icon name="GitBranch" className="size-3.5" />{count} {count === 1 ? "child" : "children"}<Icon name="ChevronDown" className="size-3.5" /></>}
+          {badge || <><Icon name="GitBranch" className="size-3.5" />{count} {count === 1 ? "child" : "children"}
+            {!!waiting && <span className="sp-wait-dot" aria-label={`${waiting} needs you`} />}
+            <Icon name="ChevronDown" className="size-3.5" /></>}
         </button>
         {!!native.length && !inline && <button className="sp-review-children" type="button" aria-label={label} title={label}
           aria-haspopup="dialog" aria-expanded={panel === "archive"} onClick={e => launch(e.currentTarget, "archive")}>
@@ -127,6 +134,7 @@ function Header({ threadId, projectId }: Location) {
         {buttons}
       </div>, target) : buttons}
     {(panel === "children" || panel === "siblings") && <ChildBrowser
+      anchor={inline && wide ? controls.current : null}
       key={group?.id ?? threadId} rootId={group?.id ?? threadId} rootTitle={group?.displayTitle || "Parent chat"}
       rows={status === "error" ? [] : panel === "siblings" ? siblings : children} current={threadId}
       onSessions={inline && sessions.length ? () => setPanel("sessions") : undefined}

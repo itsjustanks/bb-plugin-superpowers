@@ -3,6 +3,7 @@
 // syncs across devices: the colour picked for each project, the folders, the
 // icons picked for chats, and the quick buttons on a row.
 import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
+import { companionReads } from "./lib/companion-data";
 import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
@@ -29,6 +30,7 @@ import {
   type ProjectColorMap,
 } from "./lib/rpc";
 import { sanitizeRowActions } from "./lib/row-actions";
+import { registerApps } from "./lib/mcp-apps/server";
 import { FOLDER_LAYOUT_LABELS, PHONE_LAYOUT_LABELS, SETTINGS } from "./lib/settings";
 
 const COLORS_KEY = "project-colors";
@@ -39,6 +41,7 @@ const CHAT_ICONS_KEY = "chat-icons";
 const IMAGE_PREFIX = "folder-image:";
 
 export default function plugin(bb: BbPluginApi) {
+  registerApps(bb);
   const settings = bb.settings.define(SETTINGS);
 
   const readColors = async (key: string): Promise<ProjectColorMap> => {
@@ -176,9 +179,13 @@ export default function plugin(bb: BbPluginApi) {
     if (value.trim() && (!ids.length || ids.some(id => !validPin.test(id)))) return null;
     return ids;
   }
-  const assistants = createAssistantStore(bb, async () => inboxIds((await settings.get()).assistantThreadId));
+  let suggestViews: boolean | undefined;
+  const assistants = createAssistantStore(
+    bb, async () => inboxIds((await settings.get()).assistantThreadId), () => suggestViews === true,
+  );
   // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {
+    suggestViews = next.preferMcpViews === true;
     if (next.assistantThreadId !== prev.assistantThreadId) {
       assistants.syncInboxPins(inboxIds(next.assistantThreadId));
     }
@@ -250,6 +257,7 @@ export default function plugin(bb: BbPluginApi) {
   });
   bb.rpc.register(rpcContract, {
     ...assistants.handlers,
+    ...companionReads(bb.sdk),
     user_mcp_servers: ({ hostId }) => userMcpServers(bb.sdk, hostId),
     assistant_get: readAssistant,
     assistant_profiles: readProfiles,
@@ -292,5 +300,9 @@ export default function plugin(bb: BbPluginApi) {
     thread_colors_set: ({ threadId, color }) =>
       pickColor({ key: THREAD_COLORS_KEY, channel: THREAD_COLORS_CHANNEL, max: MAX_THREAD_COLORS }, threadId, color),
   });
-  return assistants.ready;
+  // A settings event received during activation wins over the initial read.
+  const preferences = bb.agents && settings.get().then(values => {
+    suggestViews ??= values.preferMcpViews === true;
+  }).catch(() => { suggestViews ??= false; });
+  return Promise.all([assistants.ready,preferences]).then(() => undefined);
 }

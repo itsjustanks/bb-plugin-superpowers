@@ -5,11 +5,11 @@ import { NOTES_LIMIT, routeKey, type Source } from "./assistant-rules";
 
 type Sdk = BbPluginApi["sdk"];
 type Row = Awaited<ReturnType<Sdk["threads"]["list"]>>[number];
-export async function visibleThreads(sdk: Sdk, ids: string[]) {
+export async function visibleThreads(sdk: Sdk, ids: string[], view: "bot" | "chat" = "bot") {
   if (!ids.length) return new Map<string, Row>();
   const rows = await sdk.threads.list({ threadIds: ids, archived: false, includeHidden: false, limit: ids.length });
   return new Map(rows.filter(t => ids.includes(t.id) && t.visibility === "visible" &&
-    t.archivedAt === null && t.deletedAt === null && !t.lifecycleOwnerThreadId).map(t => [t.id, t]));
+    t.archivedAt === null && t.deletedAt === null && (view === "chat" || !t.lifecycleOwnerThreadId)).map(t => [t.id, t]));
 }
 
 export async function assistantTarget(sdk: Sdk, threadId: string) {

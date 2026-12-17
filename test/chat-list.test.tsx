@@ -8,6 +8,8 @@ import app from "../app";
 import { NOW, project, thread } from "./fixtures";
 
 beforeAll(() => {
+  // Exercise the original always-visible search and tab layout. The focused list has its own suite.
+  localStorage.setItem("superpowers/focus-tabs", "off");
   // jsdom has no IntersectionObserver; paging is not under test here.
   globalThis.IntersectionObserver ??= class {
     observe() {}

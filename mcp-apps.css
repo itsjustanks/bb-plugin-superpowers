@@ -1,0 +1,315 @@
+/* All app UI stays inside these message and Chat tools surfaces. */
+.sp-app-block,
+.sp-app-view,
+.sp-app-choice,
+.sp-app-explore {
+  box-sizing: border-box;
+  color: var(--foreground);
+  font-size: max(13px, 0.875rem);
+  line-height: 1.45;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sp-app-block,
+.sp-app-view,
+.sp-app-choice {
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--background);
+  overflow: hidden;
+  margin-block: 0.5rem;
+}
+.sp-app-block > :is(.sp-app-choice, .sp-app-view) {
+  border: none;
+  margin: 0;
+}
+.sp-app-block > details {
+  padding-inline: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+.sp-app-view .sp-app-heading,
+.sp-app-choice,
+.sp-app-input,
+.sp-app-review {
+  padding: 0.75rem 0.875rem;
+}
+.sp-app-view .sp-app-heading {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.sp-app-view .sp-app-heading span {
+  min-width: 0;
+}
+.sp-app-view .sp-app-heading strong,
+.sp-app-view .sp-app-heading small {
+  display: block;
+}
+.sp-app-view .sp-app-heading small {
+  color: var(--muted-foreground);
+}
+.sp-app-view iframe {
+  display: block;
+  width: 100%;
+  max-height: max(12rem, 64dvh);
+  background: white;
+  border: none;
+}
+.sp-app-view iframe[inert] {
+  pointer-events: none;
+  opacity: 0.6;
+}
+:is(.sp-app-view, .sp-app-choice, .sp-app-explore) p {
+  margin: 0.375rem 0;
+  color: var(--muted-foreground);
+  line-height: 1.45;
+  font-size: max(12.5px, 0.8125rem);
+}
+.sp-app-view > p {
+  padding: 0.375rem 0.875rem;
+}
+:is(.sp-app-view, .sp-app-choice) button,
+.sp-app-review a,
+:is(.sp-app-block, .sp-app-explore, .sp-app-input, .sp-app-data) summary {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.625rem;
+  max-width: 100%;
+  font-weight: 530;
+  color: var(--foreground);
+  font-size: max(13px, 0.8125rem);
+  border-radius: 0.5625rem;
+  cursor: pointer;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.sp-app-view > button {
+  margin: 0.25rem 0.5rem;
+}
+:is(.sp-app-view, .sp-app-choice) button,
+.sp-app-review a {
+  background: var(--secondary, var(--muted));
+}
+.sp-app-choice > button {
+  margin: 0.1875rem 0.25rem 0.1875rem 0;
+}
+.sp-app-view .sp-app-heading button {
+  flex: none;
+}
+:is(.sp-app-view, .sp-app-choice) button:hover:not(:disabled),
+.sp-app-review a:hover {
+  background: var(--accent);
+}
+:is(.sp-app-view, .sp-app-choice) button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+:is(.sp-app-block, .sp-app-explore, .sp-app-view, .sp-app-choice) :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.sp-app-block > details > summary {
+  color: var(--muted-foreground);
+  padding-left: 0;
+}
+.sp-app-explore > summary {
+  padding-inline-start: 0;
+}
+.sp-app-review {
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.sp-app-review pre,
+.sp-app-input pre,
+.sp-app-data pre,
+.sp-app-input textarea {
+  display: block;
+  padding: 0.625rem;
+  margin: 0.5rem 0;
+  width: 100%;
+  max-height: 12rem;
+  font-size: 0.8125rem;
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.sp-app-review a,
+.sp-app-review button:first-of-type:not(:last-child),
+.sp-app-input button {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 0.5rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sp-app-input textarea {
+  font-family: var(--font-mono, monospace);
+  font-size: 1rem;
+}
+@media (pointer: coarse) {
+  :is(.sp-app-view, .sp-app-choice) button,
+  .sp-app-review a,
+  :is(.sp-app-block, .sp-app-explore, .sp-app-input, .sp-app-data) summary {
+    min-height: 44px;
+  }
+}
+
+.sp-app-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.375rem 0;
+}
+.sp-app-option button {
+  min-width: 0;
+}
+.sp-app-option button + button {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.sp-mcp-results {
+  container-type: inline-size;
+  --summary-gutter: clamp(10px, 0.875rem, 18px);
+}
+.sp-mcp-results .sp-results-heading,
+.sp-result-search,
+.sp-mcp-results li > :is(div, button) {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.625rem var(--summary-gutter);
+  text-align: start;
+  color: var(--foreground);
+}
+.sp-mcp-results .sp-results-heading > div,
+.sp-mcp-results li span {
+  flex: 1;
+  min-width: 0;
+}
+.sp-mcp-results :is(strong, small) {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sp-mcp-results .sp-results-heading strong {
+  font-size: max(15px, 1rem);
+  font-weight: 620;
+}
+.sp-mcp-results small {
+  color: var(--muted-foreground);
+  font-size: max(12px, 0.796875rem);
+}
+.sp-mcp-results li strong {
+  font-weight: 535;
+}
+.sp-mcp-results .sp-results-heading > span,
+.sp-mcp-results li em {
+  max-width: 34%;
+  white-space: normal;
+  font-size: max(12px, 0.75rem);
+  color: var(--foreground);
+  background: var(--muted);
+  font-style: normal;
+  font-weight: 500;
+  border-radius: 0.5rem;
+  padding: 0.2rem 0.45rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sp-mcp-results .sp-result-search {
+  width: calc(100% - 2 * var(--summary-gutter));
+  margin: 0 var(--summary-gutter) 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6875rem;
+  color: var(--muted-foreground);
+  padding-block: 0.375rem;
+  cursor: text;
+}
+.sp-mcp-results svg {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+.sp-mcp-results button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.sp-result-search input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  background: transparent;
+  color: var(--foreground);
+  border: none;
+  outline: none;
+}
+.sp-mcp-results label:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+}
+.sp-mcp-results ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.sp-mcp-results li {
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.sp-mcp-results p {
+  margin: 0;
+  color: var(--muted-foreground);
+  padding: 0 var(--summary-gutter) 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sp-mcp-results button {
+  cursor: pointer;
+}
+.sp-mcp-results button:hover {
+  background: var(--accent);
+}
+.sp-mcp-results li:has(button[aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--muted) 48%, transparent);
+}
+.sp-more-results {
+  width: 100%;
+  border-top: 1px solid var(--border);
+  min-height: 44px;
+  font-weight: 550;
+}
+@media (pointer: coarse) {
+  .sp-result-search input {
+    font-size: max(16px, 1rem);
+  }
+}
+@container (max-width: 17rem) {
+  .sp-mcp-results li > :is(div, button) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.375rem;
+  }
+  .sp-mcp-results li em {
+    max-width: 100%;
+    width: fit-content;
+    grid-column: 1;
+  }
+  .sp-mcp-results li svg {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

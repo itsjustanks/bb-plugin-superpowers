@@ -25,8 +25,10 @@ import { earlier, sessionOf } from "@/lib/provider-sessions";
 import { defaultProfile, shortcutIds, type AssistantProfile } from "@/lib/assistant";
 import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
-import { statusMessage } from "@/lib/status";
-import { formatChatTime } from "@/lib/time";
+import { laneOf, statusMessage } from "@/lib/status";
+import { BotTray } from "./bot-home";
+import { reasonFor } from "@/lib/chat-activity";
+import { formatChatTime, shortChatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useChat } from "./chat-context";
 import { useChatIcons } from "./chat-icons";
@@ -39,7 +41,7 @@ import { toActionTarget } from "./thread-actions";
 
 export type ProviderSummary = ReturnType<typeof experimental_useProviders>["providers"][number];
 
-function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; profile?: AssistantProfile }) {
+export function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; profile?: AssistantProfile }) {
   const { avatar, assistantThreadId } = useChat().settings;
   const color = useProjectColors().threadColorOf(row.thread, row.project?.id ?? null);
   const { iconOf } = useChatIcons();
@@ -82,7 +84,9 @@ function StatusBadge({ row, active, short = false }: { row: Chat; active: boolea
   if (lane === "working" || lane === "attention") {
     const [key, params] = statusMessage(thread, lane);
     const detail = t(key, params);
-    const label = t(lane === "working" ? "status.working" : "status.waiting");
+    const reason = reasonFor(thread);
+    const label = t(reason === "failed" ? "focus.failed" : reason === "queued" ? "focus.queued" :
+      lane === "working" ? "status.working" : "status.waiting");
     return (
       <span
         data-lane={lane}
@@ -94,7 +98,7 @@ function StatusBadge({ row, active, short = false }: { row: Chat; active: boolea
         ) : (
           <span className="chat-lane-dot size-1.5 shrink-0 rounded-full" aria-hidden="true" />
         )}
-        <span className="truncate">{lane === "working" && !short ? detail : label}</span>
+        <span className="truncate">{lane === "working" && !short && reason !== "queued" ? detail : label}</span>
         {row.busyChildren > 0 ? <span className="sp-busy-count shrink-0 tabular-nums">+{row.busyChildren}</span> : null}
       </span>
     );
@@ -135,12 +139,14 @@ function WhereLine({
   showProject,
   showHost,
   parentTitle,
+  simple,
 }: {
   row: Chat;
   provider: ProviderSummary | null;
   showProject: boolean;
   showHost: boolean;
   parentTitle?: string;
+  simple?: boolean;
 }) {
   const { t } = useChat().i18n;
   const { thread } = row;
@@ -150,6 +156,14 @@ function WhereLine({
   // The machine only tells something when there is more than one.
   const host = showHost ? (thread.host?.name ?? null) : null;
   const parts = (parentTitle ? [parentTitle, project, host] : [project, branch, host]).filter((part): part is string => part !== null && part !== "");
+  if (simple && parts.length) {
+    const full = [provider?.displayName ?? thread.providerId, ...parts].join(" · ");
+    const place = project || branch || host;
+    return <span className="sp-where min-w-0 flex-1 truncate" title={full}>
+      <span aria-hidden="true">{[place, host !== place && host].filter(Boolean).join(" · ")}</span>
+      <span className="sr-only">{full}</span>
+    </span>;
+  }
   return (
     <span className="flex min-w-0 flex-1 items-center gap-1 text-muted-foreground">
       <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
@@ -240,6 +254,8 @@ export function ChatRow({
   snippet,
   parentTitle,
   aliasMatch,
+  focused = false,
+  waiting,
   assistant,
   role,
   onRules,
@@ -260,7 +276,9 @@ export function ChatRow({
   snippet?: MessageMatch;
   parentTitle?: string;
   aliasMatch?: AssistantProfile;
-  assistant?: { profile: AssistantProfile; touch: boolean; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
+  focused?: boolean;
+  waiting?: boolean;
+  assistant?: { tray?: { count: number; open: (button: HTMLButtonElement) => void }; profile: AssistantProfile; touch: boolean; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
   subThreads?: { count: number; bots: number; activity: boolean; expanded: boolean; onToggle: () => void } | null;
@@ -269,6 +287,9 @@ export function ChatRow({
   const { settings, i18n } = useChat();
   const { t } = i18n;
   const { thread } = row;
+  const ownLane = thread.status === "error" ? "attention" : laneOf(thread);
+  const display = focused ? { ...row, busyChildren: 0,
+    lane: ownLane ?? (!waiting && !subThreads?.expanded && row.lane === "working" ? "working" : null) } : row;
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const stamp = shortcut !== null ? (
@@ -276,8 +297,8 @@ export function ChatRow({
       {shortcut.label}
     </kbd>
   ) : (
-    <span className="sp-chat-time shrink-0 text-[11px] tabular-nums text-muted-foreground">
-      {formatChatTime(row.activityAt, now, i18n)}
+    <span title={focused && row.activityAt ? new Date(row.activityAt).toLocaleString(i18n.locale) : undefined} className="sp-chat-time shrink-0 text-[11px] tabular-nums text-muted-foreground">
+      {(focused ? shortChatTime : formatChatTime)(row.activityAt, now, i18n)}
     </span>
   );
   const item = useRef<HTMLLIElement>(null);
@@ -317,8 +338,8 @@ export function ChatRow({
       <SubThreadToggle mixed={!!sessions} {...subThreads} />
     );
 
-  const picture = <Avatar row={row} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />;
-  const portrait = assistant?.count ? <span className="sp-inbox-avatar">
+  const picture = <Avatar row={display} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />;
+  const portrait = assistant?.count && !assistant.tray ? <span className="sp-inbox-avatar">
     {picture}
     <span className="sp-inbox-badge" aria-hidden="true" title="Pending inbox events">{assistant.count}</span>
   </span> : picture;
@@ -401,12 +422,12 @@ export function ChatRow({
               <>
                 {title}
                 <span className="sp-compact-info flex shrink-0 items-center gap-1.5 text-[11px]"
-                  data-urgent={row.lane === "attention" || row.lane === "working" || undefined}
+                  data-urgent={display.lane === "attention" || display.lane === "working" || undefined}
                 >
                   {sessions && <span title={providerName} className="sp-provider">
                     <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
                   </span>}
-                  <StatusBadge row={row} active={active} short />
+                  <StatusBadge row={display} active={active} short />
                   {muted}
                   {thread.isPinned ? (
                     <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
@@ -425,20 +446,21 @@ export function ChatRow({
                       <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                     ) : null}
                   </span>
-                  {stamp}
+                  {focused && !shortcut && (subThreads || thread.isPinned) ?
+                    <span className="sr-only">{stamp}</span> : stamp}
                 </span>
                 <span className="sp-location mt-1 flex h-4 items-center gap-1.5 text-[11.5px]">
-                  <StatusBadge row={row} active={active} />
+                  <StatusBadge row={display} active={active} short={focused} />
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
                   {details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
-                    <span className="sp-provider-caption" title={providerName}>
+                    <span className="sp-provider-caption" data-role-detail={agent && !details && !sessions || undefined} title={providerName}>
                       <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
                       <span className="truncate">{providerName}</span>
                       {sessions && !earlier(thread) && <span className="sp-previous-count">+{sessions.ids.length - 1} earlier</span>}
                     </span> :
                     <WhereLine row={row} provider={provider} showProject={showProject || details === "workspace"}
-                      showHost={showHost} parentTitle={parentTitle} />}
+                      showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />}
                   {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
                 </span>
                 {snippet !== undefined ? <Snippet match={snippet} /> : null}
@@ -448,6 +470,7 @@ export function ChatRow({
         </ChatMenu>
       )}
       {!renaming && toggle}
+      {!renaming && assistant?.tray && <BotTray {...assistant.tray} />}
       {!renaming && assistant && <BotCall
         key={JSON.stringify([thread.id, thread.providerId, thread.projectId, thread.environment?.id, assistant.route])}
         target={{ id: thread.id, providerId: thread.providerId, projectId: thread.projectId, environmentId: thread.environment?.id ?? null }}

@@ -16,7 +16,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 
-type View = "tabs" | "messages";
+import { ActionGrid, ExtraAction, type Tool as View } from "./chat-actions";
+import type { DraftOwner } from "@/lib/composer-action";
+
 const batch = 30;
 
 // Keep measurements scoped to the owning app composer. BB can request
@@ -90,11 +92,15 @@ export function DuoTools() {
 }
 
 function BoundTools({ desktop }: { desktop: boolean }) {
-  const { scope } = useComposer();
-  return scope.kind === "thread" ? <Tools key={scope.threadId} threadId={scope.threadId} desktop={desktop} /> : null;
+  const composer = useComposer();
+  const { scope, key } = composer;
+  if (scope.kind !== "thread") return null;
+  const owner = { ...scope, key };
+  return <Tools key={JSON.stringify([key, scope.threadId, scope.projectId, scope.environmentId])}
+    owner={owner} desktop={desktop} />;
 }
 
-function Tools({ threadId, desktop }: { threadId: string; desktop: boolean }) {
+function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
   const marker = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const buttons = useRef<HTMLSpanElement>(null);
@@ -124,77 +130,93 @@ function Tools({ threadId, desktop }: { threadId: string; desktop: boolean }) {
     setView(null);
     window.requestAnimationFrame(restore);
   };
-  function shortcut(id: View, name: string) {
-    return <button type="button" data-tool={id} title={name} aria-label={name} aria-haspopup="dialog"
+  function shortcut() {
+    return <button type="button" data-tool="tools" title="Chat tools" aria-label="Chat tools" aria-haspopup="dialog"
       // BB checks for an expanded menu before collapsing a blurred editor.
       // A dialog has its own focus and doesn't need aria-expanded. Touch
       // leaves the caret alone until the sheet takes focus.
       onPointerDown={e => { if (e.button === 0) e.preventDefault(); }}
       onClick={e => {
         trigger.current = e.detail === 0 ? e.currentTarget : null;
-        setView(id);
+        setView(desktop ? "messages" : "tools");
       }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {id === "tabs" ? <><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M14 4v16m3.5-11h.1m-.1 4h.1"/></> :
-          <><path d="M9 17H7l-4 4V6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2M7 8h5"/>
-            <circle cx="15.5" cy="14.5" r="4.5"/><path d="m19 18 3 3"/></>}
+        <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+        <rect x="3" y="14" width="7" height="7" rx="2"/><path d="M14 17.5h7m-3.5-3.5v7"/>
       </svg>
     </button>;
   }
   return <>
     <span hidden ref={marker} />
     {target && createPortal(
-      <span {...scope} data-sp-tools-root="" style={desktop ? { flex: "none", order: 99 } : undefined}>
+      <span {...scope} data-sp-tools-root="" style={{ flex: "none", order: 99 }}>
         <span ref={buttons} className="sp-duo-tools" data-desktop={desktop || undefined}>
-          {shortcut("messages", desktop ? "Chat tools — search messages and switch panel tabs" : "Jump to message")}
-          {!desktop && shortcut("tabs", "Right panel tabs and messages")}
+          {shortcut()}
         </span>
       </span>, target)}
-    {target && view && <ToolsDialog threadId={threadId} view={view} change={setView} desktop={desktop}
+    {target && view && <ToolsDialog owner={owner} view={view} change={setView} desktop={desktop}
       dismiss={close} leave={() => { trigger.current = null; setView(null); }} restore={restore} />}
   </>;
 }
 
-function ToolsDialog({ threadId, view, change, dismiss, leave, restore, desktop }: {
+function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop }: {
   desktop: boolean;
-  threadId: string; view: View; change: (next: View) => void;
+  owner: DraftOwner; view: View; change: (next: View) => void;
   dismiss: () => void; leave: () => void; restore: () => void;
 }) {
   const tabs = usePanelTabs();
   const dialog = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
+  const [voice, updateVoice] = useState("");
+  const from = useRef<View>("tools");
+  const extra = view !== "tools" && view !== "messages" && view !== "tabs";
   const choose = (next: View) => {
     if (view === next) return;
+    from.current = view;
     setQuery("");
     change(next);
   };
+  useLayoutEffect(() => {
+    const root = dialog.current;
+    if (!root) return;
+    const focus = extra ? '[data-return-tools]' : view === "tools" ?
+      '[data-action="' + from.current + '"]' : view === "messages" && desktop ?
+      'input[type="search"]' : '[aria-pressed="true"]';
+    root.querySelector<HTMLElement>(focus)?.focus({ preventScroll: true });
+  }, [desktop, extra, view]);
   return <Dialog open onOpenChange={open => { if (!open) dismiss(); }}>
     <DialogContent ref={dialog} hideCloseButton className="sp-children-dialog sp-duo-dialog gap-0 p-0"
       data-desktop={desktop || undefined}
       onOpenAutoFocus={event => {
-        const search = desktop && dialog.current?.querySelector<HTMLInputElement>('input[type="search"]');
-        if (search) { event.preventDefault(); search.focus(); }
+        const start = dialog.current?.querySelector<HTMLElement>(desktop && view === "messages"
+          ? 'input[type="search"]' : '[aria-pressed="true"]');
+        if (start) { event.preventDefault(); start.focus({preventScroll:true}); }
       }}
       onEscapeKeyDown={e => {
         if (e.isComposing) { e.preventDefault(); return; }
         if (query) { e.preventDefault(); setQuery(""); }
+        else if (extra) { e.preventDefault(); choose("tools"); }
       }} onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restore}>
       <button type="button" className="sp-duo-dismiss" aria-label="Close chat tools" onClick={dismiss}>
         <Icon name="X" className="size-4" />
       </button>
       <DialogHeader className="sp-duo-title">
         <DialogTitle>Chat tools</DialogTitle>
-        <DialogDescription className="sr-only">Switch between open tabs or jump to a message in this chat.</DialogDescription>
+        <DialogDescription className="sr-only">Find messages and files, switch panel tabs or add to this draft.</DialogDescription>
       </DialogHeader>
       <div className="sp-duo-segments" role="group" aria-label="Chat tools">
+        <button type="button" aria-pressed={view === "tools" || extra} onClick={() => choose("tools")}>Tools</button>
+        <button type="button" aria-pressed={view === "messages"} onClick={() => choose("messages")}>Messages</button>
         <button type="button" aria-pressed={view === "tabs"} onClick={() => choose("tabs")}>
           Panel tabs {tabs.tabs.length > 0 && <span>{tabs.tabs.length}</span>}
         </button>
-        <button type="button" aria-pressed={view === "messages"} onClick={() => choose("messages")}>Messages</button>
       </div>
       {view === "tabs" ? <Tabs state={tabs} leave={leave} /> :
-        <Messages threadId={threadId} query={query} search={setQuery} leave={leave} />}
+        view === "messages" ? <Messages threadId={owner.threadId} query={query} search={setQuery} leave={leave} /> :
+        view === "tools" ? <ActionGrid choose={choose} /> :
+        <ExtraAction key={view} owner={owner} action={view} query={query} search={setQuery} change={choose}
+          leave={leave} voice={voice} updateVoice={updateVoice} />}
     </DialogContent>
   </Dialog>;
 }

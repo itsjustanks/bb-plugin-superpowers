@@ -1,6 +1,8 @@
 ## Know which chat needs you
 
-A checkout review has three child chats. The payment test is running, the refund email is queued, and the receipt is ready to review. Expand the count in the sidebar or open it in the chat header to go straight to a child. Choose a main chat to keep it first. Give a favorite thread its own bot shortcut above your folders.
+A checkout review has three child chats. The payment test is running, a refund email is queued and the receipt needs a decision. Select Receipt copy under **Needs you**. Open **Activity** for the rest. Use the header count to switch children and keep the one you use most first with **Main chats**.
+
+Open **Since your last visit** for a recent reply, evidence links and a saved recap when available. Under **This device**, preview three row sizes, change sidebar tabs or reset only this device.
 
 ## Ask for a brief in chat
 
@@ -8,11 +10,15 @@ Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence
 
 ## Give a pinned chat a purpose
 
-Choose **Pin as bot** on the chats you use most. Expand the first bot’s row to see subthreads and other bots. Open a gear to set the role, select chats for saved summaries and pick preferred apps. Each chat starts with rules off.
+Choose **Pin as bot** on the chats you use most. Open **Bots and inbox** for their settings and pending items. **Memory** shows notes written from that chat and **Schedules** shows its automations. Each chat starts with rules off.
 
 Tap the phone to talk to a bot in its existing chat. BB transcribes your voice. Review each message before sending, or turn on **Hands-free** to send after a pause and hear replies through a local device voice.
 
 Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
+
+## Make a result useful
+
+**Chat tools** brings files, mentions, dictation, briefs, recent activity and MCP connections together. Choose **Draft interactive view** from a reply’s menu or filter an agent’s list of results in chat. Open a supported MCP app from a public BB connection or a self-contained resource in a reply. Review tool requests one at a time. Connections requiring private credentials stay in the original client.
 
 ## Tell similar threads apart
 

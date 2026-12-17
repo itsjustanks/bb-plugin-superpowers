@@ -69,6 +69,7 @@ describe("folder saves", () => {
       },
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "View options" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit folders" }));
     fireEvent.click(await screen.findByRole("button", { name: "Hide Archive" }));
     fireEvent.click(await screen.findByRole("button", { name: "Hide Attention" }));
@@ -107,6 +108,7 @@ describe("folder saves", () => {
       },
     );
 
+    fireEvent.click(await screen.findByRole("button", { name: "View options" }));
     fireEvent.click(await screen.findByRole("button", { name: "Edit folders" }));
     fireEvent.click(await screen.findByRole("button", { name }));
 

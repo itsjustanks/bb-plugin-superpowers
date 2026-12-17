@@ -1,3 +1,4 @@
+import { beforeOpen } from "@/lib/visits";
 import { useTouchLayout } from "@/hooks/use-touch-layout";
 // The sidebar thread list, as a messenger: search, folders, and chats.
 //
@@ -54,6 +55,11 @@ import { defaultProfile } from "@/lib/assistant";
 import { laneOf } from "@/lib/status";
 import { providerLabel, sessionIds } from "@/lib/provider-sessions";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
+import { useDeviceToggle } from "./device-settings";
+import { focusTabs } from "@/lib/device-toggle";
+import { chatActivity, type FocusView } from "@/lib/chat-activity";
+import { FocusList, FocusTabs, WaitingChild } from "./focus-views";
+import { BotHome } from "./bot-home";
 import { ChatIconsProvider } from "./chat-icons";
 import { ChatRow, SortableChatRow, type ProviderSummary } from "./chat-row";
 import { FolderEditor } from "./folder-editor";
@@ -161,7 +167,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   );
   // On phones bb's rail already takes the left edge; tabs unless told otherwise.
   const rail = settings.folderLayout === "rail" && !(touch && settings.phoneFolderLayout === "tabs");
-  const compactSearch = settings.compactSearch && !rail;
+  const focused = useDeviceToggle(focusTabs) && !rail;
+  const [view, setView] = useState<FocusView>("all");
+  const [options, setOptions] = useState(false);
+  const compactSearch = (settings.compactSearch || focused) && !rail;
   const showSearch = !compactSearch || searchOpen || query !== "";
   const closeSearch = () => {
     setQuery("");
@@ -183,6 +192,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   };
 
   const setFolder = (next: FolderId) => {
+    setView("all");
     setFolderState(next);
     writeStored(FOLDER_KEY, next);
   };
@@ -195,6 +205,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       return next;
     });
   const open = (threadId: string, split: boolean) => {
+    beforeOpen(threads.find(t => t.id === threadId));
     navigate.toThread(threadId, { split });
     onNavigate();
   };
@@ -204,7 +215,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const { ids: shortcuts, profiles, controller } = useAssistants(settings.assistantThreadId);
   const inboxCounts = useInboxCounts(shortcuts);
   const roster = useAssistantRoster();
-  const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement } | null>(null);
+  const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement; inbox?: boolean } | null>(null);
+  const [tray, setTray] = useState<HTMLButtonElement | null>(null);
+  const [showOtherBots, setShowOtherBots] = useState(false);
   const restoreAssistantFocus = () => {
     if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
   };
@@ -253,6 +266,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // are not pushed into the in-between hues by empty ones.
   const projectsInUse = useMemo(() => projectsByUse(chats, projects), [chats, projects]);
   const { muted, refresh: refreshMuted } = useMutedThreads(threads);
+  const activity = useMemo(() => chatActivity(chats, muted), [chats, muted]);
   const folders = useMemo(
     () => buildFolders(chats, projects, sections, layout, now, (row) => muted.has(row.thread.id)),
     [chats, projects, sections, layout, now, muted],
@@ -260,6 +274,16 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // A remembered folder that no longer exists falls back to All.
   const currentFolder = folders.find((item) => item.id === folder) ?? folders[0] ?? null;
   const activeFolder: FolderId = currentFolder?.id ?? "all";
+
+  const subView = focused && !showSearch && view !== "all" ? view : null;
+  const optionsVisible = options || (view === "all" && activeFolder !== "all");
+  const selectView = (next: FocusView) => {
+    setOptions(false);
+    setSearchOpen(false);
+    setQuery("");
+    setView(next);
+    if (next === "all") setFolder("all");
+  };
 
   const { ordered: manual, movePin } = usePinnedOrder(chats, t("toast.reorderFailed"));
   const ordered = useMemo(
@@ -298,6 +322,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // reparent them in BB or let one bot inherit another's settings or inbox.
   const [leadBot, ...otherBots] = visibleAssistants.values();
   const leadId = leadBot?.chat.thread.id;
+  const pending = [...visibleAssistants.values()].reduce((n, bot) =>
+    n + (bot.shortcut === bot.chat.thread.id ? inboxCounts.get(bot.shortcut) ?? 0 : 0), 0);
+  useEffect(() => { if (!leadBot || !focused) setTray(null); }, [leadId, focused]);
   const activeBot = otherBots.some(({ chat }) => chat.thread.id === activeThreadId ||
     chat.children.some(child => child.id === activeThreadId));
   const [botFoldedHere, setBotFoldedHere] = useState(false);
@@ -334,9 +361,11 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const shownIds = new Set(shown.map((chat) => chat.thread.id));
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
-  const paging = usePaging(shown.length, PAGE_SIZE, `${activeFolder}\n${needle}`, scroller,
-    touch && !needle && !archiveMode ? activeFolder : null, status === "ready");
-  const visible = shown.slice(0, paging.limit);
+  const pageKey = subView ? "focus/" + subView : activeFolder;
+  const paging = usePaging(subView ? activity[subView].length : shown.length,
+    PAGE_SIZE, `${pageKey}\n${needle}`, scroller,
+    touch && !needle && !archiveMode ? pageKey : null, status === "ready");
+  const visible = subView ? [] : shown.slice(0, paging.limit);
 
   const providerById = useMemo(
     () => new Map<string, ProviderSummary>(providers.map((provider) => [provider.id, provider])),
@@ -357,7 +386,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     const { id } = chat.thread;
     const shortcut = assistants.get(id);
     const isAssistant = visibleAssistants.has(id);
-    const isLead = isAssistant && id === leadId && otherBots.length > 0;
+    const isLead = !focused && isAssistant && id === leadId && otherBots.length > 0;
     const nested = isAssistant && id !== leadId;
     const profile = shortcut?.profile ?? defaultProfile;
     const role = roster.get(id);
@@ -373,8 +402,12 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       if (isLead && activeBot) setBotFoldedHere(isOpen);
       if (expanded.has(id) === isOpen) toggleChat(id);
     };
+    const waiting = focused && !archiveMode && !search && !isOpen && !subView
+      ? activity.previews.get(id) : undefined;
     const props = {
       row: chat,
+      focused,
+      waiting: !!waiting?.length,
       active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
       subThreads: hasChildren || isLead ? {
         expanded: isOpen, onToggle: toggle, count: hasChildren ? chat.children.length : 0,
@@ -387,7 +420,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? { profile, edit, touch, route: activeThreadId, parent: nested ? leadId : undefined, count: inboxCounts.get(id) } : undefined,
+      assistant: isAssistant ? { profile, edit, touch: touch || focused, route: activeThreadId,
+        parent: nested ? leadId : undefined, count: inboxCounts.get(id),
+        tray: focused && !nested ? { count: pending, open: setTray } : undefined } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
@@ -403,6 +438,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     return (
       <Fragment key={id}>
         {chatRow}
+        {waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
         {isOpen && hasChildren ? (
           <SubThreadRows
             nested={nested}
@@ -499,6 +535,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           )}
           style={{ "--chat-top": `${topHeight}px` } as CSSProperties}
           data-phone={touch || undefined}
+          data-focus={focused || undefined}
         >
           {rail ? (
             <FolderRail
@@ -514,7 +551,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
             {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
               {renderRow(leadBot.chat)}
-              {otherBots.length > 0 && (expanded.has(leadBot.chat.thread.id) || revealBots) &&
+              {otherBots.length > 0 && ((focused ? showOtherBots : expanded.has(leadBot.chat.thread.id)) || revealBots) &&
                 <li className="sp-other-bots">
                   <ul aria-label="Other bots">
                     {otherBots.map(({ chat }) => renderRow(chat))}
@@ -522,8 +559,16 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                 </li>}
             </ul>}
             <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">
+              {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} choose={selectView}
+                search={searchButton} create={!showSearch && newChat} top={toTop}
+                options={optionsVisible} folder={!subView && activeFolder !== "all"}
+                toggleOptions={() => {
+                  if (optionsVisible && activeFolder !== "all" && view === "all") setFolder("all");
+                  if (optionsVisible && showSearch) closeSearch();
+                  setOptions(!optionsVisible);
+                }} />}
               {compactSearch ? null : searchTools}
-              {rail ? null : (
+              {rail || (focused && !optionsVisible) ? null : (
                 <FolderTabs
                   leading={searchButton}
                   trailing={compactSearch ? toTop : undefined}
@@ -565,6 +610,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                     note(t("list.loading"))
                   ) : status === "error" && chats.length === 0 ? (
                     note(t("list.error"))
+                  ) : subView ? (
+                    <FocusList snapshot={activity} view={subView} active={activeThreadId} open={open}
+                      more={() => selectView("activity")} now={now} limit={paging.limit} />
                   ) : shown.length === 0 ? (
                     note(emptyText)
                   ) : grouped ? (
@@ -585,7 +633,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                 </SortableContext>
               </DndContext>
               {paging.hasMore ? <div ref={paging.endRef} className="h-8" aria-hidden="true" /> : null}
-              {hiddenQuiet > 0 ? (
+              {!subView && hiddenQuiet > 0 ? (
                 <button
                   type="button"
                   onClick={() => setShowQuiet(true)}
@@ -597,7 +645,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
               <ArchivedHits hits={archivedHits} projects={projects} now={now} onOpen={open} />
               {needle !== "" && (shown.length > 0 || archivedHits.length > 0) && messageSearch.error ? note(t("search.error")) : null}
               {needle !== "" && messageSearch.truncated ? note(t("search.truncated")) : null}
-            {needle === "" && archiveMode && archivePages?.hasNextPage ? (
+            {!subView && needle === "" && archiveMode && archivePages?.hasNextPage ? (
                 <button
                   type="button"
                   disabled={archivePages.isFetchingNextPage}
@@ -616,8 +664,25 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
         </div>
         </div>
         <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
+        {tray && leadBot && focused && <BotHome bots={[leadBot, ...otherBots]} active={activeThreadId} counts={inboxCounts}
+          expanded={showOtherBots || revealBots}
+          toggle={otherBots.length ? () => {
+            setShowOtherBots(!(showOtherBots || revealBots));
+            setBotFoldedHere(showOtherBots || revealBots);
+            setTray(null);
+          } : undefined}
+          restore={() => {
+            if (tray.isConnected && !tray.closest('[inert],[aria-hidden="true"]')) tray.focus({ preventScroll: true });
+          }} close={() => setTray(null)} select={({ chat, profile }) => {
+            setTray(null);
+            open(chat.thread.id, profile.split && !isCompactViewport);
+          }}
+          edit={({ chat, shortcut }, inbox) => {
+            setEditor({ id: chat.thread.id, shortcut, trigger: tray, inbox });
+            setTray(null);
+          }} />}
         {editor && editing &&
-          <AssistantSettings key={editor.id} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
+          <AssistantSettings key={editor.id} inbox={editor.inbox} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
             provider={providerById.get(editing.thread.providerId)?.displayName ?? editing.thread.providerId}
             project={editing.project?.name || editing.thread.environment?.name || "Personal"}
             close={closeAssistant} restoreFocus={restoreAssistantFocus} />}

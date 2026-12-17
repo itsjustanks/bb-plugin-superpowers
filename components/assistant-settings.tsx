@@ -8,9 +8,10 @@ import { Input } from "./ui/input";
 import { Icon } from "./ui/icon";
 import type { Chat } from "@/lib/model";
 import { useAssistantRules } from "@/hooks/use-assistant-rules";
-import { initialRules, roles } from "@/lib/assistant-rules";
+import { initialRules, roles, NOTES_LIMIT } from "@/lib/assistant-rules";
 import { Apps, Briefing, Rules, type ChatOption } from "./assistant-rules";
 import { useProjectColors } from "./project-colors";
+import { BotMemories, BotSchedules } from "./bot-companions";
 import { AssistantInbox } from "./assistant-inbox";
 
 export function useAssistants(savedIds: string) {
@@ -73,10 +74,11 @@ const details = [
   ["provider", "Provider"], ["workspace", "Workspace"], ["minimal", "Name only"],
 ] as const;
 
-type Tab = "Profile" | "Rules" | "Briefing" | "Apps" | "Inbox";
-const allTabs: Tab[] = ["Profile","Rules","Briefing","Apps"];
+type Tab = "Profile" | "Rules" | "Briefing" | "Apps" | "Inbox" | "Memory" | "Schedules";
+const allTabs: Tab[] = ["Profile","Rules","Briefing","Apps","Memory","Schedules"];
 type EditorProps = {
   assistant?: Controller;
+  inbox?: boolean;
   row: Chat;
   choices: ChatOption[];
   provider: string;
@@ -85,14 +87,14 @@ type EditorProps = {
   restoreFocus: () => void;
 };
 
-function Form({ assistant, row, initial, automatic, choices, provider, project, close }: EditorProps & {
+function Form({ assistant, inbox, row, initial, automatic, choices, provider, project, close }: EditorProps & {
   initial?: AssistantState; automatic: ColorId;
 }) {
   const id = row.thread.id;
   const title = row.thread.displayTitle;
   const [draft, setDraft] = useState(initial?.profile ?? defaultProfile);
   const [base, setBase] = useState(initial?.revision);
-  const [tab, setTab] = useState<Tab>(initial ? "Profile" : "Rules");
+  const [tab, setTab] = useState<Tab>(inbox && initial?.threadId === id ? "Inbox" : initial ? "Profile" : "Rules");
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState("");
@@ -126,7 +128,17 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
   };
   const group = useId();
   const tabs: Tab[] = initial?.threadId === id ? [...allTabs, "Inbox"] : initial ? allTabs : allTabs.slice(1);
-  const unchanged = !setup.dirty && JSON.stringify(draft) === JSON.stringify(initial?.profile);
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = tabStrip.current;
+    const selected = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !selected) return;
+    const a = strip.getBoundingClientRect(), b = selected.getBoundingClientRect();
+    if (b.left < a.left) strip.scrollLeft -= a.left - b.left + 8;
+    if (b.right > a.right) strip.scrollLeft += b.right - a.right + 8;
+  }, [tab]);
+  const readonly = tab === "Inbox" || tab === "Schedules";
+  const unchanged = !setup.dirty && (!initial || JSON.stringify(draft) === JSON.stringify(initial.profile));
   const role = rules ? roles[rules.role] : roles.assistant;
   const label = draft.name.trim() || title;
   return <form className="sp-assistant-form" onSubmit={event => { event.preventDefault(); void submit(); }}>
@@ -142,7 +154,7 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
         </DialogDescription>
       </div>
     </DialogHeader>
-    <div role="tablist" aria-label="Bot settings" className="sp-agent-tabs">
+    <div ref={tabStrip} role="tablist" aria-label="Bot settings" className="sp-agent-tabs">
       {tabs.map((name,index) => <button role="tab" type="button" key={name} id={group+name}
         aria-selected={tab===name} aria-controls={group+"panel"} tabIndex={tab===name ? 0 : -1}
         onClick={() => setTab(name)}
@@ -191,7 +203,8 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
       </> : !rules ? <div role="status">
         {setup.failed ? <>Couldn’t load rules. <button type="button" className="sp-text-action" onClick={setup.retry}>Try again</button></> : "Loading settings…"}
       </div> : tab==="Inbox" ? <AssistantInbox key={id} threadId={id} enabled={rules.enabled}
-        dirty={stale || setup.dirty} goToRules={() => setTab("Rules")} /> : <>
+        dirty={stale || setup.dirty} goToRules={() => setTab("Rules")} /> :
+          tab==="Schedules" ? <BotSchedules threadId={id} projectId={row.thread.projectId} dirty={!unchanged} close={close} /> : <>
         <label className="sp-rules-enable" data-enabled={rules.enabled || undefined}>
           <span>Use bot rules
             <small>{rules.enabled ? "For this chat when BB next starts its provider session." : "Off for this chat. You can still save a draft."}</small>
@@ -201,6 +214,16 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
         </label>
         {tab==="Rules" && <Rules rules={rules} change={change} fresh={setup.fresh} />}
         {tab==="Briefing" && <Briefing rules={rules} change={change} choices={choices} threadId={id} />}
+        {tab==="Memory" && <>
+          <div><div className="sp-field-heading"><label htmlFor={group+"notes"}>Bot notes</label>
+            <small>{rules.notes.length} / {NOTES_LIMIT}</small></div>
+            <textarea id={group+"notes"} rows={4} value={rules.notes} maxLength={NOTES_LIMIT}
+              placeholder="Decisions, preferences and priorities. Leave out secrets."
+              onChange={event => change({notes:event.target.value})} />
+            <small>These notes are the standing brief for this chat. They’re included once when BB starts a session with rules enabled.</small>
+          </div>
+          <BotMemories threadId={id} projectId={row.thread.projectId} />
+        </>}
         {tab==="Apps" && <Apps rules={rules} change={change} threadId={id} provider={row.thread.providerId} />}
       </>}
     </div>
@@ -208,16 +231,17 @@ function Form({ assistant, row, initial, automatic, choices, provider, project, 
       {stale ? "Changed on another device. Reopen settings to see the latest version." : error}
     </p>}
     <div className="sp-browser-foot">
-      {tab!=="Inbox" && <button type="button" disabled={saving || (tab!=="Profile" && !rules)} className="mr-auto text-muted-foreground"
+      {!readonly && <button type="button" disabled={saving || (tab!=="Profile" && !rules)} className="mr-auto text-muted-foreground"
         onClick={() => {
           if (tab==="Profile") edit(defaultProfile);
           else if (tab==="Rules") {
             const {role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies} = initialRules();
             change({role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies});
           } else if (tab==="Briefing") change({notes:"",links:[],selfRecap:false});
-          else change({apps:[]});
+          else if (tab==="Memory") change({notes:""});
+          else if (tab==="Apps") change({apps:[]});
         }}>Reset</button>}
-      {tab==="Inbox" && unchanged ? <button type="button" onClick={close}>Done</button> : <>
+      {readonly && unchanged ? <button type="button" onClick={close}>Done</button> : <>
         <button type="button" disabled={saving} onClick={close}>Cancel</button>
         <button type="submit" disabled={saving || stale || (!initial && !rules)}>{saving ? "Saving…" : "Save"}</button>
       </>}

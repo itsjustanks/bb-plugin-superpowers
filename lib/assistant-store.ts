@@ -4,7 +4,7 @@ import { savedRules } from "./assistant-contract";
 import { INBOX_TOOL } from "./assistant-events";
 import { createInboxes } from "./assistant-inbox";
 import { assistantApps, assistantTarget, threadBrief, visibleThreads } from "./assistant-context";
-import { BRIEF_TOOL, RULES_CHANNEL, hasBrief, initialRules, instructions, routeKey, type RuleState } from "./assistant-rules";
+import { BRIEF_TOOL, RULES_CHANNEL, visualGuidance, hasBrief, initialRules, instructions, routeKey, type RuleState } from "./assistant-rules";
 
 const prefix = "assistant-rules:";
 const storageKey = (id: string) => prefix + id;
@@ -13,7 +13,11 @@ const unavailable = "The selected chats are unavailable. Check the bot settings.
 
 // The host only accepts synchronous configuration. Hydrate from plugin-owned
 // storage before activation and replace a snapshot only after durable writes.
-export function createAssistantStore(bb: BbPluginApi, pins: () => Promise<string[] | null> = async () => []) {
+export function createAssistantStore(
+  bb: BbPluginApi,
+  pins: () => Promise<string[] | null> = async () => [],
+  suggestMcpViews: () => boolean = () => false,
+) {
   const kv = bb.storage.kv;
   const active = new Map<string, RuleState>();
   const inboxes = createInboxes(bb, id => active.has(id), pins);
@@ -115,8 +119,14 @@ export function createAssistantStore(bb: BbPluginApi, pins: () => Promise<string
     });
     bb.agents.configure(({ thread, origin }) => {
       const rules = active.get(thread.id)?.rules;
-      if (!rules || thread.parentThreadId || thread.sourceThreadId || origin.kind === "fork")
+      if (thread.parentThreadId || thread.sourceThreadId || origin.kind === "fork")
         return { tools: [], skills: [] };
+      // Ordinary sessions use only the opt-in guidance. They never inherit
+      // another chat's rules, assistant tools, summaries or app preferences.
+      if (!rules) return {
+        tools: [], skills: [],
+        ...(suggestMcpViews() ? {instructions:visualGuidance} : {}),
+      };
       const tools = hasBrief(rules) ? [BRIEF_TOOL] : [];
       let guidance = instructions(rules);
       if (inboxes.has(thread.id)) {

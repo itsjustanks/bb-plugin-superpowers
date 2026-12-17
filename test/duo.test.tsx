@@ -44,11 +44,12 @@ type Options = {
   enabled?: boolean;
   host?: "stock" | "unrecognized" | "duplicate" | "hidden";
   count?: number;
+  waiting?: boolean;
   leaf?: boolean;
   room?: number;
 };
 
-async function setup({ enabled = true, host = "stock", count = 3, leaf = false, room = 250 }: Options = {}) {
+async function setup({ waiting = false, enabled = true, host = "stock", count = 3, leaf = false, room = 250 }: Options = {}) {
   const loaded = await loadPluginApp(app);
   // BB automatically picks a registered title provider and disables rename.
   expect(loaded.threadHeaderTitles).toHaveLength(0);
@@ -72,7 +73,7 @@ async function setup({ enabled = true, host = "stock", count = 3, leaf = false, 
   }
   const parent = thread("Checkout");
   const children = Array.from({ length: count }, (_, i) =>
-    thread("Item " + i, { parentThreadId: parent.id, ...(i === 1 ? { status: "active", indicator: "runtime" } : {}) }));
+    thread("Item " + i, { parentThreadId: parent.id, hasPendingInteraction: waiting && i === 2, ...(i === 1 ? { status: "active", indicator: "runtime" } : {}) }));
   const view = renderSlot({ ...slot, component: Pane },
     { threadId: leaf ? children[0]!.id : parent.id, projectId: parent.projectId, environment: null },
     { sdk: { threads: { getPluginMetadata: async () => ({ metadata: {} }) } },
@@ -166,4 +167,25 @@ it("does not insert an empty group or override a disabled child bar", async () =
   const disabled = await setup({ enabled: false });
   expect(disabled.inline()).toBeNull();
   expect(disabled.row()).toBeNull();
+});
+
+it("uses spare desktop space for the actual decision count, keeps the native title editable and opens that child", async () => {
+  const media = geometry(false);
+  const pane = await setup({ room: 510, waiting: true });
+  const button = screen.getByRole("button", { name: "3 children, 1 needs you" });
+  expect(pane.inline()?.contains(button)).toBe(true);
+  expect(button.textContent).toContain("1 needs you");
+  fireEvent.doubleClick(pane.center);
+  expect(pane.nativeRename).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  const dialog = within(screen.getByRole("dialog"));
+  const ordered = dialog.getAllByRole("link");
+  expect(ordered.map(item => item.getAttribute("href")?.split("/").pop())).toEqual(["Item 2", "Item 1", "Item 0"]);
+  expect(ordered[0]?.textContent).toContain("Needs you");
+  fireEvent.click(ordered[0]!);
+  expect(pane.view.inspection.navigateCalls).toMatchObject([{ threadId: "Item 2" }]);
+  pane.center.dataset.room = "70";
+  media.measure();
+  expect(pane.row()).toBeTruthy();
+  expect(pane.inline()).toBeNull();
 });

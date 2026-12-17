@@ -48,6 +48,10 @@ async function setup(overrides:Record<string,string|boolean> = {},extra:ReturnTy
   ]}));
   const recap = vi.fn(({sourceId}:{sourceId:string}) => ({id:sourceId, title:"Review", provider:"codex",
     status:"idle", summary:"Awaiting layout review.", generatedAt:1000}));
+  const schedules = vi.fn((input:{threadId:string;projectId:string})=>({...input,total:1,
+    rows:[{name:"Daily scan", enabled:true,nextRunAt:null,lastRunStatus:"skipped"}]}));
+  const memories = vi.fn((input:{threadId:string;projectId:string})=>({...input,total:1,
+    rows:[{name:"Remember this",scope:"project",summary:"Use the shorter report",updatedAt:112}]}));
   const profileFor = (threadId:string) => ({threadId,revision:1,
     profile:{...defaultProfile,name:threadId===previous.id?"Planning desk":"Inbox "+threadId}});
   const options = {
@@ -61,14 +65,14 @@ async function setup(overrides:Record<string,string|boolean> = {},extra:ReturnTy
       assistant_set:save,
       assistant_inboxes:()=>[{threadId:"mail",count:2}],
       assistant_roster:()=>[], assistant_rules_get:loadRules, assistant_rules_set:saveRules,
-      assistant_recap:recap, assistant_apps:apps,
+      assistant_recap:recap, assistant_apps:apps, bot_schedules:schedules, bot_memories:memories,
     } as never,
     sdk:{plugins:{list:async()=>({plugins:[{id:"genui",enabled:true,status:"running"}]})} as never,
       threads:{experimental_listPluginMetadata:async()=>({threads:[]}),
       search:async()=>({active:{total:0,results:[]},archived:{total:0,results:[]}})} as never},
   };
   return {
-    get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,inbox,
+    get,save,setSwitch,preview,replace,saveRules,loadRules,apps,recap,inbox,schedules,memories,
     list:(compact=false, activeThreadId:string|null=null)=>renderSlot(loaded.threadLists[0]!,{...listProps,activeThreadId,isCompactViewport:compact},options),
     header:()=>renderSlot(loaded.threadHeaderRows[0]!,{threadId:current.id,projectId:current.projectId,environment:null},options),
   };
@@ -201,7 +205,8 @@ describe("Bot shortcut linked to an earlier session",()=>{
     fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
     expect(h.saveRules).not.toHaveBeenCalled();
   });
-  it("keeps one lead row and reveals other bots, inbox activity and actual children in order",async()=>{
+  it("classic layout · keeps one lead row and reveals other bots, inbox activity and actual children in order",async()=>{
+    localStorage.setItem("superpowers/focus-tabs","off");
     const extra=["mail","sales","docs","other"].map(id=>thread(id));
     const h=await setup({assistantThreadId:[previous.id,"mail","sales","docs"].join(",")},extra);
     const view=h.list(true);
@@ -242,7 +247,8 @@ describe("Bot shortcut linked to an earlier session",()=>{
     fireEvent.change(screen.getByRole("searchbox"),{target:{value:"Inbox sales"}});
     expect(roots()).toEqual(["sales"]);
   });
-  it("reveals the selected bot family automatically, allowing a local collapse without changing parentage",async()=>{
+  it("classic layout · reveals the selected bot family automatically, allowing a local collapse without changing parentage",async()=>{
+    localStorage.setItem("superpowers/focus-tabs","off");
     const extra=[thread("mail"),thread("triage",{parentThreadId:"mail"})];
     const h=await setup({assistantThreadId:previous.id+",mail"},extra);
     h.list(false,"triage");
@@ -263,7 +269,8 @@ describe("Bot shortcut linked to an earlier session",()=>{
     expect(extra[0]!.parentThreadId).toBeNull();
     expect(h.save).not.toHaveBeenCalled();
   });
-  it("keeps every shortcut reachable even when native child expansion is switched off",async()=>{
+  it("classic layout · keeps every shortcut reachable even when native child expansion is switched off",async()=>{
+    localStorage.setItem("superpowers/focus-tabs","off");
     const h=await setup({assistantThreadId:previous.id+",mail",expandChildren:false},[thread("mail")]);
     h.list();
     const toggle=await screen.findByRole("button",{name:/Show 1 other bot · Bot activity/});
@@ -278,7 +285,8 @@ describe("Bot shortcut linked to an earlier session",()=>{
     expect(screen.queryByRole("list",{name:"Bot shortcuts"})).toBeNull();
     expect(screen.getByRole("list",{name:"Bot shortcut"})).toBeTruthy();
   });
-  it("retains one assistant, finds both names and always opens the current chat",async()=>{
+  it("classic layout · retains one assistant, finds both names and always opens the current chat",async()=>{
+    localStorage.setItem("superpowers/focus-tabs","off");
     const view=(await setup({assistantThreadId:previous.id})).list(true);
     await grouped();
     expect(await screen.findByText("Planning desk")).toBeTruthy();
@@ -449,4 +457,54 @@ describe("Bot shortcut linked to an earlier session",()=>{
     fireEvent.click(dialog.getByRole("button",{name:"Cancel"}));
     expect(h.saveRules).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("Bot tray", () => {
+  it("jumps to the right inbox without borrowing the earlier provider's inbox", async () => {
+    const h = await setup({ assistantThreadId: previous.id + ",mail" }, [thread("mail")]);
+    h.list(true);
+    await waitFor(() => expect(roots()).toEqual([current.id]));
+    const button = await screen.findByRole("button", { name: "Bots and inbox · 2 pending" });
+    fireEvent.click(button);
+    const tray = within(await screen.findByRole("dialog"));
+    expect(tray.queryByRole("button", { name: /Inbox for Planning desk/ })).toBeNull();
+    fireEvent.click(tray.getByRole("button", { name: "Inbox for Inbox mail · 2 pending" }));
+    expect((await screen.findByRole("tab", { name: "Inbox" })).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("dialog").textContent).toContain("Inbox mail");
+    expect(await screen.findByText(/Turn on bot rules and save/)).toBeTruthy();
+    expect(h.inbox).not.toHaveBeenCalled();
+    expect(h.saveRules).not.toHaveBeenCalled();
+  });
+  it("opens a second bot with no reparenting and can reveal its actual rows", async () => {
+    const h = await setup({ assistantThreadId: "mail,sales" }, [thread("mail"),thread("sales")]);
+    const view = h.list(true);
+    const button = await screen.findByRole("button", { name: "Bots and inbox · 2 pending" });
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: /Show other bots/ }));
+    expect(within(screen.getByRole("list", {name: "Other bots"})).getByRole("link").title).toBe("Inbox sales");
+    fireEvent.click(button);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", {name: /^Inbox sales/}));
+    expect(view.inspection.navigateCalls).toMatchObject([{threadId:"sales"}]);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+});
+
+it("reads exact schedules and shared memory only on request, retaining an unsaved brief", async () => {
+  const h=await setup({assistantThreadId:"mail"},[thread("mail")]);
+  h.list();
+  fireEvent.click(await screen.findByRole("button",{name:"Bot settings"}));
+  fireEvent.click(await screen.findByRole("tab",{name:"Memory"}));
+  const notes = await screen.findByLabelText("Bot notes");
+  expect(h.memories).not.toHaveBeenCalled();
+  expect(h.schedules).not.toHaveBeenCalled();
+  fireEvent.change(notes,{target:{value:"Save this for later"}});
+  fireEvent.click(screen.getByRole("button",{name:"Check BB Memory"}));
+  expect(await screen.findByText("Use the shorter report")).toBeTruthy();
+  expect(h.memories).toHaveBeenCalledWith({threadId:"mail",projectId:"proj_a"});
+  fireEvent.click(screen.getByRole("tab",{name:"Schedules"}));
+  expect(await screen.findByText("Daily scan")).toBeTruthy();
+  expect(h.schedules).toHaveBeenCalledWith({threadId:"mail",projectId:"proj_a"});
+  fireEvent.click(screen.getByRole("tab",{name:"Briefing"}));
+  expect(screen.getByDisplayValue("Save this for later")).toBeTruthy();
+  expect(h.saveRules).not.toHaveBeenCalled();
 });

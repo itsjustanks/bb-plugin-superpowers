@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-[Install](../README.md#install) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
+[Install](../README.md#install) · [Find work](#find-work) · [MCP apps](mcp-apps.md) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
 
 ## First run
 
@@ -20,6 +20,12 @@ For the layout in the [screenshots](../README.md), return to **Settings → Plug
 - Under **This device**, turn on **Compact desktop navigation** and **Chat tools in desktop composer** if you want the desktop shortcuts.
 
 If nothing changed, check which thread list you selected. BB displays one list at a time. Selecting a navigation provider alone leaves your previous thread list in place.
+
+## Find work
+
+Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. Choose **Needs you** to see outstanding questions and errors, or **Activity** for running, queued and unread work. **View options** opens your folders. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
+
+If work changed while you were away, open **Since your last visit**. The recent activity view checks the latest messages and any saved BB Recap on demand. Follow the links to a reply, file or child chat for details. The view can miss work outside the recent history. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
 
 ## Child chats
 
@@ -42,11 +48,11 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Bots
 
-Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads, earlier provider sessions and any additional bots. A dot on the arrow signals activity in another bot. Each bot has its own gear and can expand its own subthreads.
+Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads. The tray button opens **Bots and inbox**. Select a bot, open its settings, check its pending inbox or call your primary bot. **Show other bots in sidebar** expands the group without changing BB’s pins.
 
 Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
 
-Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. The shortcut scrolls with the list. It can open in a split on desktop and uses the current pane on small screens.
+Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. It can open in a split on desktop and uses the current pane on small screens.
 
 **Remove bot shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use bot rules** and save. Either action disconnects that bot’s webhook and clears its pending references. Other bots keep their settings and inboxes.
 
@@ -77,11 +83,17 @@ Use the phone on the bot’s row to talk in its existing BB chat. A call takes t
 
 Rules can ask the bot to check thread ownership before duplicating work, reuse checkouts, preview disk cleanup and give a short handoff with evidence. No cleanup runs automatically. Rules belong to that exact BB chat. A provider handoff can retain the visual shortcut while the new thread starts with its own rules off. Child chats and forks never inherit them.
 
+### Memory and schedules
+
+**Memory → Check BB Memory** asks the server to filter the shared memory index. BB Memory returns full records to the server. The view shows up to 12 summaries written from this chat and labels each as global or shared with the project. These are not private bot notes. Nothing is added to the brief.
+
+Open **Schedules** to check BB Automations for up to 24 agent schedules targeting this chat. Both views are read-only. If a companion is unavailable, check **Sidebar setup** for the plugin’s status.
+
 ### Short answers and visual evidence
 
 **Focus mode** adapts the MIT-licensed *I Have ADHD* skill. It leads with the outcome, groups instructions into short steps and ends with one next action when needed. Ask for a full explanation or normal mode at any time. You don’t need to install a second skill.
 
-**Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. **Settings → Plugins → Superpowers → Sidebar setup** checks the optional **Generative UI** plugin by ComicBit. Open Plugins there to install it or manage an existing copy. Superpowers never installs or enables it. Sessions without its rendering instructions use ordinary text.
+**Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. **Settings → Plugins → Superpowers → Sidebar setup** checks the optional **Generative UI** plugin by ComicBit. Open Plugins there to install it or manage an existing copy. Superpowers never installs or enables it. For searchable lists and supported server views, Superpowers can also render [interactive MCP results](mcp-apps.md) on its own.
 
 <a id="what-enters-the-assistants-context"></a>
 
@@ -130,6 +142,16 @@ Open **Settings → Plugins → MCP connections → User servers**, or open **Su
 
 BB manages imported HTTP connections. Local command servers remain in the provider that runs them. A configuration entry alone cannot establish that the current agent can use it. In **Bot settings → Apps**, use **BB**, **User** and **Project** to distinguish matching names. A preference changes guidance only.
 
+## Chat tools
+
+On a finished reply, **… → Draft interactive view** adds a request for a view of that specific answer. Sending is always up to you.
+
+In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat tools in desktop composer** under **This device** first. Select **Messages** for history search or **Panel tabs** to switch between tabs in this pane.
+
+- Preview a workspace file or insert its reference, mention a chat or dictate text. Additions go to your draft. Review them before sending.
+- Open **MCP connections** to inspect connection names and scopes or [work with the last result](mcp-apps.md). **Make a searchable list** works even when the provider returned ordinary text. It adds a request to the draft.
+- Choose **Recent activity** to catch up or request an **Inline brief** to ask the agent a question.
+
 ## Inline briefs
 
 Open a chat and choose **+ → Inline brief** or search for **Inline brief** in BB’s command palette. Pick a request with a tap or use the arrow keys and Enter. It lands at the end of the current draft. Edit it, add context or attach evidence, then send when you’re ready.
@@ -177,6 +199,8 @@ Each provider retains a separate transcript. BB keeps the original parent links 
 
 ## Screen layouts
 
+Choose **Adaptive**, **Comfortable** or **Compact** in **This device**. Changes stay in that browser. You can reset the layout without changing your folders, bot rules or BB’s UI Scale. **Sidebar setup** also checks for optional companion plugins.
+
 ### Desktop
 
 Double-click a chat or child title in the sidebar to rename it. Enter saves and Escape cancels. BB handles the title above the conversation. Superpowers leaves your choice of header title provider alone.
@@ -184,7 +208,7 @@ Double-click a chat or child title in the sidebar to rename it. Enter saves and 
 Both desktop options under **This device** start off.
 
 - **Compact desktop navigation** puts New and the first three visible destinations on one line. Open **…** to search all destinations. Hold Command or Control when opening one to request a split. This requires Superpowers as your navigation provider. Turn it off to restore BB’s Top list.
-- **Chat tools in desktop composer** adds a search shortcut beside the model controls in a wide main composer. It opens **Messages** with the search field focused. Enter jumps to a match. Narrow split panes hide the shortcut until it fits again.
+- **Chat tools in desktop composer** adds the **Chat tools** shortcut beside the model controls in a wide main composer. It opens **Messages** with the search field focused. Enter jumps to a match. Narrow split panes hide the shortcut until it fits again.
 
 ### Phones and folding screens
 
@@ -192,7 +216,7 @@ Choose Superpowers for **Navigation** to use one row of shortcuts in BB’s draw
 
 - Swipe the folders sideways or use Tab to reveal each folder. The labels keep 44-pixel touch targets. Small touch windows use smaller chat and bot avatars.
 - Tap the count next to the title for related threads. A blue ring marks work in progress and stays still under reduced motion. An amber dot flags attention. If the header has too little room, look for the row below the title.
-- Tap a collapsed draft to reveal plugin actions. The split-panel icon in the main composer opens **Chat tools**. In a wide chat a second icon opens **Messages** directly.
+- Tap a collapsed draft to reveal plugin actions. Open **Chat tools** beside the composer controls. Choose **Tools**, **Messages** or **Panel tabs**.
 - **Panel tabs** opens an existing tab in the current pane. Use BB’s **Reply in side chat** to start a new side chat. **Hide right panel** leaves tabs open. The rightmost header button opens the native panel. A wide split also has controls in the panel header.
 
 **Phone composer spacing** is available under **This device** and in the **…** menu. The draft starts at one line and grows as you type. On resize, the focused editor scrolls to keep the insertion point visible. BB handles the keyboard, selection, recording, provider settings and sending. Other composers, secondary panes and recording mode may keep their own controls.
@@ -234,7 +258,8 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
-| Device switches | Local browser storage. A private window can keep a choice for its current session. |
+| Device switches and recent visits | Local browser storage. **Since your last visit** remembers up to 100 chat IDs and visit times. It stores no message bodies. |
+| [MCP apps](mcp-apps.md) | Temporary sessions on the BB server. Requests run after review. An agent-written result remains in the reply like other conversation text. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.
 

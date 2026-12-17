@@ -20,8 +20,14 @@ export const SETTINGS = {
   assistantThreadId: {
     type: "string",
     label: "Bot shortcuts",
-    description: "Choose Pin as bot in each chat’s menu. The first visible bot leads the row. Expand it to see other bots and subthreads. IDs are in display order, separated by commas.",
+    description: "Choose Pin as bot in each chat’s menu. The first visible bot leads the row. Use the tray to see other bots and subthreads. IDs are in display order, separated by commas.",
     default: "",
+  },
+  preferMcpViews: {
+    type: "boolean",
+    label: "Suggest interactive MCP results",
+    description: "Ask agents in ordinary top-level chats to show confirmed MCP apps or Gen UI summaries when useful. Takes effect on a fresh session. Bots with rules use Visual replies.",
+    default: false,
   },
   groupProviderSwitches: {
     type: "boolean",

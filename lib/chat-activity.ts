@@ -1,0 +1,60 @@
+import type { PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import type { Chat } from "./model";
+import { laneOf } from "./status";
+
+export type FocusView = "all" | "needs" | "activity";
+export type Reason = "reply" | "failed" | "working" | "queued" | "unread";
+export type Destination = { thread: Thread; root: Chat; parent?: Thread; reason: Reason };
+export const activityGroups = ["working", "queued", "unread"] as const;
+export const isDecision = (reason: Reason | null) => reason === "reply" || reason === "failed";
+
+/** A thread is a single destination, even if it's both active and unread. */
+export function reasonFor(t: Thread): Reason | null {
+  if (t.hasPendingInteraction || t.indicator === "waiting-for-input") return "reply";
+  const lane = laneOf(t);
+  if (lane === "attention" || t.status === "error") return "failed";
+  if ((t.indicator === "queued-waiting" || t.queuedWork === "waiting") &&
+      t.status !== "active" && t.runtimeStatus !== "active") return "queued";
+  if (lane === "working") return "working";
+  if (lane === "done" || t.isUnread) return "unread";
+  return null;
+}
+
+export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>) {
+  const rows = new Map<string, Thread>();
+  for (const { thread, children } of chats) {
+    rows.set(thread.id, thread);
+    for (const child of children) rows.set(child.id, child);
+  }
+  const needs: Destination[] = [];
+  const activity: Destination[] = [];
+  const previews = new Map<string, Destination[]>();
+  const totals = { working: 0, queued: 0, unread: 0 };
+  for (const root of chats) {
+    if (muted.has(root.thread.id)) continue;
+    for (const thread of [root.thread, ...root.children]) {
+      if (thread.isHidden || thread.isArchived || muted.has(thread.id)) continue;
+      const reason = reasonFor(thread);
+      if (!reason) continue;
+      const parent = rows.get(thread.parentThreadId ?? thread.lifecycleOwnerThreadId ?? "");
+      const item = { root, thread, reason, parent: parent?.id === thread.id ? undefined : parent };
+      if (reason === "reply" || reason === "failed") {
+        needs.push(item);
+        if (thread !== root.thread) {
+          const group = previews.get(root.thread.id) ?? [];
+          group.push(item);
+          previews.set(root.thread.id, group);
+        }
+      } else {
+        activity.push(item);
+        totals[reason]++;
+      }
+    }
+  }
+  const rank = { reply: 0, failed: 1, working: 2, queued: 3, unread: 4 };
+  const order = (a: Destination, b: Destination) => rank[a.reason] - rank[b.reason] ||
+    Math.max(b.thread.updatedAt, b.thread.latestAttentionAt) - Math.max(a.thread.updatedAt, a.thread.latestAttentionAt);
+  for (const group of previews.values()) group.sort(order);
+  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews };
+}
+export type ChatActivity = ReturnType<typeof chatActivity>;
