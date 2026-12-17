@@ -121,3 +121,15 @@ it("keeps text relative to BB’s root size and leaves the native editor font al
   }
   expect(readFileSync("components/phone-spacing.tsx", "utf8")).not.toMatch(/font-size:|line-height:/);
 });
+
+it("keeps Comfortable titles and detail spacing independent of the focus toolbar", () => {
+  const base = readFileSync("app.css", "utf8");
+  const focus = readFileSync("experience.css", "utf8");
+  expect(base).toMatch(/\.superpowers \.sp-roomy\s*\{[^}]*font-size:\s*var\(--sp-title\)/);
+  expect(base).toMatch(/\.superpowers \.sp-compact\s*\{[^}]*font-size:\s*var\(--sp-compact-title\)/);
+  // The narrow timestamp grid supplies its own gap. A focus override used
+  // to add a second margin to that layout and shrink desktop titles.
+  expect(focus).not.toMatch(/\.sp-roomy\s*\{[^}]*font-size:/);
+  expect(focus).not.toMatch(/\.sp-location\s*\{[^}]*margin-top:/);
+  expect(base).toMatch(/\[data-stack-time\] \.sp-location\s*\{[^}]*margin-top:\s*0\b/);
+});

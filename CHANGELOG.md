@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.12.1
+
+- Comfortable chat rows use the same title size on desktop and phone, with more room between conversations. Moving a timestamp below the title keeps both lines evenly spaced. Compact stays on one line.
+
 ## 0.12.0
 
 - Check phone registration from a bot call or Superpowers settings. A confirmed test sends a generic alert to all enabled devices.

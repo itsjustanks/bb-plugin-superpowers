@@ -259,6 +259,8 @@ Each provider retains a separate transcript. BB keeps the original parent links 
 
 Choose **Adaptive**, **Comfortable** or **Compact** in **This device**. Changes stay in that browser. You can reset the layout without changing your folders, bot rules or BB’s UI Scale. **Sidebar setup** also checks for optional companion plugins.
 
+Use **Comfortable** to separate titles from project and status details on a second line. The type size stays consistent when the sidebar narrows or the focus tabs change. **Compact** fits more chats by putting details beside the title.
+
 Adjust BB’s **UI Scale** on each device. Text in the sidebar, preview, task list and tools follows the same scale as the rest of BB. The old **Larger chat text** preference is ignored. Touch controls keep a minimum hit area, and the native composer keeps its own typography.
 
 ### Desktop

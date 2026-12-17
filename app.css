@@ -93,10 +93,13 @@
 /* Follow BB’s root size on every device. Touch targets have separate minimums. */
 :is(.superpowers, .sp-layout-sample) {
   --sp-title: .875rem;
+  --sp-title-weight: 475;
   --sp-compact-title: .8125rem;
   --sp-copy: .75rem;
   --sp-stamp: .71875rem;
   --sp-label: .8125rem;
+  --sp-detail-gap: .1875rem;
+  --sp-row-padding: clamp(5px, .375rem, 8px);
 }
 .sp-item-text { font-size: var(--sp-compact-title, .875rem); }
 .sp-meta-text { font-size: var(--sp-copy, .75rem); }
@@ -1282,25 +1285,24 @@
 .superpowers {
   --sp-avatar: clamp(28px, 2rem, 36px);
   --sp-small-avatar: clamp(18px, 1.25rem, 22px);
-  --sp-avatar-gap: min(.5625rem, 10px);
+  --sp-avatar-gap: clamp(10px, .625rem, 11px);
+  --sp-row-inset: min(.5rem, 9px);
 }
+/* Comfortable rows share a type scale across devices and filter modes. */
 .superpowers .sp-roomy {
   container: sp-chat / inline-size;
   font-size: var(--sp-title);
-  line-height: 1.3;
+  line-height: 1.35;
+  min-height: 44px;
   gap: var(--sp-avatar-gap);
-  padding: 5px min(.5rem, 9px);
+  padding: var(--sp-row-padding) var(--sp-row-inset);
 }
-.superpowers[data-phone] .sp-roomy {
-  padding-block: 6px;
-}
+.sp-roomy .sp-title.font-medium { font-weight: var(--sp-title-weight); }
 @media (max-width: 480px) {
   .superpowers[data-phone] {
     --sp-avatar: clamp(28px, 1.875rem, 32px);
     --sp-small-avatar: clamp(18px, 1.125rem, 20px);
-    --sp-avatar-gap: 8px;
   }
-  .superpowers[data-phone] .sp-roomy { padding-block: 4px; }
   .superpowers[data-phone] .sp-assistant { padding-block: 3px; }
 }
 .superpowers .sp-compact {
@@ -1335,8 +1337,9 @@
 .superpowers [data-sp-avatar] .chat-lane-dot { width: 55%; height: 55%; }
 .superpowers .sp-identity { gap: min(.375rem, 6px); }
 .superpowers .sp-location {
-  font-size: var(--sp-copy); height: auto; min-height: 1.3em;
-  gap: min(.375rem, 6px); line-height: 1.3;
+  font-size: var(--sp-copy); height: auto; min-height: 1rem;
+  gap: min(.375rem, 6px); line-height: 1rem;
+  margin-top: var(--sp-detail-gap);
 }
 .superpowers :is(.sp-location, .sp-identity, .sp-compact-info) svg {
   max-width: 15px;
@@ -1373,7 +1376,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 2px min(.375rem, 6px);
+    gap: var(--sp-detail-gap) min(.375rem, 6px);
   }
   [data-stack-time] .sp-title-line { display: contents; }
   [data-stack-time] .sp-identity {

@@ -451,7 +451,7 @@ export function ChatRow({
                   {focused && !shortcut && (subThreads || thread.isPinned) ?
                     <span className="sr-only">{stamp}</span> : stamp}
                 </span>
-                <span className="sp-location mt-1 flex items-center gap-1.5">
+                <span className="sp-location flex items-center">
                   <StatusBadge row={display} active={active} short={focused} />
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
