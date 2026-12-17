@@ -58,8 +58,12 @@ describe("Focused sidebar", () => {
   });
   it("keeps real folder and search actions a tap away and restores the classic layout", async () => {
     await setup();
-    expect(button("Search chats")).toBeTruthy();
-    expect(button("New chat")).toBeTruthy();
+    const strip = button("All").parentElement!;
+    expect(button("Search chats").parentElement).toBe(strip);
+    expect(strip.querySelector(":scope > .chat-to-top")?.getAttribute("aria-hidden")).toBe("true");
+    expect(strip.contains(button("New chat"))).toBe(true);
+    expect(button(/Needs you 1/).parentElement).toBe(strip);
+    expect(button("View options").parentElement).toBe(strip);
     fireEvent.click(button("View options"));
     expect(button("Edit folders")).toBeTruthy();
     fireEvent.click(button("Search chats"));
@@ -112,7 +116,7 @@ describe("Focused sidebar", () => {
 });
 
 it("keeps text relative to BB’s root size and leaves the native editor font alone", () => {
-  for (const file of ["app.css", "experience.css", "mcp-apps.css", "chat-tasks.css", "components/mention-badges.tsx"]) {
+  for (const file of ["app.css", "experience.css", "mcp-apps.css", "chat-tasks.css", "bot-callbacks.css", "components/mention-badges.tsx"]) {
     expect(readFileSync(file, "utf8"), file).not.toMatch(/(?:font-size|--sp-(?:title|compact-title|copy|stamp|label)):[^;}]*\dpx/);
   }
   expect(readFileSync("components/phone-spacing.tsx", "utf8")).not.toMatch(/font-size:|line-height:/);

@@ -37,6 +37,10 @@ export const briefChoices = briefs.map(({ name, detail, icon }, i) => ({ name, d
 const id = "inline-brief";
 const supported = (c: PluginComposerApi) => c.scope.kind === "thread" && !!c.scope.threadId && !c.isSubmitting;
 function open({ composer }: ExperimentalComposerActionContext) {
+  openBrief(composer);
+}
+
+export function openBrief(composer: PluginComposerApi) {
   if (supported(composer) && !composer.experimental_openPopup(id)) {
     toast.error("Couldn’t open Inline brief. Reopen the composer and try again.");
   }

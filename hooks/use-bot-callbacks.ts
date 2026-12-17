@@ -2,10 +2,13 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useRealtime, useRealtimeConnectionState } from "@get-bb/plugin-sdk/app";
 import {
   CALLBACK_CHANNEL, CALLBACK_PATH, type CallbackAnchor, type CallbackCommand, type CallbackNote, type CallbackSummary,
+  type PhoneStatus, type TestAlert,
 } from "@/lib/callback-contract";
 
 type ResponseFor<T extends CallbackCommand> =
   T["action"] extends "list" ? {items: CallbackSummary[]} :
+  T["action"] extends "phone-status" ? PhoneStatus :
+  T["action"] extends "test-alert" ? TestAlert :
   T["action"] extends "current" ? CallbackAnchor :
   T["action"] extends "arm" ? {id: string} :
   T["action"] extends "read" ? CallbackNote : void;

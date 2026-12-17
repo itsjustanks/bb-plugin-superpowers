@@ -9,6 +9,7 @@ import {
   type CallbackCommand, type CallbackSummary, type StoredCallback,
 } from "./callback-contract";
 import { callbackExcerpt, currentReply, finishedReply } from "./callback-turn";
+import { phoneStatus, sendDeviceAlert, testPhoneAlert } from "./phone-alerts";
 import { boundedBody } from "./webhook";
 
 const key = "bot-callbacks:v1";
@@ -59,10 +60,8 @@ function summary(item: StoredCallback, name: string): CallbackSummary {
 // missing device must leave the voicemail available without repeating alerts.
 async function notifyDevices(bb: BbPluginApi, threadId: string) {
   try {
-    const { channels } = await bb.sdk.plugins.callRpc({
-      pluginId: "push-notifications", method: "notifications.send",
-      input: { title: "Bot callback", body: "Your reply is ready. Open BB to listen or read it.", threadId },
-      outputSchema: z.object({ ok: z.literal(true), channels: z.array(z.enum(["web", "desktop", "mobile"])) }),
+    const channels = await sendDeviceAlert(bb, {
+      title: "Bot callback", body: "Your reply is ready. Open BB to listen or read it.", threadId,
     });
     if (!channels.length) bb.log.warn("No device received the callback alert.");
   } catch { bb.log.warn("Device alert unavailable. The callback is saved in BB."); }
@@ -135,7 +134,7 @@ export function registerCallbacks(bb: BbPluginApi, pins: () => Promise<string[] 
     return json({ items: items.sort((a,b) => b.time - a.time) });
   }
 
-  async function handle(input: CallbackCommand, signal: AbortSignal) {
+  async function handle(input: Exclude<CallbackCommand, {action:"phone-status" | "test-alert"}>, signal: AbortSignal) {
     if (input.action === "list") return list();
     if (input.action === "current" || input.action === "arm") {
       const { target, sentSeq } = input;
@@ -193,6 +192,7 @@ export function registerCallbacks(bb: BbPluginApi, pins: () => Promise<string[] 
     await prune(await pins());
   });
   if (supported) {
+    const testAlert = testPhoneAlert(bb);
     bb.http.route("POST", CALLBACK_PATH, async c => {
       if (bb.http.experimental_caller(c).kind !== "owner") return status(403);
       try {
@@ -204,7 +204,11 @@ export function registerCallbacks(bb: BbPluginApi, pins: () => Promise<string[] 
         catch { return status(400); }
         const input = callbackCommand.safeParse(body);
         if (!input.success) return status(400);
-        return await serial(() => handle(input.data, req.signal));
+        const command = input.data;
+        // A device check or slow test push must never block an incoming call.
+        if (command.action === "phone-status") return json(await phoneStatus(bb));
+        if (command.action === "test-alert") return json(await testAlert(req.signal));
+        return await serial(() => handle(command, req.signal));
       } catch { return status(503); }
     }, {auth:"local"});
     const check = (id: string) => serial(() => reconcile(id))

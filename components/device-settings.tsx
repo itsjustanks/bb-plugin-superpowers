@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import { parseSettings } from "@/lib/settings";
 import {
-  desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
+  botComposer, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
   phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
@@ -69,6 +69,7 @@ export function DeviceSettings() {
       <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
     </fieldset>
     <fieldset><legend>Chat tools</legend>
+      <DeviceSwitch toggle={botComposer} label="Call and brief shortcuts in bot chats" />
       <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
       <PhoneComposerSetting />
       <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
@@ -80,7 +81,7 @@ export function DeviceSettings() {
     <div className="sp-setup-actions">
       <button type="button" onClick={() => {
         deviceLayout.set(deviceLayout.defaultValue());
-        for (const t of [focusTabs, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
+        for (const t of [focusTabs, botComposer, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
           returnBrief, threadMentionBadges, historyLoading]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>

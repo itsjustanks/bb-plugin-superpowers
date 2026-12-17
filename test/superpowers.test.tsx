@@ -36,7 +36,12 @@ describe("Independent sidebar state", () => {
     expect(loaded.composerCustomizations).toHaveLength(1);
     const tools = loaded.composerCustomizations[0]!;
     expect(tools.scopes).toEqual(["thread"]);
-    expect(tools.banners?.map(b => [b.id, b.chrome])).toEqual([["quick-access", "bare"], ["provider-handoff", "bare"]]);
+    expect(tools.banners?.map(b => [b.id, b.chrome])).toEqual([
+      ["quick-access", "bare"], ["provider-handoff", "bare"], ["pinned-bot","bare"],
+    ]);
+    const callbacks = loaded.settingsSections.find(s => s.id === "bot-alerts");
+    expect(callbacks?.title).toBe("Bot callbacks");
+    expect(callbacks?.experimental_page).toBeUndefined();
     expect(tools.actions ?? []).toEqual([]);
     expect(tools.sendMenu ?? []).toEqual([]);
     expect(tools.richText).toBeUndefined();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0
+
+- Check phone registration from a bot call or Superpowers settings. A confirmed test sends a generic alert to all enabled devices.
+- Open a call, check a callback or request a brief directly from a pinned bot’s composer. Hide these shortcuts on individual devices in Superpowers settings.
+- Search and Back to top share the sticky sidebar tabs. Comfortable desktop rows use the smaller title size and keep their second line.
+
 ## 0.11.0
 
 - Choose **Call me when done** during a bot’s current run. Answer in BB to hear the reply, or let it go to **Voicemail** after 30 seconds.

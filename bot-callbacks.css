@@ -78,3 +78,87 @@
     from { opacity: 0; transform: translateY(-.375rem); }
   }
 }
+
+/* Setup is available in both Superpowers settings and the call sheet. */
+.sp-phone-alerts {
+  width: 100%; max-width: 38rem; min-width: 0; text-align: start;
+  container: sp-phone / inline-size; line-height: 1.45; overflow-wrap: anywhere;
+}
+.sp-phone-alerts:not([data-settings]) { border-block-start: 1px solid var(--border); }
+.sp-phone-alerts .sp-phone-summary {
+  width: 100%; min-height: 44px; display: flex; gap: .5rem; align-items: center;
+  padding: .375rem .25rem; font-size: .8125rem; font-weight: 550; text-align: start;
+  color: var(--foreground); cursor: pointer;
+}
+.sp-phone-summary small {
+  margin-inline-start: auto; color: var(--muted-foreground); font-size: .75rem;
+  text-align: end; font-weight: 450;
+}
+.sp-phone-summary svg { flex: none; }
+.sp-phone-summary[aria-expanded=true] svg { transform: rotate(180deg); }
+.sp-phone-alerts [role=status] { font-size: .875rem; font-weight: 550; }
+.sp-phone-alerts section:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .625rem;
+  padding: .75rem; background: var(--muted); border-radius: .875rem;
+}
+.sp-phone-alerts[data-settings] section:not([hidden]) { margin-block-start: .625rem; padding: 1rem; }
+.sp-phone-alerts section :is(p,ol) {
+  max-width: none; margin: 0; color: var(--muted-foreground); font-size: .8125rem;
+}
+.sp-phone-alerts ol { padding-inline-start: 1.125rem; list-style: decimal; }
+.sp-phone-alerts li + li { margin-block-start: .5rem; }
+.sp-phone-alerts summary { cursor: pointer; min-height: 44px; padding-block: .75rem; font-size: .8125rem; font-weight: 550; }
+.sp-phone-alerts details[open] { padding-block-end: .25rem; }
+.sp-phone-alerts section b { color: var(--foreground); font-weight: 550; }
+.sp-phone-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem; }
+.sp-phone-buttons button {
+  border-radius: 1.5rem; padding: .5rem .875rem; min-height: 44px;
+  background: var(--background); color: var(--foreground); cursor: pointer;
+  font-size: .8125rem; font-weight: 550;
+}
+.sp-phone-buttons button[aria-disabled=true] { opacity: .65; cursor: default; }
+.sp-phone-buttons button:focus-visible, .sp-bot-bar button:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: -2px;
+}
+@container sp-phone (width < 22rem) {
+  .sp-phone-buttons button { flex: 1 1 auto; }
+}
+
+/* A bare composer banner takes no space in ordinary chats. */
+.sp-bot-composer {
+  width: 100%; min-width: 0; container: sp-bot-composer / inline-size;
+  --sp-bot-ink: color-mix(in srgb, var(--sp-bot-tint) 45%, var(--foreground));
+}
+.sp-bot-bar {
+  display: flex; align-items: center; font-size: .8125rem; line-height: 1.3; gap: .25rem;
+  color: var(--foreground); padding-inline: min(.5rem, 1.5cqi) 0;
+}
+.sp-bot-bar .sp-bot-identity, .sp-bot-bar button {
+  display: flex; min-width: 0; align-items: center; gap: .375rem; font-weight: 550;
+}
+.sp-bot-bar .sp-bot-identity { flex: 1; }
+.sp-bot-bar .sp-bot-identity svg { color: var(--sp-bot-ink); }
+.sp-bot-bar svg { flex: none; }
+.sp-bot-bar button {
+  flex: none; justify-content: center; min-height: 34px; height: auto; width: auto; min-width: 34px;
+  border-radius: 1.25rem; padding: .25rem .6875rem; color: var(--muted-foreground);
+  background: transparent; white-space: nowrap; cursor: pointer; font-size: inherit;
+}
+.sp-bot-bar .sp-call-open {
+  background: color-mix(in srgb, var(--sp-bot-tint) 10%, var(--background)); color: var(--sp-bot-ink);
+}
+.sp-bot-bar .sp-call-open[data-callback]::after { inset-inline-end: 0; inset-block-start: 0; }
+.sp-bot-bar button:disabled { opacity: .55; cursor: default; }
+@media (hover:hover) {
+  .sp-bot-bar button:enabled:hover, .sp-phone-buttons button:hover { background: var(--accent); color: var(--accent-foreground); }
+}
+@media (pointer:coarse) {
+  .sp-bot-bar button { min-height: 44px; min-width: 44px; }
+}
+@container sp-bot-composer (width < 21rem) {
+  .sp-bot-bar .sp-bot-brief span { display: none; }
+  .sp-bot-bar button { padding-inline: .5rem; }
+}
+@container sp-bot-composer (width < 14rem) {
+  .sp-bot-bar .sp-call-open span { display: none; }
+}

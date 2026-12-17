@@ -78,6 +78,8 @@ Use the gear beside the folders to edit the list. In plugin settings, **Projects
 
 ## Bots
 
+In a pinned bot’s chat, use **Brief** to choose an editable request or the phone button to open the call controls. The label reflects active work, a pending callback or new voicemail. Neither button submits your draft. Other chats and child threads keep the normal composer. To hide this bar on one device, turn off **Call and brief shortcuts in bot chats** under **Superpowers → This device**.
+
 Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads. The tray button opens **Bots and inbox**. Select a bot, open its settings, check its pending inbox or call your primary bot. **Show other bots in sidebar** expands the group without changing BB’s pins.
 
 Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
@@ -114,6 +116,17 @@ Choose **Voicemail** or let the call time out. Look for a dot on the bot’s pho
 **Also notify my devices** is off by default. It requests one extra generic alert from BB’s Push Notifications plugin, even for muted chats. It includes a thread link and no reply text. Delivery depends on device registration, permissions and enabled channels. Ordinary BB alerts still follow your settings. Calls stay in BB and never dial a number.
 
 Superpowers keeps one pending callback and up to three recent voicemail references per bot. Each expires after seven days. Cleanup runs when the plugin next checks the list or starts. Superpowers saves neither audio nor a copy of the text. Unpinning a bot or archiving the chat clears its callbacks. **Clear voicemail** keeps the original chat intact.
+
+### Get a callback on the Lock Screen
+
+1. **Already paired?** In the BB mobile app, open **Settings → This device → Notifications**. Under the server you use for this bot, enable **Push notifications** and allow the system prompt. Each server has a separate switch.
+2. **Need the app?** Start on your computer in **Settings → Mobile**. Install the [BB mobile app](https://getbb.app/guides/work-from-anywhere), choose **Add mobile device** and scan the code in the app. Then enable notifications as above. A browser tab alone cannot register for BB mobile push.
+3. On iPhone, open **Settings → Notifications**, select the BB app, and enable **Allow Notifications** and **Lock Screen**. Check [Focus and delivery settings](https://support.apple.com/guide/iphone/change-notification-settings-iph7c3d96bab/ios) if notifications arrive late.
+4. In BB, open **Settings → Plugins → Superpowers → Bot callbacks** or expand **Phone alerts** in the bot’s call sheet. Check that this server lists an iOS registration. If the channel is off, enable **Mobile notifications** in BB’s **Push notifications** settings.
+5. To test, lock your phone and select **Test alert → Send to all devices** from the computer. The test contains no chat content. BB broadcasts it to every enabled channel. A mobile acceptance means that the push service accepted at least one mobile delivery. Only the receiving device can confirm the banner appeared.
+6. For your next callback, check **Also notify my devices** before choosing **Call me when done**. A tap on the notification opens BB. Read or play the notes from the bot’s phone button.
+
+Superpowers shows counts per platform. The BB app handles registration. You never need to copy a token. Calls and voicemail continue to work if mobile push is unavailable.
 
 ### Give a pinned chat a job
 

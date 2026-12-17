@@ -40,6 +40,7 @@ export type DeviceLayout = typeof layouts[number];
 export const deviceLayout = devicePreference<DeviceLayout>("layout", "adaptive",
   raw => layouts.find(layout => layout === raw));
 export const focusTabs = deviceToggle("focus-tabs", true);
+export const botComposer = deviceToggle("bot-composer", true);
 export const phoneChatTools = deviceToggle("phone-chat-tools", true);
 export const returnBrief = deviceToggle("return-brief", true);
 

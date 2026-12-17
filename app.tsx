@@ -16,6 +16,8 @@ import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
+import { MobileCallbacks } from "./components/phone-alerts";
+import { BotComposer } from "./components/bot-composer";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
 import { ChatTasksSection } from "./components/chat-tasks";
@@ -58,6 +60,7 @@ export default definePluginApp((app) => {
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
+      { id: "pinned-bot", chrome: "bare", component: BotComposer },
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);
@@ -70,6 +73,13 @@ export default definePluginApp((app) => {
     id: "phone-spacing", title: "This device",
     description: "Preview and change this device’s layout. Your shared BB settings, folders and bot profiles stay intact.",
     component: DeviceSettings,
+  });
+  // BB's Mobile page mounts sections belonging to machine route providers.
+  // This check belongs to Superpowers, with native pairing one click away.
+  app.slots.settingsSection({
+    id: "bot-alerts", title: "Bot callbacks",
+    description: "Check phones registered on this server and try a Lock Screen alert.",
+    component: MobileCallbacks,
   });
   app.slots.experimental_sidebarNavigation({
     id: "adaptive",

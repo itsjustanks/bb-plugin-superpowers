@@ -21,11 +21,11 @@ export function FocusTabs({ view, choose, count, options, toggleOptions, folder,
   const has = (kind: "new-thread" | "search-threads") => visible.some(i => i.action.kind === kind);
   const showSearch = !options && !has("search-threads") && search;
   const showCreate = !options && !has("new-thread") && create;
-  const shortcuts = !!(showSearch || showCreate);
   const needs = t("status.waiting") + (count ? " " + count : "");
-  return <div className="sp-focus-tabs" role="group" aria-label={t("focus.views")}>
-    {shortcuts && <div className="sp-focus-shortcuts">{showSearch}{showCreate}{top}</div>}
-    <button type="button" aria-pressed={view === "all" && !folder} onClick={() => choose("all")}>
+  return <div className="sp-focus-tabs" role="group" aria-label={t("focus.views")}
+    data-shortcuts={Number(!!showSearch) + Number(!!showCreate)}>
+    {showSearch}
+    <button type="button" className="sp-all-tab" aria-pressed={view === "all" && !folder} onClick={() => choose("all")}>
       {t("folder.all")}
     </button>
     <button type="button" className="sp-needs-tab" aria-pressed={view === "needs"} onClick={() => choose("needs")}
@@ -33,7 +33,7 @@ export function FocusTabs({ view, choose, count, options, toggleOptions, folder,
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
         <path d="M12 7v5m0 2.5v1M6 4h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
       </svg>
-      <span>{t("status.waiting")}</span>{count > 0 && <b>{count > 99 ? "99+" : count}</b>}
+      <span>{t("status.waiting")}</span>{count > 0 && <b data-wide={count >= 10 || undefined}>{count > 99 ? "99+" : count}</b>}
     </button>
     <button type="button" aria-pressed={view === "activity"} onClick={() => choose("activity")}
       title={t("focus.activity")} aria-label={t("focus.activity")} className="sp-activity-tab">
@@ -42,7 +42,8 @@ export function FocusTabs({ view, choose, count, options, toggleOptions, folder,
         <path d="M2 12h5l3-9 4 18 3-9h5" />
       </svg>
     </button>
-    {!options && !shortcuts && top}
+    {showCreate && <span className="sp-focus-create">{showCreate}</span>}
+    {!options && top}
     <button type="button" className="sp-focus-options" aria-expanded={options} data-folder={folder || undefined}
       title={t("focus.options")} aria-label={t("focus.options")} onClick={toggleOptions}>
       <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">

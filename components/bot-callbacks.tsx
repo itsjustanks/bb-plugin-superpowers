@@ -67,15 +67,15 @@ function RequestCallback({ target, sentSeq, end, held, detach }: {
   if (held) return null;
   if (!anchor) return loading ? null : <p>Callback unavailable for this reply. Check the chat.</p>;
   return <div className="sp-callback-request">
+    <label className="sp-call-option">
+      <input type="checkbox" checked={notify} disabled={saving} onChange={e => setNotify(e.target.checked)} />
+      <span><strong>Also notify my devices</strong>
+        <small>BB sends a private alert even for muted chats. No reply text.</small></span>
+    </label>
     <button type="button" className="sp-callback-primary" disabled={saving} onClick={request}>
       {saving ? "Setting callback…" : "Call me when done"}
     </button>
     <p>Answer in BB or listen later in Voicemail.</p>
-    <label className="sp-call-option">
-      <input type="checkbox" checked={notify} disabled={saving} onChange={e => setNotify(e.target.checked)} />
-      <span><strong>Also notify my devices</strong>
-        <small>Request a BB alert, even for muted chats. No reply text.</small></span>
-    </label>
     {error && <p role="alert">{error}</p>}
   </div>;
 }

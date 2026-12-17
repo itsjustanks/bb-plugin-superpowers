@@ -18,6 +18,8 @@ const origin = { target, sentSeq: seq.nullable() };
 
 export const callbackCommand = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }).strict(),
+  z.object({ action: z.literal("phone-status") }).strict(),
+  z.object({ action: z.literal("test-alert"), confirm: z.literal("all-enabled-devices") }).strict(),
   z.object({ action: z.literal("current"), ...origin }).strict(),
   z.object({ action: z.literal("arm"), ...origin, ...anchor, notify: z.boolean() }).strict(),
   z.object({ action: z.literal("cancel"), id }).strict(),
@@ -42,3 +44,7 @@ export type CallbackSummary = {
   time: number; remainingMs: number; messageSeq: number | null;
 };
 export type CallbackNote = { id: string; note: string | null };
+export type PhoneStatus =
+  | { state: "enabled"; ios: number; android: number }
+  | { state: "off" | "unavailable" };
+export type TestAlert = { state: "accepted" | "unconfirmed" | "unavailable" | "cooldown" };

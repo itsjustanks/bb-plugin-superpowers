@@ -9,14 +9,17 @@
   --sp-hit: 36px;
 }
 .superpowers[data-focus][data-phone] { --sp-hit: 44px; }
+@media (pointer: coarse) {
+  .superpowers[data-focus] { --sp-hit: 44px; }
+}
 .superpowers[data-focus] :is(.sp-list-head, .sp-assistant, [role="region"]) { container: sp-list / inline-size; }
 .superpowers[data-focus] .sp-list-head { padding-top: 0; }
 .superpowers[data-focus] [role="region"] { padding-top: .25rem; }
 .sp-focus-tabs {
   display: flex;
   align-items: stretch;
-  justify-content: space-between;
-  margin-inline: min(.4375rem, 7px);
+  margin-inline: clamp(0px, (100cqi - 6 * var(--sp-hit)) / 2, 6px);
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--sidebar-border);
 }
 .sp-focus-tabs button, .sp-waiting-child button, .sp-other-activity {
@@ -28,7 +31,7 @@
   font-weight: 560;
   gap: .3125rem;
   color: var(--sp-faint);
-  padding: .375rem min(.5rem, 2.6cqi);
+  padding: .25rem 0;
   min-width: var(--sp-hit);
   min-height: max(var(--sp-hit), 2.375rem);
   position: relative;
@@ -68,6 +71,11 @@
 }
 .sp-bot-tray b { background: color-mix(in srgb, var(--sp-agent) 20%, transparent); color: inherit; }
 .superpowers[data-focus] .sp-roomy { padding-block: clamp(4px, .3125rem, 7px); min-height: max(44px, 2.8rem); }
+.superpowers[data-focus]:not([data-phone]) .sp-roomy {
+  font-size: var(--sp-compact-title);
+  padding-block: .25rem;
+  min-height: max(42px, 2.625rem);
+}
 .superpowers[data-focus] .sp-roomy [data-sp-avatar] > [data-lane] { display: none; }
 .superpowers[data-focus] .sp-location {
   margin-top: 2px; gap: min(.25rem, 5px);
@@ -142,9 +150,6 @@
 .sp-other-activity svg { margin-left: auto; }
 
 @container sp-list (width < 16rem) or (width < 255px) {
-  .sp-focus-tabs .sp-activity-tab span { display: none; }
-  .sp-focus-tabs .sp-activity-tab svg { display: block; }
-  .sp-focus-tabs button { padding-inline: .25rem; }
   .sp-waiting-child a { gap: .375rem; padding-inline: .5rem; }
 }
 @container sp-list (width < 13rem) {
@@ -152,15 +157,6 @@
   .sp-waiting-child a > :last-child:not(svg) { grid-area: 2 / 2; }
   .sp-waiting-child a > :nth-child(3) { grid-area: 2 / 2; }
   .sp-waiting-child a > svg { grid-area: 1 / 3 / 3; }
-  /* Preserve the four controls on a single row at large UI scales. Only
-     the label wraps. Buttons added by alternate providers can flow below. */
-  .sp-focus-tabs button {
-    min-height: max(var(--sp-hit), 1.75rem); font-size: .6875rem;
-    padding: .2rem min(4px, .2rem); gap: min(.25rem, 4px);
-  }
-  .sp-focus-tabs button.sp-needs-tab { flex: 1 1 5ch; }
-  .sp-needs-tab span { min-width: 0; }
-  .sp-needs-tab b { flex: none; padding-inline: min(.25rem, 4px); font-size: .625rem; }
   /* Keep the whole inbox button, including its accessible name, in place. */
   .sp-bot-tray:has(b) svg { display: none; }
   .sp-bot-tray b { padding-inline: 4px; }
@@ -178,7 +174,6 @@
   .sp-focus-list h3 { margin-block-start: 10px; }
 }
 @container sp-list (width < 206px) {
-  .sp-focus-tabs button { flex: 1 1 50%; }
   .sp-assistant .sp-bot-portrait ~ .sp-disclosure { order: 2; }
   .sp-assistant [data-chat-row] { flex-wrap: wrap; }
   .sp-assistant [data-chat-anchor] { min-width: 5rem; }
@@ -464,26 +459,63 @@
 .sp-setup-guide li + li { margin-top: .5rem; }
 .sp-setup-guide b { color: var(--foreground); font-weight: 550; }
 
-/* Optional controls should never widen the list. The normal host already
-   has Search and New thread and the up arrow only appears after scrolling. */
-.sp-focus-tabs { flex-wrap: wrap; }
-.sp-focus-shortcuts { display: flex; align-items: center; flex: 1 0 100%; min-width: 0; gap: .25rem; }
-.sp-focus-shortcuts .chat-to-top { margin-inline-start: auto; }
-.sp-focus-tabs button.chat-to-top { align-self: center; }
-@container sp-list (206px <= width < 21rem) or (206px <= width < 350px) {
-  .sp-focus-tabs:has(> .chat-to-top[data-visible]) > button { padding-inline: 0; }
-  .sp-focus-tabs:has(> .chat-to-top[data-visible]) .sp-activity-tab span { display: none; }
-  .sp-focus-tabs:has(> .chat-to-top[data-visible]) .sp-activity-tab svg { display: block; }
-  .sp-focus-tabs:has(> .chat-to-top[data-visible]) button.sp-needs-tab {
-    container: sp-needs / inline-size; flex: 1 1 var(--sp-hit); gap: 3px;
-  }
+/* Size each label from its own share of the sticky bar. Search, New and
+   Back to top use one slot each regardless of which navigation BB chose. */
+.sp-focus-tabs > :is(.sp-strip-button, .sp-focus-options), .sp-focus-create {
+  flex: 0 0 var(--sp-hit); align-self: center;
 }
-@container sp-needs (width < 5.25rem) or (width < 80px) {
+.sp-focus-create { display: grid; place-items: center; }
+.sp-focus-create button { width: var(--sp-hit); height: var(--sp-hit); }
+.sp-focus-create .chat-tab-hit::before { content: none; }
+.sp-focus-tabs .sp-all-tab { flex: .4 1 var(--sp-hit); }
+.sp-focus-tabs .sp-activity-tab { container: sp-activity / inline-size; flex: 1 1 var(--sp-hit); }
+.sp-focus-tabs .sp-needs-tab { container: sp-needs / inline-size; flex: 3 1 var(--sp-hit); gap: 3px; }
+.sp-focus-tabs :is(.sp-needs-tab, .sp-activity-tab) > span { min-width: 0; }
+.sp-focus-tabs button.chat-to-top { background: transparent; }
+.sp-focus-tabs button.chat-to-top:hover { background: var(--sidebar-accent); }
+/* Reveal the arrow in place. Moving the tabs as the list scrolls can
+   change which view a tap opens on a phone. */
+.sp-focus-tabs .chat-to-top:not([data-visible]) { display: flex; visibility: hidden; }
+@container sp-activity (width < 3.625rem) {
+  .sp-activity-tab span { display: none; }
+  .sp-activity-tab svg { display: block; }
+}
+@container sp-needs (width < 6.5rem) {
+  .sp-needs-tab:has([data-wide]) span { display: none; }
+  .sp-needs-tab:has([data-wide]) svg { display: block; }
+}
+@container sp-needs (width < 5.5rem) {
+  .sp-needs-tab:has(b) span { display: none; }
+  .sp-needs-tab:has(b) svg { display: block; }
+}
+@container sp-needs (width < 4.25rem) {
   .sp-needs-tab span { display: none; }
   .sp-needs-tab svg { display: block; }
+  .sp-needs-tab b { padding-inline: 3px; }
 }
-@container sp-list (206px <= width < 9.5rem) {
-  .sp-focus-tabs button.sp-needs-tab { min-height: 2.125rem; }
+@container sp-needs (width < 3.25rem) {
+  .sp-needs-tab b { font-size: .625rem; padding-inline: 2px; white-space: nowrap; }
+  .sp-needs-tab:has([data-wide]) svg { transform: translate(-3px, 3px); }
+  .sp-needs-tab b[data-wide] {
+    position: absolute; inset-block-start: 2px; inset-inline-end: 1px; padding-block: 1px;
+    background: color-mix(in srgb, #e8a317 17%, var(--sidebar));
+  }
+}
+/* In the smallest drawers New also lives in Search. Share its slot with
+   the arrow when both shortcuts are absent from BB's own navigation. */
+@container sp-list (width < 264px) {
+  .sp-focus-tabs[data-shortcuts="2"] .chat-to-top:not([data-visible]),
+  .sp-focus-tabs[data-shortcuts="2"]:has(.chat-to-top[data-visible]) .sp-focus-create:not(:focus-within) { display: none; }
+}
+@media (pointer: coarse) {
+  @container sp-list (width < 320px) {
+    .sp-focus-tabs[data-shortcuts="2"] .chat-to-top:not([data-visible]),
+    .sp-focus-tabs[data-shortcuts="2"]:has(.chat-to-top[data-visible]) .sp-focus-create:not(:focus-within) { display: none; }
+  }
+}
+@container sp-list (width < 320px) {
+  .superpowers[data-phone] .sp-focus-tabs[data-shortcuts="2"] .chat-to-top:not([data-visible]),
+  .superpowers[data-phone] .sp-focus-tabs[data-shortcuts="2"]:has(.chat-to-top[data-visible]) .sp-focus-create:not(:focus-within) { display: none; }
 }
 
 .sp-visit-header [aria-expanded=true] .sp-visit-chevron { transform: rotate(180deg); }

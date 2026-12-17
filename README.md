@@ -126,11 +126,15 @@ Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or
 
 ## Talk to your bot
 
+Open a bot you pinned and look above its composer. **Brief** prepares a request you can edit before sending. **Call** opens voice controls and shows when a callback is set or voicemail is waiting.
+
 Tap the phone beside a bot and choose **Start call**. Say what you need, tap **Finish**, then edit the transcript or send it. The reply stays in that same chat. When your device has a local voice, it can read a short excerpt aloud.
 
 For a conversation without tapping Send, turn on **Hands-free** for that call. A pause after speech sends your message. The mic opens again after a spoken reply. BB handles transcription and each message uses the chat’s normal account, permissions and tools. [How calls work](docs/guide.md#voice-calls)
 
 **Need to step away?** While a bot is working, tap its phone button and choose **Call me when done**. Answer in BB to hear the reply or read it later in **Voicemail**. No extra model, phone number or voice subscription is required. [Callbacks and privacy](docs/guide.md#callbacks-and-voicemail)
+
+**Want lock screen alerts?** Check **Phone alerts** in the call sheet or **Settings → Plugins → Superpowers → Bot callbacks** in BB. Enable notifications for this server on your phone and send a test from your computer. [Phone setup](docs/guide.md#get-a-callback-on-the-lock-screen)
 
 ## What stays in BB
 

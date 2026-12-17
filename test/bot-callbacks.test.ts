@@ -31,12 +31,13 @@ async function harness(storage = new Map<string, unknown>()) {
   const message = vi.fn(async () => ({ message: answer }));
   const send = vi.fn();
   const publish = vi.fn();
-  const callRpc = vi.fn(async () => ({ ok: true, channels: ["web"] }));
+  const getSettings = vi.fn(async () => ({values:{mobileEnabled:true}}));
+  const callRpc = vi.fn<() => Promise<unknown>>(async () => ({ ok: true, channels: ["web"] }));
   const set = vi.fn(async (key: string, value: unknown) => { storage.set(key, structuredClone(value)); });
   const on: Record<string, Event> = {};
   let route!: Handler;
   const bb = {
-    sdk: { threads: { list, events: {list:events}, timeline, message, send }, plugins: {callRpc} },
+    sdk: { threads: { list, events: {list:events}, timeline, message, send }, plugins: {getSettings,callRpc} },
     realtime: { publish }, events: { on: (name: string, handler: Event) => { on[name] = handler; } },
     storage: { kv: { get: (key:string) => structuredClone(storage.get(key)), set } }, log: {warn:vi.fn()},
     http: { experimental_caller: () => ({kind:caller}),
@@ -58,11 +59,79 @@ async function harness(storage = new Map<string, unknown>()) {
     live.status = status === "failed" ? "error" : "idle";
   }
   return { live, storage, service, post, inbox, finish, settle, update, events, storedEvents, timeline, rows,
-    set, message, list, publish, callRpc, send, caller: (role:string) => { caller = role; },
+    set, message, list, publish, callRpc, getSettings, send, caller: (role:string) => { caller = role; },
     pin: (value:string[] | null) => { pins = value; } };
 }
 
 afterEach(() => vi.useRealTimers());
+describe("phone setup through BB", () => {
+  const status = {action:"phone-status"};
+  const test = {action:"test-alert",confirm:"all-enabled-devices"};
+  const devices = {subscriptions: [
+    {id:"device",platform:"ios",deviceLabel:"Confidential",tokenSuffix:"123456"},
+    {platform:"android"}, {platform:"ios"},
+  ]};
+  it("only discloses platform counts to the owner, without alerting or touching a chat",async()=>{
+    const h=await harness();
+    h.caller("client");
+    expect((await h.post(status)).status).toBe(403);
+    expect((await h.post(test)).status).toBe(403);
+    expect(h.getSettings).not.toHaveBeenCalled();
+    h.caller("owner");
+    h.callRpc.mockResolvedValueOnce(devices);
+    const res = await h.post(status);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({state:"enabled",ios:2,android:1});
+    expect(h.callRpc).toHaveBeenCalledTimes(1);
+    expect(h.callRpc).toHaveBeenCalledWith(expect.objectContaining({pluginId:"push-notifications",
+      method:"pushSubscriptions.list",input:{}}));
+    expect(h.set).not.toHaveBeenCalled();
+    expect(h.list).not.toHaveBeenCalled();
+    expect(h.send).not.toHaveBeenCalled();
+  });
+  it("separates disabled, unavailable and unregistered, with no send",async()=>{
+    const h=await harness();
+    h.getSettings.mockResolvedValueOnce({values:{mobileEnabled:false}});
+    expect(await (await h.post(status)).json()).toEqual({state:"off"});
+    h.getSettings.mockRejectedValueOnce(Error("private data"));
+    expect(await (await h.post(status)).json()).toEqual({state:"unavailable"});
+    expect(h.callRpc).not.toHaveBeenCalled();
+    h.callRpc.mockRejectedValueOnce(Error("rpc unavailable"));
+    expect(await (await h.post(status)).json()).toEqual({state:"unavailable"});
+    h.callRpc.mockResolvedValue({subscriptions:[]});
+    expect(await (await h.post(status)).json()).toEqual({state:"enabled",ios:0,android:0});
+    expect(await (await h.post(test)).json()).toEqual({state:"unavailable"});
+    expect(h.callRpc).toHaveBeenCalledTimes(3);
+  });
+  it("rechecks registration on confirmation, sends a fixed test once and limits repeats",async()=>{
+    const h=await harness();
+    for (const bad of [{action:"test-alert"}, {...test,body:"spoof"}, {...test,threadId}])
+      expect((await h.post(bad)).status).toBe(400);
+    expect(h.callRpc).not.toHaveBeenCalled();
+    h.callRpc.mockResolvedValueOnce(devices).mockResolvedValueOnce({ok:true,channels:["mobile"]});
+    expect(await (await h.post(test)).json()).toEqual({state:"accepted"});
+    expect(await (await h.post(test)).json()).toEqual({state:"cooldown"});
+    expect(h.callRpc).toHaveBeenCalledTimes(2);
+    expect(h.callRpc).toHaveBeenLastCalledWith(expect.objectContaining({
+      pluginId:"push-notifications",method:"notifications.send",
+      input:{title:"BB callback test",body:"If you can see this, bot alerts can reach this device."},
+    }));
+    expect(h.send).not.toHaveBeenCalled();
+  });
+  it("doesn't confuse web or desktop delivery with native acceptance or block callbacks",async()=>{
+    const h=await harness();
+    let finish!: (result:unknown)=>void;
+    const dispatch = new Promise(resolve=>{finish=resolve;});
+    h.callRpc.mockResolvedValueOnce(devices).mockReturnValueOnce(dispatch);
+    const waiting = h.post(test);
+    await vi.waitFor(()=>expect(h.callRpc).toHaveBeenCalledTimes(2));
+    expect(await (await h.post(test)).json()).toEqual({state:"cooldown"});
+    expect((await h.post(arm)).status).toBe(200);
+    finish({ok:true,channels:["desktop","web"]});
+    expect(await (await waiting).json()).toEqual({state:"unconfirmed"});
+  });
+});
+
 describe("opt-in bot callbacks", () => {
   it("ties notes to one final answer without storing content, sending or touching another thread", async () => {
     const h=await harness();

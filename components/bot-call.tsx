@@ -4,6 +4,7 @@ import { useBotCallbacks } from "@/hooks/use-bot-callbacks";
 import type { CallbackSummary } from "@/lib/callback-contract";
 import type { CallTarget } from "@/lib/bot-call";
 import { CallbackControls } from "./bot-callbacks";
+import { CallPhoneAlerts } from "./phone-alerts";
 import { Voicemail } from "./voicemail";
 import { Icon } from "./ui/icon";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
@@ -78,6 +79,8 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
           </label>
         </div>}
         {standby && !speaker && !call.reply && <p>No local voice detected. Replies will appear as text.</p>}
+        {(phase === "ready" || phase === "unavailable" || phase === "waiting") &&
+          <CallPhoneAlerts close={end} inCall={phase === "waiting"} />}
       </div>
       <div className="sp-call-actions">
         <button type="button" className={running ? "sp-call-end" : undefined} onClick={end}>
@@ -103,13 +106,15 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
   </Dialog>;
 }
 
-export function BotCall(props: Props & { showLabel?: boolean }) {
+export function BotCall(props: Props & { showLabel?: boolean; composer?: boolean }) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [reading, setReading] = useState<string>();
   const items = useBotCallbacks().filter(item => item.threadId === props.target.id);
   const unread = items.some(item => item.state === "incoming" || item.state === "missed");
   const pending = items.some(item => item.state === "waiting");
+  const action = unread ? "Voicemail" : pending ? "Callback set" : props.working ? "Call back" : "Call";
+  const callLabel = props.composer ? action + " · " + props.name : "Call " + props.name;
   const selected = items.find(item => item.id === reading);
   useLayoutEffect(() => {
     if (reading && !selected) { setReading(undefined); setOpen(false); }
@@ -129,10 +134,11 @@ export function BotCall(props: Props & { showLabel?: boolean }) {
     <button ref={button} type="button" className="sp-strip-button sp-call-open"
       data-callback={unread ? "missed" : pending ? "waiting" : undefined}
       aria-description={unread ? "New voicemail" : pending ? "Callback set" : undefined}
-      aria-haspopup="dialog" aria-label={"Call " + props.name}
-      title={"Call " + props.name + (unread ? " · New voicemail" : pending ? " · Callback set" : "")}
+      aria-haspopup="dialog" aria-label={callLabel}
+      title={props.composer ? callLabel : callLabel + (unread ? " · New voicemail" : pending ? " · Callback set" : "")}
       onClick={() => setOpen(true)}>
       <Phone />{props.showLabel && <span className="truncate">Call {props.name}</span>}
+      {props.composer && <span>{action}</span>}
     </button>
     {open && !reading && <VoicePanel {...props} key={attempt} items={items} open={setReading}
       recheck={() => setAttempt(n => n + 1)} end={close} restore={restore} />}
