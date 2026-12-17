@@ -1,6 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { visibleThreads } from "./assistant-context";
 import { linkedTasks, shortLabel } from "./linked-tasks";
+import { identifySteps, taskTracking } from "./task-tracking";
 import {
   PLAN_CHANNEL, PLAN_LIMIT, taskTarget, type ChatPlan, type LinkedQuery, type TaskTarget,
 } from "./task-contract";
@@ -72,15 +73,19 @@ function parseSteps(args: readonly string[]): Step[] | null {
 
 export function registerChatTasks(bb: BbPluginApi) {
   const sdk = bb.sdk;
-  // Only a cursor for native plans. An optional CLI plan stays in memory
-  // for this runtime and is never written to a task board or another chat.
+  // Native cursors and reported plans stay in memory. Only an explicit
+  // save copies a single step's title to a board.
   const recent = new Map<string, Marker>();
   function remember(id: string, marker: Marker) {
     recent.delete(id);
     recent.set(id, marker);
     if (recent.size > 128) recent.delete(recent.keys().next().value!);
   }
-  bb.events?.on("thread.deleted", ({ thread }) => { recent.delete(thread.id); });
+  const tracking = taskTracking(bb, chat_plan, target => chat(sdk, target));
+  bb.events?.on("thread.deleted", async ({ thread }) => {
+    recent.delete(thread.id);
+    await tracking.forget(thread.id);
+  });
 
   const usage = 'bb superpowers plan "done Inspect" "doing Implement" "todo Verify"';
   bb.cli?.register({
@@ -131,9 +136,10 @@ export function registerChatTasks(bb: BbPluginApi) {
     if (current.status !== row.status || (await latestTurn(sdk, threadId)) !== turn) return empty;
     if (native?.length && seq !== undefined) {
       remember(threadId, { project: projectId, turn, source: "provider", seq });
-      return present(empty, "provider", native);
+      return tracking.annotate(present(empty, "provider", identifySteps(input, turn, native)));
     }
-    return saved?.source === "reported" ? present(empty, saved.source, saved.steps) : empty;
+    return saved?.source === "reported"
+      ? tracking.annotate(present(empty, saved.source, identifySteps(input, turn, saved.steps))) : empty;
   }
 
   async function linked_tasks(input: LinkedQuery) {
@@ -142,5 +148,5 @@ export function registerChatTasks(bb: BbPluginApi) {
     await chat(sdk, input);
     return result;
   }
-  return { chat_plan, linked_tasks };
+  return { chat_plan, linked_tasks, tracked_task: tracking.tracked_task, save_plan_step: tracking.save_plan_step };
 }

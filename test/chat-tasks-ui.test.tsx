@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
 import { ChatTasks } from "../components/chat-tasks";
-import type { ChatPlan, TaskPage } from "../lib/task-contract";
+import type { ChatPlan, SaveResult, TaskPage } from "../lib/task-contract";
 import { thread } from "./fixtures";
 
 const target = { threadId:"thr_main", projectId:"proj_a" };
@@ -22,7 +22,10 @@ const record = (id:string, overrides={}) => ({ status:"ready", thread:{
 } });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function mount({ inChild=false, parent={}, compact=false, read=vi.fn(async (_params:unknown):Promise<ChatPlan> => plan),
+async function mount({ inChild=false, parent={}, compact=false,
+  save=vi.fn(async (_params:unknown):Promise<SaveResult> => ({status:"unavailable"})),
+  lookup=vi.fn(async (_params:unknown):Promise<unknown>=>null),
+  read=vi.fn(async (_params:unknown):Promise<ChatPlan> => plan),
   list=vi.fn(async (_params:unknown):Promise<TaskPage> => linked) } = {}) {
   const loaded = await loadPluginApp(app);
   const tasks = loaded.threadContextItems.find(s => s.id === "tasks");
@@ -34,9 +37,9 @@ async function mount({ inChild=false, parent={}, compact=false, read=vi.fn(async
       [target.threadId]:record(target.threadId,{title:"Purchase flow",...parent}),
       [child.threadId]:record(child.threadId,{parentThreadId:target.threadId}),
     } as never,
-    rpc:{chat_plan:read, linked_tasks:list},
+    rpc:{chat_plan:read, linked_tasks:list, save_plan_step:save, tracked_task:lookup},
   });
-  return {read,list,view};
+  return {read,list,view,save};
 }
 
 describe("Parent Tasks in BB’s native context card",()=>{
@@ -48,6 +51,8 @@ describe("Parent Tasks in BB’s native context card",()=>{
     expect(screen.getByText("1 of 6 done")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();
     expect(screen.getByText("UX-1 · In review")).toBeTruthy();
+    expect(screen.getByRole("link",{name:/Approve design/}).getAttribute("href")).toBe("/plugins/tasks/tasks/task/UX-1");
+    expect(document.querySelectorAll(".sp-task-mark[data-pulse]")).toHaveLength(1);
     expect(screen.getByLabelText("Plan steps").firstElementChild?.textContent).toContain("Measure tap targets");
     expect(screen.getByText("Finish notes")).toBeTruthy();
     expect(screen.queryByText("Read the brief")).toBeNull();
@@ -129,6 +134,7 @@ describe("Parent Tasks in BB’s native context card",()=>{
     await mount({read:vi.fn(async()=>({...plan,live:false})), parent:{status:"idle"}});
     expect(await screen.findByText("Last plan")).toBeTruthy();
     expect(screen.getByText("Unfinished")).toBeTruthy();
+    expect(document.querySelector("[data-pulse]")).toBeNull();
     expect(screen.queryByText("In progress")).toBeNull();
   });
   it("keeps a hidden card dormant until it actually enters the viewport", async () => {
@@ -153,5 +159,111 @@ describe("Parent Tasks in BB’s native context card",()=>{
     expect(list).toHaveBeenCalledOnce();
     cleanup();
     expect(disconnect).toHaveBeenCalledOnce();
+  });
+});
+
+const ref = "a".repeat(32) + "-" + "b".repeat(32);
+const tracked = {...plan,steps:[{...steps[0]!,ref}],total:1,completed:0};
+const review = () => screen.findByRole("button",{name:/Measure tap targets/});
+const board = {id:"design", name:"Design"};
+const savedTask = {id:"b",key:"UX-2",title:"Measure tap targets",status:"in_progress"} as const;
+const prepare = (boards=[board])=>({
+  read:vi.fn(async()=>tracked),list:vi.fn(async()=>({...linked,boards})),
+});
+
+describe("From checklist to BB Tasks",()=>{
+  it("keeps previews read-only on Escape and Cancel, then links the exact ticket on confirmation",async()=>{
+    const {save}=await mount(prepare());
+    const button=await review();
+    fireEvent.click(button);
+    expect(await screen.findByText("Design · In progress")).toBeTruthy();
+    fireEvent.keyDown(button,{key:"Escape"});
+    expect(document.activeElement).toBe(button);
+    expect(screen.queryByRole("group",{name:"Save checklist step"})).toBeNull();
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    save.mockResolvedValueOnce({status:"linked",task:savedTask});
+    const accept=screen.getByRole("button",{name:"Add to BB Tasks"});
+    accept.focus();
+    fireEvent.click(accept);
+    const link=await screen.findByRole("link",{name:/Measure tap targets/});
+    expect(link.getAttribute("href")).toBe("/plugins/tasks/tasks/task/UX-2");
+    expect(document.activeElement).toBe(link);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0]![0]).toEqual({...target,ref,status:"active",live:true,board:board.id});
+  });
+  it("requires a choice for multiple boards and offers the native manager if none are linked",async()=>{
+    const {save}=await mount(prepare([board,{id:"docs",name:"Docs"}]));
+    fireEvent.click(await review());
+    const add=screen.getByRole("button",{name:"Add to BB Tasks"}) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("combobox",{name:"BB Tasks board"}),{target:{value:"docs"}});
+    expect(screen.getByText("Docs · In progress")).toBeTruthy();
+    fireEvent.click(add);
+    await screen.findByText(/Couldn’t verify/);
+    expect(save.mock.calls[0]![0]).toMatchObject({board:"docs"});
+    cleanup();
+    const empty=await mount(prepare([]));
+    fireEvent.click(await review());
+    expect(screen.getByRole("link",{name:"BB Tasks"}).getAttribute("href")).toBe("/plugins/tasks/tasks");
+    expect(screen.queryByRole("button",{name:"Add to BB Tasks"})).toBeNull();
+    expect(empty.save).not.toHaveBeenCalled();
+  });
+  it("opens one previously attached step and never renders a malformed key as a link",async()=>{
+    const list=vi.fn(async()=>({...linked,rows:[savedTask,{...linked.rows[0]!,key:"../../escape"}],boards:[board]}));
+    const {save}=await mount({...prepare(),list});
+    const known=await screen.findByRole("link",{name:/Measure tap targets.*UX-2/});
+    expect(known.getAttribute("href")).toBe("/plugins/tasks/tasks/task/UX-2");
+    expect(screen.queryByRole("link",{name:/Approve design/})).toBeNull();
+    expect(screen.queryByRole("button",{name:/Measure tap targets/})).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("resolves saved steps off the loaded page by task ID, without re-running a board join",async()=>{
+    const lookup=vi.fn(async(_params:unknown):Promise<unknown>=>({...target,ref,task:savedTask}));
+    const read=vi.fn(async()=>({...tracked,steps:[{...tracked.steps[0]!,
+      tracking:{ref,board:board.id,state:"linked" as const,taskId:savedTask.id}}]}));
+    const {save,list}=await mount({...prepare(),read,lookup});
+    const link=await screen.findByRole("link",{name:/Measure tap targets/});
+    expect(link.getAttribute("href")).toBe("/plugins/tasks/tasks/task/UX-2");
+    expect(lookup.mock.calls[0]![0]).toEqual({...target,ref});
+    expect(list).toHaveBeenCalledOnce();
+    expect(save).not.toHaveBeenCalled();
+  });
+  it("recovers only the missing link and blocks replay on an uncertain result",async()=>{
+    const {save}=await mount(prepare());
+    save.mockResolvedValueOnce({status:"unattached",task:savedTask}).mockResolvedValueOnce({status:"unconfirmed"});
+    fireEvent.click(await review());
+    fireEvent.click(screen.getByRole("button",{name:"Add to BB Tasks"}));
+    const retry=await screen.findByRole("button",{name:"Retry link"});
+    expect(screen.getByRole("link",{name:"UX-2"}).getAttribute("href")).toBe("/plugins/tasks/tasks/task/UX-2");
+    fireEvent.click(retry);
+    await screen.findByText(/Creation unconfirmed/);
+    expect(screen.queryByRole("button",{name:"Add to BB Tasks"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Retry link"})).toBeNull();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+  it("drops the previous chat’s delayed result when switching from the parent to this child",async()=>{
+    const read=vi.fn(async (arg:unknown)=>({...tracked,...arg as typeof target}));
+    const list=vi.fn(async (arg:unknown)=>({...linked,...arg as typeof target,boards:[board]}));
+    const {save}=await mount({inChild:true,list,read});
+    let resolve!:(value:SaveResult)=>void;
+    save.mockImplementationOnce(async()=>new Promise<SaveResult>(r=>{resolve=r;}));
+    fireEvent.click(await review());
+    expect(screen.getByText(/parent chat “Purchase flow”/)).toBeTruthy();
+    const button=screen.getByRole("button",{name:"Add to BB Tasks"});
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(save).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button",{name:"This chat"}));
+    await review();
+    await act(async()=>{resolve({status:"linked",task:savedTask});});
+    expect(screen.queryByText(/UX-2/)).toBeNull();
+    fireEvent.click(await review());
+    expect(screen.getByText(/link the task to this chat/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Add to BB Tasks"}));
+    await screen.findByText(/Couldn’t verify/);
+    expect(save.mock.calls.map(([arg])=>(arg as typeof target).threadId)).toEqual([target.threadId,child.threadId]);
   });
 });

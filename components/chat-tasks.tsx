@@ -4,8 +4,9 @@ import {
   useRealtime, useRpc,
 } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "@/lib/rpc";
-import { PLAN_CHANNEL, type ChatPlan, type TaskPage, type TaskTarget } from "@/lib/task-contract";
+import { LINKS_CHANNEL, PLAN_CHANNEL, type ChatPlan, type TaskPage, type TaskTarget } from "@/lib/task-contract";
 import { Icon } from "./ui/icon";
+import { StepTitle, TaskLink } from "./task-link";
 
 // This is a native section of the same floating card as Child threads. BB
 // unmounts the children when folded, so all reads belong inside the section.
@@ -29,7 +30,7 @@ export function ChatTasks({ threadId, projectId }: TaskTarget) {
     return <div className="sp-tasks sp-tasks-note">Tasks unavailable for this chat.</div>;
   }
   if (!parentId) return <TaskBody key={projectId + "/" + threadId} threadId={threadId}
-    projectId={projectId} active={owner.status === "active"} />;
+    projectId={projectId} active={owner.status === "active"} chatLabel="this chat" />;
   return <ChildScope key={[projectId, parentId, threadId].join("/")} projectId={projectId}
     threadId={threadId} active={thread.status === "active"} parentId={parentId}
     parentName={owner.title || owner.titleFallback || "Parent chat"} parentActive={owner.status === "active"} />;
@@ -48,13 +49,14 @@ function ChildScope({ threadId, projectId, active, parentId, parentName, parentA
       </button>
       <button type="button" aria-pressed={own} onClick={() => setOwn(true)}>This chat</button>
     </div>
-    <TaskBody key={id} threadId={id} projectId={projectId} active={own ? active : parentActive} />
+    <TaskBody key={id} threadId={id} projectId={projectId} active={own ? active : parentActive}
+      chatLabel={own ? "this chat" : "the parent chat “" + parentName + "”"} />
   </>;
 }
 
 type Load<T> = T | "loading" | "error";
 
-function TaskBody({ threadId, projectId, active }: TaskTarget & { active: boolean }) {
+function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { active: boolean; chatLabel: string }) {
   const api = useRpc<typeof rpcContract>();
   const rpc = useRef(api);
   rpc.current = api;
@@ -92,6 +94,15 @@ function TaskBody({ threadId, projectId, active }: TaskTarget & { active: boolea
     if (event && typeof event === "object" && "threadId" in event && event.threadId === threadId)
       notify(n => n + 1);
   }, [threadId]));
+  const [linksChanged, changeLinks] = useState(0);
+  useRealtime(LINKS_CHANNEL, useCallback((event: unknown) => {
+    if (event && typeof event === "object" && "threadId" in event && event.threadId === threadId &&
+        "projectId" in event && event.projectId === projectId) {
+      notify(n => n + 1);
+      advance(null);
+      changeLinks(n => n + 1);
+    }
+  }, [threadId, projectId]));
 
   // Only a visible, running chat needs repeated head reads. Never poll the
   // task tracker along with the plan. Keep the current rows while refreshing.
@@ -138,7 +149,7 @@ function TaskBody({ threadId, projectId, active }: TaskTarget & { active: boolea
       }
     })();
     return () => { disposed = true; };
-  }, [opened, threadId, projectId, generation, next]);
+  }, [opened, threadId, projectId, generation, next, linksChanged]);
 
   const hasPlan = typeof plan !== "string" && plan.steps.length > 0;
   const hasTasks = typeof saved !== "string" && saved.rows.length > 0;
@@ -154,11 +165,15 @@ function TaskBody({ threadId, projectId, active }: TaskTarget & { active: boolea
   const empty = pending ? "Checking tasks…" : nextPage ? "No matches on this page" :
     active ? "No plan shared yet" : "No tasks linked";
   return <div className="sp-tasks" ref={root}>
-    {hasPlan && <Steps plan={plan} refresh={refreshButton} />}
-    {hasTasks && <Linked page={saved} refresh={hasPlan ? null : refreshButton} />}
+    {hasPlan && <Steps plan={plan} active={active && visible} visible={visible} generation={generation} chatLabel={chatLabel}
+      page={typeof saved === "object" ? saved : null} refresh={refreshButton} />}
+    {hasTasks && <Linked page={saved} active={active && visible} refresh={hasPlan ? null : refreshButton} />}
     {!hasPlan && !hasTasks && <div className="sp-tasks-heading">
       <span role="status">{plan === "error" || saved === "error" ? "Couldn’t check all tasks" : empty}</span>
       {refreshButton}
+    </div>}
+    {!hasTasks && typeof saved === "object" && <div className="sp-tasks-note">
+      <TaskLink>Open BB Tasks ↗</TaskLink>
     </div>}
     {plan === "error" && <div className="sp-tasks-note">Plan unavailable</div>}
     {saved === "error" && <div className="sp-tasks-note">BB Tasks unavailable</div>}
@@ -178,13 +193,16 @@ const boardStates = {
   done: "Done", canceled: "Canceled",
 };
 type State = keyof typeof stepStates;
-function Mark({ state }: { state: State }) {
-  return <span className="sp-task-mark" aria-hidden="true" data-state={state}>
+function Mark({ state, pulse }: { state: State; pulse?: boolean }) {
+  return <span className="sp-task-mark" aria-hidden="true" data-state={state} data-pulse={pulse || undefined}>
     {state === "completed" ? <Icon name="Check" className="size-3" /> : state === "failed" || state === "blocked" ? "!" : null}
   </span>;
 }
 
-function Steps({ plan, refresh }: { plan: ChatPlan; refresh: React.ReactNode }) {
+function Steps({ plan, page, refresh, active, generation, chatLabel, visible }: {
+  plan: ChatPlan; page: TaskPage | null; refresh: React.ReactNode; active: boolean; generation: number;
+  chatLabel: string; visible: boolean;
+}) {
   const { completed: done, total } = plan;
   return <div>
     <div className="sp-tasks-heading">
@@ -197,27 +215,30 @@ function Steps({ plan, refresh }: { plan: ChatPlan; refresh: React.ReactNode }) 
       <i style={{ width: (100 * done / total) + "%" }} />
     </div>
     <Rows items={plan.steps} label="Plan steps" render={(s, index) =>
-      <li key={index} data-state={s.status}>
-        <Mark state={s.status} />
-        <span>
+      <li key={s.ref || index} data-state={s.status}>
+        <Mark state={s.status} pulse={active && plan.live && s.status === "active"} />
+        <StepTitle key={[s.status, plan.live, generation].join("/")} step={s} plan={plan} page={page}
+          chatLabel={chatLabel} visible={visible}>
           <span className={s.status === "completed" || s.status === "pending" ? "sr-only" : "sp-task-state"}>
             {!plan.live && s.status === "active" ? "Unfinished" : stepStates[s.status]}
           </span>
           {s.text}
-        </span>
+        </StepTitle>
       </li>} />
     {plan.total > plan.steps.length && <div className="sp-tasks-note">Showing {plan.steps.length} of {plan.total} steps</div>}
   </div>;
 }
 
-function Linked({ page, refresh }: { page: TaskPage; refresh: React.ReactNode }) {
+function Linked({ page, refresh, active }: { page: TaskPage; refresh: React.ReactNode; active: boolean }) {
   const order = { in_progress:0, in_review:1, todo:2, backlog:3, done:4, canceled:5 };
   const rows = [...page.rows].sort((a,b) => order[a.status] - order[b.status]);
   return <div className="sp-tasks-linked">
-    <div className="sp-tasks-heading"><strong>Linked tasks</strong>{refresh}</div>
+    <div className="sp-tasks-heading"><strong><TaskLink>Linked tasks ↗</TaskLink></strong>{refresh}</div>
     <Rows items={rows} label="Linked tasks" render={row =>
       <li key={row.id} data-state={row.status}>
-        <span><span className="sp-task-meta">{row.key} · {boardStates[row.status]}</span>{row.title}</span>
+        {active && row.working && row.status !== "done" && row.status !== "canceled" &&
+          <Mark state="active" pulse />}
+        <TaskLink task={row}><span className="sp-task-meta">{row.key} · {boardStates[row.status]}</span>{row.title}</TaskLink>
       </li>} />
   </div>;
 }

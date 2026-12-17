@@ -33,7 +33,19 @@ Open **Thread context → Tasks** below **Child threads** or choose **Chat tools
 
 **Current plan** shows the steps shared by the agent for this turn. Work in progress comes first, followed by failed or blocked steps, upcoming work and completed steps. Expand the first five to see up to 48. The count includes the whole plan. While the list is visible and the chat is running, Superpowers checks for updates every five seconds.
 
-**Linked tasks** shows tickets attached to the selected chat on a BB Tasks board linked to the same project. Select **Check more linked tasks** to check the next 16 board entries. Refresh starts over at the first page. The tracker is optional. Superpowers never creates tickets or changes their status.
+The dot beside an active step pulses while the chat runs. A linked ticket can also pulse when BB Tasks reports that the selected chat is working on it. Reduced motion keeps the dot still.
+
+**Linked tasks** lists tickets attached to the selected chat on boards linked to this project. Select a title to open its detail view in BB Tasks. **Check more linked tasks** checks another 16 board entries. **Refresh tasks** starts over at the first page and picks up edits made on the board. You can follow a plan without installing Tasks.
+
+### Save a checklist step
+
+1. Select the step or its **+**. If several boards are linked to this project, choose one. If none are linked, open **BB Tasks** and link a board first.
+2. Check the destination and initial status. In a child’s **Parent** view, the link goes to the parent. Switch to **This chat** to save a child’s own step.
+3. Choose **Add to BB Tasks**. Superpowers copies the visible step title, sets its initial status and links the new ticket to that chat. It leaves descriptions and conversations out. Future plan updates leave the board status alone.
+
+The ticket key beside the step opens the saved task. Superpowers remembers up to 128 recent saves per chat using IDs and fingerprints. Matching steps in a later turn can reopen the same ticket. Changing a step’s wording can make it a new step.
+
+If a ticket was saved but the link failed, **Retry link** uses that ticket. If creation is unconfirmed, check the board before creating anything manually. Removing a verified link in Tasks keeps it removed.
 
 If the agent hasn’t published a plan, the list can be empty. **Settings → Plugins → Superpowers → Ask agents for progress** adds a short instruction to fresh top-level sessions for multi-step requests. It starts off and leaves child sessions, forks and bots with their own rules alone. Providers can still omit a plan.
 
@@ -220,7 +232,7 @@ Each provider retains a separate transcript. BB keeps the original parent links 
 
 Choose **Adaptive**, **Comfortable** or **Compact** in **This device**. Changes stay in that browser. You can reset the layout without changing your folders, bot rules or BB’s UI Scale. **Sidebar setup** also checks for optional companion plugins.
 
-Try BB’s **UI Scale** at 100% and turn on **Larger chat text** to enlarge chat titles in this browser. The preview shows the difference. At larger scales, controls wrap and tool tiles use fewer columns to fit narrow panes.
+Adjust BB’s **UI Scale** on each device. Text in the sidebar, preview, task list and tools follows the same scale as the rest of BB. The old **Larger chat text** preference is ignored. Touch controls keep a minimum hit area, and the native composer keeps its own typography.
 
 ### Desktop
 

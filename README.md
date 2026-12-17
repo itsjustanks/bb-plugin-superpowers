@@ -46,7 +46,9 @@ Already using Chat Sidebar? Your folders stay there. Switch back in Appearance a
 
 Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Recent activity**.
 
-Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**. [How plans and linked BB Tasks work](docs/guide.md#parent-tasks)
+Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**.
+
+A pulsing dot marks the step in progress. Select a linked title to open the ticket in **BB Tasks**. To save a new step, select **+**, check the board and chat, then choose **Add to BB Tasks**. [How plans and linked BB Tasks work](docs/guide.md#parent-tasks)
 
 ## Get a brief without leaving the chat
 
@@ -116,7 +118,7 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
   <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
 </p>
 
-Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device**. Turn on **Larger chat text** to make chat names easier to read without resizing BB’s composer. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
+Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device**. Adjust **UI Scale** in BB to resize text across the app, including the sidebar. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
 
 ## When the work is done
 

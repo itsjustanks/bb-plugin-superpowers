@@ -15,9 +15,6 @@ const compactLayout = (compact: string) => `
   ${compact} [data-promptbox-editor-scroll] {
     min-height: max(48px, 3rem) !important;
   }
-  ${compact} [data-promptbox-editor-content] [contenteditable="true"] {
-    font-size: max(16px, 1rem);
-  }
   ${compact} [data-promptbox-action-row] {
     column-gap: 0;
     padding: 0 .25rem 0 0;
@@ -40,14 +37,11 @@ const compactLayout = (compact: string) => `
 const css = `
 @media ${touchQuery}, (max-width: 480px) {
   ${box} [data-promptbox-editor-scroll] {
-    font-size: max(16px, 1rem);
     padding-inline-start: .875rem;
     overscroll-behavior-y: contain;
     scroll-padding-block: 8px;
   }
   ${box} [data-promptbox-editor-content] [contenteditable="true"] {
-    font-size: max(16px, 1rem);
-    line-height: 1.5;
     overflow-wrap: anywhere;
   }
   ${row} {

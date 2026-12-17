@@ -44,7 +44,7 @@
 .sp-activity-tab svg, .sp-needs-tab svg { display: none; }
 .sp-focus-tabs b, .sp-bot-tray b {
   background: color-mix(in srgb, #e8a317 17%, transparent);
-  color: var(--sp-amber); font-size: clamp(11px,.6875rem,18px);
+  color: var(--sp-amber); font-size: .6875rem;
   font-variant-numeric: tabular-nums; padding: 2px 5px; border-radius: 5px; line-height: 1.25;
 }
 .sp-focus-tabs button:is(:hover,[aria-expanded=true]), .sp-waiting-child button:hover,
@@ -128,8 +128,8 @@
 }
 .sp-focus-list a[data-reason="failed"] { color: var(--destructive); background: color-mix(in srgb, var(--destructive) 6%, transparent); }
 .sp-focus-list a:has(small) :is(strong, small, div) { grid-column: 1; }
-.sp-focus-list a:has(small) > span { grid-row: 1 / 4; grid-column: 2; font-size: max(14px, 1rem); }
-.sp-focus-list a:has(small) strong { font-size: max(14px, var(--sp-title)); white-space: normal; overflow-wrap: anywhere; }
+.sp-focus-list a:has(small) > span { grid-row: 1 / 4; grid-column: 2; font-size: 1rem; }
+.sp-focus-list a:has(small) strong { font-size: var(--sp-title); white-space: normal; overflow-wrap: anywhere; }
 .sp-focus-list a:has(small):is(:hover, [aria-current]) { box-shadow: inset 0 0 0 1px currentColor; }
 .sp-focus-list small { font-size: var(--sp-copy); line-height: 1.35; }
 .sp-focus-list a small { display: flex; gap: .375rem; align-items: center; font-weight: 550; }
@@ -155,12 +155,12 @@
   /* Preserve the four controls on a single row at large UI scales. Only
      the label wraps. Buttons added by alternate providers can flow below. */
   .sp-focus-tabs button {
-    min-height: max(var(--sp-hit), 1.75rem); font-size: max(12px,.6875rem);
+    min-height: max(var(--sp-hit), 1.75rem); font-size: .6875rem;
     padding: .2rem min(4px, .2rem); gap: min(.25rem, 4px);
   }
   .sp-focus-tabs button.sp-needs-tab { flex: 1 1 5ch; }
   .sp-needs-tab span { min-width: 0; }
-  .sp-needs-tab b { flex: none; padding-inline: min(.25rem, 4px); font-size: min(.625rem,16px); }
+  .sp-needs-tab b { flex: none; padding-inline: min(.25rem, 4px); font-size: .625rem; }
   /* Keep the whole inbox button, including its accessible name, in place. */
   .sp-bot-tray:has(b) svg { display: none; }
   .sp-bot-tray b { padding-inline: 4px; }
@@ -172,7 +172,7 @@
   .superpowers[data-focus] .sp-roomy { gap: 6px; padding-inline: 5px; }
   .superpowers[data-focus] .sp-location { gap: 4px; }
   .sp-focus-list a:is([data-reason="failed"], [data-reason="reply"]) { padding: 12px; column-gap: 6px; }
-  .sp-focus-list a:has(small) > span { font-size: max(12px, .8125rem); }
+  .sp-focus-list a:has(small) > span { font-size: .8125rem; }
   .sp-focus-list a:has(small) > div { white-space: normal; overflow-wrap: anywhere; }
   .sp-focus-list small i { max-width: 10px; max-height: 10px; }
   .sp-focus-list h3 { margin-block-start: 10px; }
@@ -196,7 +196,7 @@
 .sp-bot-home li + li { border-top: 1px solid var(--border); }
 .sp-bot-home li button {
   min-height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center;
-  cursor: pointer; font-size: max(12px,.8125rem); color: var(--muted-foreground); padding: .5rem;
+  cursor: pointer; font-size: .8125rem; color: var(--muted-foreground); padding: .5rem;
 }
 .sp-bot-home li button[data-count] { font-weight: 550; color: var(--foreground); background: var(--accent); border-radius: .5rem; }
 .sp-bot-home li button:first-child { min-width: 0; flex: 1; justify-content: flex-start; gap: .625rem; text-align: start; }
@@ -206,7 +206,7 @@
 .sp-bot-home li button:first-child > span + span { min-width: 0; }
 .sp-bot-home li :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sp-bot-home strong { color: var(--foreground); font-weight: 560; }
-.sp-bot-home small { font-size: max(12px,.75rem); }
+.sp-bot-home small { font-size: .75rem; }
 @container sp-bots (width < 19rem) {
   .sp-bot-home > :first-child { padding: 12px 16px; }
   .sp-bot-note { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -218,12 +218,12 @@
   .sp-bot-home li button:last-child { grid-column: 2; }
   .sp-bot-home li :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
 }
-.sp-device-settings { container: sp-device / inline-size; max-width: 38rem; font-size: max(13px, .875rem); overflow-wrap: anywhere; line-height: 1.45; }
+.sp-device-settings { container: sp-device / inline-size; max-width: 38rem; font-size: .875rem; overflow-wrap: anywhere; line-height: 1.45; }
 .sp-device-settings fieldset { display: grid; gap: .375rem; min-width: 0; border-block-start: 1px solid var(--border); margin-block: 1.25rem; }
 .sp-device-settings legend { font-weight: 600; padding-right: .625rem; margin-block-end: .5rem; }
 .sp-device-settings .sp-phone-choice { justify-content: flex-start; font-size: inherit; }
 .sp-device-settings small, .sp-device-settings p, .sp-device-settings [role=status] {
-  color: var(--muted-foreground); font-size: max(12px,.8125rem); line-height: 1.45;
+  color: var(--muted-foreground); font-size: .8125rem; line-height: 1.45;
 }
 .sp-device-settings [role=status] { align-self: center; }
 .sp-size-choices {
@@ -257,12 +257,12 @@
 .sp-layout-sample .sp-sample-wait { min-height: 2rem; padding-inline-start: .875rem; font-size: var(--sp-compact-title); }
 .sp-layout-sample em { padding: .125rem .25rem; }
 .sp-layout-sample small { display: block; font-size: var(--sp-copy); }
-.sp-sample-avatar { background: #187962; display: grid; place-items: center; width: clamp(28px, 1.75rem, 34px); aspect-ratio: 1; border-radius: 50%; font-size: clamp(11px, .8125rem, 14px); color: white; flex: none; }
+.sp-sample-avatar { background: #187962; display: grid; place-items: center; width: clamp(28px, 1.75rem, 34px); aspect-ratio: 1; border-radius: 50%; font-size: .8125rem; color: white; flex: none; }
 .sp-layout-sample > div:last-child .sp-sample-avatar { background: #4377a4; }
 .sp-layout-sample[data-size=compact] { font-size: var(--sp-compact-title); }
 .sp-layout-sample[data-size=compact] > div { min-height: max(32px, 2rem); }
 .sp-layout-sample[data-size=compact] small { display: none; }
-.sp-layout-sample[data-size=compact] .sp-sample-avatar { width: clamp(18px, 1.25rem, 22px); font-size: 11px; }
+.sp-layout-sample[data-size=compact] .sp-sample-avatar { width: clamp(18px, 1.25rem, 22px); font-size: .6875rem; }
 @container sp-device (width < 18rem) {
   .sp-size-choices { flex-direction: column; }
   .sp-layout-sample > div:first-child { flex-wrap: wrap; }
@@ -284,7 +284,7 @@
   border-radius: 999px; padding: .25rem .5rem;
   color: color-mix(in srgb,#da9013 65%,var(--foreground));
   background: color-mix(in srgb,#e8a317 12%,transparent);
-  font-weight: 550; font-size: max(11.5px,.71875rem);
+  font-weight: 550; font-size: .71875rem;
 }
 .sp-wait-dot { width: .4375rem; height: .4375rem; border-radius: 50%; background: #d48b12; }
 .sp-family-dialog .sp-child-link[data-lane=attention] {
@@ -297,25 +297,25 @@
   color: color-mix(in srgb,#e8a317 64%,var(--foreground));
 }
 .sp-family-dialog[data-anchored] .sp-child-link { padding: .375rem .625rem; min-height: 46px; gap: .5rem; border-radius: .5rem; }
-.sp-family-dialog[data-anchored] .sp-child-name { font-size: max(13px,.8125rem); }
+.sp-family-dialog[data-anchored] .sp-child-name { font-size: .8125rem; }
 .sp-family-dialog[data-anchored] .sp-child-mark { width: 1.625rem; height: 1.625rem; }
-.sp-family-dialog[data-anchored] .sp-child-detail { font-size: max(11px,.71875rem); }
+.sp-family-dialog[data-anchored] .sp-child-detail { font-size: .71875rem; }
 .sp-family-dialog[data-anchored] .sp-duo-child-heading { padding-block: .625rem; }
 @media (pointer: coarse) { .sp-child-bar[data-wide] > button { min-height: 44px; } }
 
 .sp-bot-actions { padding: .375rem min(.75rem, 12px); }
 .sp-bot-actions button {
   display: flex; gap: .625rem; align-items: center; justify-content: flex-start;
-  min-height: 44px; width: 100%; padding: .5rem; font-size: max(13px,.875rem);
+  min-height: 44px; width: 100%; padding: .5rem; font-size: .875rem;
   font-weight: 520; cursor: pointer; text-align: start; overflow-wrap: anywhere;
 }
 .sp-bot-actions svg { flex: none; }
 .sp-bot-reads { display: grid; gap: .625rem; overflow-wrap: anywhere; }
-.sp-bot-reads strong { font-size: max(13px,.875rem); }
+.sp-bot-reads strong { font-size: .875rem; }
 .sp-bot-reads li { border-block-start: 1px solid var(--border); padding-block: .625rem; }
 .sp-bot-reads p { margin-block-start: .375rem; }
 .sp-bot-reads [role=status]:empty { display: none; }
-.sp-bot-reads [role=status] { color: var(--muted-foreground); font-size: max(12px, .8125rem); }
+.sp-bot-reads [role=status] { color: var(--muted-foreground); font-size: .8125rem; }
 .sp-bot-reads > button { justify-self: start; min-height: 44px; }
 .sp-agent-tabs { scroll-padding-inline: 1rem; scrollbar-width: thin; }
 .sp-agent-tabs button { padding-inline: .5rem; }
@@ -330,7 +330,7 @@
 .sp-visit-header { display: flex; align-items: center; gap: .25rem; }
 .sp-visit-header button, .sp-recent-work button, .sp-recent-work summary {
   min-width: 36px; min-height: 34px; cursor: pointer; text-align: start;
-  font-size: max(12px,.8125rem); border-radius: .375rem; color: var(--muted-foreground);
+  font-size: .8125rem; border-radius: .375rem; color: var(--muted-foreground);
 }
 .sp-visit-header button, .sp-recent-work button {
   display: flex; align-items: center; justify-content: center; padding: .3125rem; gap: .5rem;
@@ -346,14 +346,14 @@
 }
 .sp-visit-header span, .sp-recent-work { overflow-wrap: anywhere; }
 .sp-recent-work {
-  font-size: max(12px,.8125rem); width: 100%; min-height: 0;
+  font-size: .8125rem; width: 100%; min-height: 0;
   overscroll-behavior: contain; overflow-y: auto; padding-block: .375rem .75rem;
 }
 .sp-visit .sp-recent-work { max-height: min(34dvh, 22rem); }
 .sp-recent-work > * + * { margin-top: .375rem; }
 .sp-recent-work > :is(button, strong, small) { padding-inline: .4375rem; }
 .sp-recent-work > :is(strong, small) { display: block; }
-.sp-recent-work small, .sp-recent-work p { color: var(--muted-foreground); font-size: max(12px,.75rem); }
+.sp-recent-work small, .sp-recent-work p { color: var(--muted-foreground); font-size: .75rem; }
 .sp-recent-work button { width: 100%; justify-content: space-between; }
 .sp-recent-work button span { min-width: 0; flex: 1; }
 .sp-recent-work .sp-visit-decision { background: color-mix(in srgb,#e8a317 11%,transparent); color: var(--foreground); }
@@ -368,7 +368,7 @@
 /* A single, pane-scoped tool sheet, with native destinations behind it. */
 .sp-action-grid, .sp-extra-action {
   min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-  padding: .5rem .75rem .875rem; font-size: max(13px,.8125rem); overflow-wrap: anywhere;
+  padding: .5rem .75rem .875rem; font-size: .8125rem; overflow-wrap: anywhere;
 }
 .sp-action-grid {
   display: grid; gap: .5rem;
@@ -392,10 +392,10 @@
 .sp-action-grid svg, .sp-duo-dismiss svg, .sp-extra-action [data-return-tools] svg {
   min-width: 14px; min-height: 14px;
 }
-.sp-children-dialog :is(h2, [role=heading]) { font-size: max(14px, 1rem); line-height: 1.35; }
+.sp-children-dialog :is(h2, [role=heading]) { font-size: 1rem; line-height: 1.35; }
 .sp-action-grid [data-action="brief"] svg { color: color-mix(in srgb, #9860fa 75%, var(--foreground)); }
 :is(.sp-action-grid, .sp-extra-action) :is(small, p) {
-  font-size: max(12px,.75rem); font-weight: 400; line-height: 1.45;
+  font-size: .75rem; font-weight: 400; line-height: 1.45;
   display: block; color: var(--muted-foreground);
 }
 .sp-extra-action [data-return-tools] {
@@ -403,7 +403,7 @@
   font-weight: 570; border-radius: .5rem; padding: 0 .375rem;
 }
 .sp-extra-action button { min-height: 40px; }
-.sp-extra-action :is(input, textarea) { min-width: 0; width: 100%; font-size: max(14px, .875rem); }
+.sp-extra-action :is(input, textarea) { min-width: 0; width: 100%; font-size: .875rem; }
 .sp-extra-action textarea { border: 1px solid var(--border); border-radius: .625rem; padding: .625rem .75rem; }
 .sp-extra-action .sp-action-primary {
   width: 100%; border-radius: .625rem; background: var(--primary); color: var(--primary-foreground);
@@ -413,12 +413,12 @@
 .sp-extra-action button:disabled { opacity: .55; cursor: default; }
 .sp-extra-action .sp-tool-pair { display: flex; align-items: center; gap: .125rem; }
 .sp-tool-pair button:first-child { flex: 1; }
-.sp-tool-pair button:last-child { font-size: max(12px, .75rem); color: var(--muted-foreground); }
+.sp-tool-pair button:last-child { font-size: .75rem; color: var(--muted-foreground); }
 .sp-extra-action .sp-action-row { width: 100%; }
 .sp-extra-action .sp-action-row span, .sp-tool-pair span { flex: 1; min-width: 0; }
 .sp-extra-action p { padding: .375rem; }
 .sp-extra-action .sp-mcp-list:empty { display: none; }
-.sp-extra-action .sp-mcp-list strong { font-weight: 520; font-size: max(11.5px, .75rem); color: var(--muted-foreground); }
+.sp-extra-action .sp-mcp-list strong { font-weight: 520; font-size: .75rem; color: var(--muted-foreground); }
 .sp-extra-action .sp-mcp-list [data-on="true"] { color: color-mix(in srgb,#0bb980 55%,var(--foreground)); }
 .sp-extra-action .sp-mcp-tabs { margin-bottom: .375rem; }
 .sp-extra-action .sp-text-action { margin-inline-end: .625rem; }
@@ -439,7 +439,7 @@
 }
 @media (pointer: coarse) {
   .sp-extra-action button { min-height: 44px; }
-  .sp-extra-action :is(input, textarea) { font-size: max(16px, 1rem); }
+  .sp-extra-action :is(input, textarea) { font-size: 1rem; }
 }
 
 .sp-companions { margin-top: 1rem; }
@@ -451,7 +451,7 @@
 .sp-companions button:hover { background: var(--muted); }
 .sp-companions button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .sp-companions small, .sp-companions button > span + span {
-  display: block; color: var(--muted-foreground); font-size: max(12px,.75rem); line-height: 1.5;
+  display: block; color: var(--muted-foreground); font-size: .75rem; line-height: 1.5;
 }
 .sp-companions button > span + span { text-align: end; }
 .sp-companions [data-running]::before {

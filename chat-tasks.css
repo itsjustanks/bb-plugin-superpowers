@@ -9,7 +9,7 @@
 .sp-tasks {
   min-width: 0;
   color: var(--foreground);
-  font-size: max(12px, .8125rem);
+  font-size: .8125rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
   --task-active: color-mix(in srgb, #448bfc 75%, var(--foreground));
@@ -27,7 +27,7 @@
 }
 .sp-tasks-heading strong { font-weight: 560; margin-inline-end: auto; }
 .sp-task-scope, .sp-tasks-heading > span, .sp-task-meta, .sp-tasks-more, .sp-tasks-note {
-  font-size: max(12px, .75rem);
+  font-size: .75rem;
   color: var(--muted-foreground);
 }
 .sp-tasks-heading > span { font-variant-numeric: tabular-nums; }
@@ -86,7 +86,7 @@
 .sp-task-mark:is([data-state="failed"], [data-state="blocked"]) { border-color: currentColor; font-weight: 600; color: var(--task-issue); }
 .sp-task-mark[data-state="completed"] { border-color: transparent; color: var(--task-done); }
 .sp-task-mark svg { width: 1em; height: 1em; flex: none; }
-.sp-task-meta, .sp-task-state { display: block; font-size: max(11px,.6875rem); font-weight: 540; }
+.sp-task-meta, .sp-task-state { display: block; font-size: .6875rem; font-weight: 540; }
 .sp-tasks :is([data-state="failed"], [data-state="blocked"]) .sp-task-state { color: var(--task-issue); }
 .sp-tasks :is([data-state="active"] .sp-task-state, [data-state="in_progress"] .sp-task-meta) { color: var(--task-active); }
 .sp-tasks li:is([data-state="completed"], [data-state="done"], [data-state="canceled"]) { color: var(--muted-foreground); }
@@ -108,4 +108,92 @@
 @media (pointer: coarse) {
   .sp-tasks button { min-height: 44px; min-width: 44px; }
   .sp-task-scope button { min-height: 44px; }
+}
+
+/* The row stays in place while the inner dot breathes. An idle task with
+   an "In progress" board status is not evidence of a live chat. */
+@media (prefers-reduced-motion: no-preference) {
+  .sp-task-mark[data-pulse]::before {
+    animation: sp-task-live 1.8s ease-in-out infinite;
+  }
+  .sp-task-meter i { transition: width .25s ease; }
+}
+@keyframes sp-task-live {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 var(--task-active); }
+  50% { opacity: .5; box-shadow: 0 0 0 .16em transparent; }
+}
+.sp-task-link, .sp-step-title { min-width: 0; max-width: 100%; }
+.sp-step-title, .sp-tasks li > .sp-task-link { flex: 1; }
+.sp-tasks .sp-task-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: .25em;
+  text-underline-offset: .19em;
+  overflow-wrap: anywhere;
+}
+.sp-tasks .sp-task-link:hover, .sp-tasks .sp-task-link:focus-visible { text-decoration: underline; }
+.sp-tasks .sp-task-link:focus-visible, .sp-step-review select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.sp-tasks .sp-track-toggle {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  text-align: start;
+  padding: 0 1.3em 0 0;
+  overflow-wrap: anywhere;
+}
+.sp-task-add {
+  position: absolute;
+  inset: 0 0 auto auto;
+  color: var(--muted-foreground);
+  width: 1.25em;
+  text-align: center;
+  font-weight: 500;
+}
+.sp-task-key { font-size: .9em; white-space: nowrap; margin-inline-start: .5em; color: var(--muted-foreground); }
+.sp-step-review {
+  margin-top: .45em;
+  padding-top: .45em;
+  border-top: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5em;
+  font-size: .75rem;
+  color: var(--muted-foreground);
+}
+.sp-step-review > span:first-of-type { font-weight: 550; color: var(--foreground); }
+.sp-step-review > div { display: flex; justify-content: flex-end; gap: .25em; flex-wrap: wrap; }
+.sp-step-review select {
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: var(--background);
+  padding: .3em;
+  min-width: 0;
+  border-radius: .4em;
+}
+.sp-tasks .sp-step-review .sp-task-link { display: inline; color: var(--foreground); text-decoration: underline; }
+.sp-step-review button { max-width: 100%; }
+.sp-step-review button:disabled { opacity: .6; }
+.sp-tasks button.sp-task-save {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding-inline: .55em;
+  font-weight: 550;
+}
+.sp-tasks button.sp-task-save:not(:disabled):hover { background: var(--primary); color: var(--primary-foreground); opacity: .88; }
+@media (pointer: coarse) {
+  .sp-tasks li { align-items: center; padding-block: .1em; }
+  .sp-tasks .sp-task-mark { margin-top: 0; }
+  .sp-tasks .sp-track-toggle, .sp-tasks .sp-task-link, .sp-step-review select { min-height: 44px; }
+  .sp-tasks .sp-task-link { display: flex; flex-direction: column; justify-content: center; }
+  .sp-task-add { inset-block-start: 50%; transform: translateY(-50%); }
+  .sp-task-key { margin-inline-start: 0; white-space: normal; }
+}
+@media (pointer: coarse) {
+  .sp-tasks li:has([data-review]) { align-items: flex-start; }
+  .sp-tasks li:has([data-review]) > .sp-task-mark { margin-block-start: max(.25em, calc(22px - .5em)); }
 }

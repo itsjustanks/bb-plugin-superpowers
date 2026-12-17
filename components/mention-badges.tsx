@@ -30,7 +30,7 @@ button[data-sp-mention] > div { flex: 1 1 auto; min-width: 0; }
   -webkit-line-clamp: 2;
   padding: 0 .3125rem;
   border-radius: .55rem;
-  font-size: max(11px, .71875rem);
+  font-size: .71875rem;
   line-height: 1.35;
   font-weight: 500;
   color: var(--foreground);
@@ -40,7 +40,7 @@ button[data-sp-mention] > div { flex: 1 1 auto; min-width: 0; }
 }
 .prompt-mention-pill[data-sp-mention]::after {
   margin-inline: .125rem -.125rem;
-  font-size: max(11px, .6875rem);
+  font-size: .6875rem;
   max-width: min(10rem, 70%);
   flex: 0 1 auto;
 }
@@ -70,7 +70,7 @@ button[data-sp-mention] > div { flex: 1 1 auto; min-width: 0; }
   button[data-sp-mention] > div > :nth-child(n+3) {
     min-width: 0;
     margin-inline-start: 0;
-    font-size: max(11px, .71875rem);
+    font-size: .71875rem;
     line-height: 1.35;
     color: var(--muted-foreground);
   }
@@ -84,7 +84,7 @@ button[data-sp-mention] > div { flex: 1 1 auto; min-width: 0; }
   }
 }
 @container mention-menu (max-width: 17rem) {
-  button[data-sp-mention]::after { font-size: max(11px, .6875rem); }
+  button[data-sp-mention]::after { font-size: .6875rem; }
   button[data-sp-mention] > div > svg { display: none; }
 }
 `;

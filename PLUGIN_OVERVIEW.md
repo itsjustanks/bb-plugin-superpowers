@@ -4,7 +4,9 @@ A checkout review has three child chats. The payment test is running, a refund e
 
 Open **Since your last visit** for a recent reply, evidence links and a saved recap when available. Under **This device**, preview three row sizes, change sidebar tabs or reset only this device.
 
-Open **Tasks** beneath **Child threads** in the context card to follow the parent’s plan. Check active steps, blockers and linked BB Tasks. Switch to **This chat** for an individual child’s progress. On small screens the same list is in **Chat tools**, and **Larger chat text** makes sidebar titles easier to read.
+Follow the parent’s plan under **Thread context → Tasks** or in **Chat tools**. Switch to **This chat** for a child’s progress. Select a linked title to open the ticket in BB Tasks, or use **+** to review and save a step. A live dot marks work in progress.
+
+Use BB’s **UI Scale** to adjust text across the sidebar, task card and chat tools on each device.
 
 ## Ask for a brief in chat
 

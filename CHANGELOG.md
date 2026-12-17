@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- Use BB’s per-device **UI Scale** for chat labels, task rows and menus. The old **Larger chat text** switch no longer changes the list or settings preview. Superpowers leaves the composer font to BB.
+- Open a linked BB Task by selecting its title. Select **+** on a checklist step, check the destination, then choose **Add to BB Tasks** to create a ticket and link it to the selected chat.
+- A pulsing dot marks work in progress. It stays still with reduced motion or when the chat stops.
+- Retry an interrupted link without creating a second task. Saved steps reopen the original ticket across turns, including tickets beyond the first board page.
+
 ## 0.9.0
 
 - Follow the parent’s plan under **Thread context → Tasks** or in **Chat tools**. Switch to **This chat** for a child’s own checklist.
