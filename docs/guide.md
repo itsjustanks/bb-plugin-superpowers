@@ -27,6 +27,24 @@ Start in **All** for the whole tree. An attention row beneath a parent opens the
 
 If work changed while you were away, open **Since your last visit**. The recent activity view checks the latest messages and any saved BB Recap on demand. Follow the links to a reply, file or child chat for details. The view can miss work outside the recent history. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
 
+## Parent tasks
+
+Open **Thread context → Tasks** below **Child threads** or choose **Chat tools → Tools → Tasks**. A child opens on its direct parent’s list. Use **This chat** to switch to just that child. The lists stay separate.
+
+**Current plan** shows the steps shared by the agent for this turn. Work in progress comes first, followed by failed or blocked steps, upcoming work and completed steps. Expand the first five to see up to 48. The count includes the whole plan. While the list is visible and the chat is running, Superpowers checks for updates every five seconds.
+
+**Linked tasks** shows tickets attached to the selected chat on a BB Tasks board linked to the same project. Select **Check more linked tasks** to check the next 16 board entries. Refresh starts over at the first page. The tracker is optional. Superpowers never creates tickets or changes their status.
+
+If the agent hasn’t published a plan, the list can be empty. **Settings → Plugins → Superpowers → Ask agents for progress** adds a short instruction to fresh top-level sessions for multi-step requests. It starts off and leaves child sessions, forks and bots with their own rules alone. Providers can still omit a plan.
+
+For providers without native plans, an agent can replace its checklist from the active BB chat with a command like this one.
+
+```sh
+bb superpowers plan "done Check layout" "doing Test on phone" "blocked Await review" "todo Write notes"
+```
+
+Native plans take precedence. Each command replaces all reported steps for that turn. The plugin keeps up to 128 recent plan references or checklists in memory. **Last plan** shows what the plugin last saw for the latest turn. A step left in progress when a chat stops appears as **Unfinished**. Reloading the plugin clears that memory. Superpowers never builds a checklist from chat messages or shell history.
+
 ## Child chats
 
 A parent can show **Needs you** because one of its children needs input. Select the number beside the parent to expand its branch. Selecting the parent’s title always opens the parent.
@@ -151,6 +169,7 @@ In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat to
 - Preview a workspace file or insert its reference, mention a chat or dictate text. Additions go to your draft. Review them before sending.
 - Open **MCP connections** to inspect connection names and scopes or [work with the last result](mcp-apps.md). **Make a searchable list** works even when the provider returned ordinary text. It adds a request to the draft.
 - Choose **Recent activity** to catch up or request an **Inline brief** to ask the agent a question.
+- Choose **Tasks** for the [parent’s checklist and linked tickets](#parent-tasks).
 
 ## Inline briefs
 
@@ -200,6 +219,8 @@ Each provider retains a separate transcript. BB keeps the original parent links 
 ## Screen layouts
 
 Choose **Adaptive**, **Comfortable** or **Compact** in **This device**. Changes stay in that browser. You can reset the layout without changing your folders, bot rules or BB’s UI Scale. **Sidebar setup** also checks for optional companion plugins.
+
+Try BB’s **UI Scale** at 100% and turn on **Larger chat text** to enlarge chat titles in this browser. The preview shows the difference. At larger scales, controls wrap and tool tiles use fewer columns to fit narrow panes.
 
 ### Desktop
 

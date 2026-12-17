@@ -13,7 +13,7 @@ const chosen = { source: "codex-config" as const, name: "team_mail", mode: "ask"
 const finish: Array<() => Promise<unknown>> = [];
 afterEach(async () => { for (const dispose of finish.splice(0)) await dispose(); });
 
-async function host(prev?: RuleState, preferMcpViews=false) {
+async function host(prev?: RuleState, preferMcpViews=false, suggestTaskPlans=false) {
   const data = [main,child,other].map(id => ({
     ...thread({ id, projectId, providerId: "codex", title: "Example " + id, pinnedAt: 22,
       visibility: "visible", parentThreadId: null, sourceThreadId: null, originKind: null, lifecycleOwnerThreadId: null }),
@@ -35,7 +35,7 @@ async function host(prev?: RuleState, preferMcpViews=false) {
     throw Error("Unexpected plugin call");
   });
   const sdkCall = vi.fn(async ({method}: {method:string}) => rpc(method));
-  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",settings:{preferMcpViews},sdk:{
+  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",settings:{preferMcpViews,suggestTaskPlans},sdk:{
     threads:{list:list as never}, plugins:{callRpc:sdkCall as never},
   }});
   finish.push(() => harness.lifecycle.dispose());
@@ -98,6 +98,30 @@ describe("Assistant rules",()=>{
     expect(msg).not.toMatch(/reclaim_status|bb thread list|thr_source|Report the outcome/);
     expect(instructions(initialRules())).toBe("");
     expect(instructions(entry().rules).length).toBeLessThan(1100);
+  });
+  it("only suggests progress when enabled for ordinary parent chats",async()=>{
+    const h=await host(undefined,false,true);
+    for (const provider of ["codex","claude-code","acp"]) {
+      const config=await h.config(other,provider);
+      expect(config.instructions).toContain("bb superpowers plan");
+      expect(config.instructions).toContain("native plan");
+      expect(config.instructions!.length).toBeLessThan(280);
+      expect(config.tools).toEqual([]);
+      expect(config.skills).toEqual([]);
+    }
+    for (const ctx of [context({thread:{id:child,parentThreadId:main}}),
+      context({thread:{id:other,sourceThreadId:main}}),
+      context({thread:{id:other},origin:{kind:"fork",pluginId:"side-chat"}})])
+      expect((await h.b.resolveAgentConfiguration(ctx)).instructions).toBeNull();
+    expect(h.sdkCall).not.toHaveBeenCalled();
+    await h.save(entry());
+    expect((await h.config(main)).instructions).not.toContain("bb superpowers plan");
+    await h.harness.setSettings({preferMcpViews:true,suggestTaskPlans:true});
+    const both=(await h.config(other)).instructions;
+    expect(both).toContain("bb superpowers plan");
+    expect(both).toContain("::mcp-app");
+    await h.harness.setSettings({preferMcpViews:false,suggestTaskPlans:false});
+    expect((await h.config(other)).instructions).toBeNull();
   });
   it("offers short MCP guidance only on opt-in and respects a bot's own choice",async()=>{
     const h=await host(undefined,true);

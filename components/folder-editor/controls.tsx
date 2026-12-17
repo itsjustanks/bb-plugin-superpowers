@@ -209,7 +209,7 @@ export function DebouncedInput({
       onKeyDown={(event) => {
         if (event.key === "Enter") event.currentTarget.blur();
       }}
-      className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      className="h-9 w-full rounded-md border border-input bg-transparent px-3 sp-item-text outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
     />
   );
 }

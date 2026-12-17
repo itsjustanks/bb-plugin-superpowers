@@ -209,7 +209,8 @@ function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop }: 
         <button type="button" aria-pressed={view === "tools" || extra} onClick={() => choose("tools")}>Tools</button>
         <button type="button" aria-pressed={view === "messages"} onClick={() => choose("messages")}>Messages</button>
         <button type="button" aria-pressed={view === "tabs"} onClick={() => choose("tabs")}>
-          Panel tabs {tabs.tabs.length > 0 && <span>{tabs.tabs.length}</span>}
+          <span className="sp-panel-name">Panel tabs</span><span className="sp-panel-short" aria-hidden>Tabs</span>
+          {tabs.tabs.length > 0 && <span className="sp-panel-count">{tabs.tabs.length}</span>}
         </button>
       </div>
       {view === "tabs" ? <Tabs state={tabs} leave={leave} /> :

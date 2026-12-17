@@ -285,7 +285,7 @@ function EntryRow({
         />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate">{name}</span>
-          <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span>
+          <span className="truncate sp-meta-text text-muted-foreground">{subtitle}</span>
         </span>
       </button>
       {fixed ? null : (

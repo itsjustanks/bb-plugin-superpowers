@@ -1,8 +1,9 @@
 import { useState, useSyncExternalStore } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import { parseSettings } from "@/lib/settings";
+import { useTouchLayout } from "@/hooks/use-touch-layout";
 import {
-  desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
+  desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, largerChatText, layouts,
   phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
@@ -40,12 +41,15 @@ const explanations = {
 };
 
 function LayoutSample({ layout, focus }: { layout: DeviceLayout; focus: boolean }) {
-  return <div className="sp-layout-sample" aria-hidden data-size={layout}>
+  const large = useDeviceToggle(largerChatText);
+  const touch = useTouchLayout();
+  return <div className="sp-layout-sample" aria-hidden data-size={layout}
+    data-large-text={large || undefined} data-phone={touch || undefined}>
     <div><b>All</b>{focus ? <><span>Needs you <em>1</em></span><span>Activity</span></> :
       <><span>Attention</span><span>Archive</span></>}<Icon name="Settings" className="size-4" /></div>
     <div><span className="sp-sample-avatar">N</span>
       <span><b>Checkout review</b><small>Northstar</small></span><span>3 ›</span></div>
-    {focus && <div className="sp-sample-wait"><span>↳</span> Receipt copy <span>Needs you</span></div>}
+    {focus && <div className="sp-sample-wait"><span>↳</span><b>Receipt copy</b><span>Needs you</span></div>}
     <div><span className="sp-sample-avatar">S</span>
       <span><b>Accessibility pass</b><small>Studio</small></span><span>3m</span></div>
   </div>;
@@ -64,6 +68,8 @@ export function DeviceSettings() {
     <LayoutSample layout={size === "adaptive" ? parseSettings(values).density : size} focus={focus} />
     <p aria-live="polite">{explanations[size]}</p>
     <fieldset><legend>Sidebar</legend>
+      <DeviceSwitch toggle={largerChatText} label="Larger chat text" />
+      <small>Enlarge chat names and details on this device. BB’s overall zoom stays the same.</small>
       <DeviceSwitch toggle={focusTabs} label="Needs you and Activity tabs" />
       <small>Folders stay under View options. Turn this off to keep the original folder tabs.</small>
       <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
@@ -80,7 +86,7 @@ export function DeviceSettings() {
     <div className="sp-setup-actions">
       <button type="button" onClick={() => {
         deviceLayout.set(deviceLayout.defaultValue());
-        for (const t of [focusTabs, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
+        for (const t of [largerChatText, focusTabs, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
           returnBrief, threadMentionBadges, historyLoading]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>

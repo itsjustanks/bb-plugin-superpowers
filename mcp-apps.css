@@ -131,7 +131,7 @@
   margin: 0.5rem 0;
   width: 100%;
   max-height: 12rem;
-  font-size: 0.8125rem;
+  font-size: max(12px, 0.8125rem);
   direction: ltr;
   unicode-bidi: isolate;
   white-space: pre-wrap;
@@ -154,7 +154,7 @@
 }
 .sp-app-input textarea {
   font-family: var(--font-mono, monospace);
-  font-size: 1rem;
+  font-size: max(14px, 1rem);
 }
 @media (pointer: coarse) {
   :is(.sp-app-view, .sp-app-choice) button,

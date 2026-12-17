@@ -46,6 +46,8 @@ Already using Chat Sidebar? Your folders stay there. Switch back in Appearance a
 
 Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Recent activity**.
 
+Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**. [How plans and linked BB Tasks work](docs/guide.md#parent-tasks)
+
 ## Get a brief without leaving the chat
 
 Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Superpowers appends an editable request after your draft and keeps your mentions and attachments. You decide when to send. The agent can answer with an inline Gen UI card or plain text. [See all four requests](docs/guide.md#inline-briefs)
@@ -81,7 +83,7 @@ Open **Chat tools → Tools → MCP connections** to check which BB connections 
 - **Visualize last result** drafts a request for a Generative UI card.
 
 <p>
-  <a href="screenshots/tools.png"><img src="screenshots/tools.png" width="32%" alt="Phone composer with six chat tools"></a>
+  <a href="screenshots/tools.png"><img src="screenshots/tools.png" width="32%" alt="Phone composer with Chat tools open"></a>
   <a href="screenshots/results.png"><img src="screenshots/results.png" width="32%" alt="Searchable results from an example inbox"></a>
   <a href="screenshots/mcp-review.png"><img src="screenshots/mcp-review.png" width="32%" alt="A chart app asks for permission to run a tool once"></a>
 </p>
@@ -114,7 +116,7 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
   <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
 </p>
 
-Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device** and check the preview before adjusting the rest. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
+Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device**. Turn on **Larger chat text** to make chat names easier to read without resizing BB’s composer. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
 
 ## When the work is done
 

@@ -2,6 +2,7 @@
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
 import "./experience.css";
+import "./chat-tasks.css";
 import "./mcp-apps.css";
 import { interactiveReply } from "./lib/interactive-reply";
 import { ResultFence } from "./components/mcp-results";
@@ -15,11 +16,12 @@ import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
+import { ChatTasksSection } from "./components/chat-tasks";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
 import { mountHistoryLoading } from "./components/history-loading";
 import { mountPhoneSpacing } from "./components/phone-spacing";
-import { definePluginApp } from "@get-bb/plugin-sdk/app";
+import { definePluginApp, experimental_THREAD_INFO_SECTION_GROUPS as sectionGroups } from "@get-bb/plugin-sdk/app";
 
 import { ChatList } from "./components/chat-list";
 import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./components/thread-actions";
@@ -77,6 +79,11 @@ export default definePluginApp((app) => {
     id: "child-archive",
     order: 40,
     component: ChildArchiveBar,
+  });
+  app.slots.experimental_threadContextItem?.({
+    id: "tasks", title: "Tasks",
+    group: sectionGroups.related, order: 20,
+    card: { section: ChatTasksSection },
   });
   app.slots.experimental_threadHeaderRow({
     id: "since-visit",

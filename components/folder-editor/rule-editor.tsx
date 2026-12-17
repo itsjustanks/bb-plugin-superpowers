@@ -221,7 +221,7 @@ export function RuleEditor({
           {handList(rule.excludeChats, (id) => set({ excludeChats: rule.excludeChats.filter((chat) => chat !== id) }))}
         </Field>
       ) : null}
-      <p className="px-4 pt-4 text-[11px] leading-relaxed text-muted-foreground">{t("folders.ruleHelp")}</p>
+      <p className="px-4 pt-4 sp-meta-text leading-relaxed text-muted-foreground">{t("folders.ruleHelp")}</p>
     </>
   );
 }

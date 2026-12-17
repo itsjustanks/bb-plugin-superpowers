@@ -83,7 +83,7 @@ export function HistoryPane({ onDone }: { onDone: () => void }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium">{when(item.replacedAt)}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">{summary(index)}</span>
+                  <span className="block truncate sp-meta-text text-muted-foreground">{summary(index)}</span>
                 </span>
                 {confirming === item.revision ? null : (
                   <button

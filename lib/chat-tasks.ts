@@ -1,0 +1,146 @@
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { visibleThreads } from "./assistant-context";
+import { linkedTasks, shortLabel } from "./linked-tasks";
+import {
+  PLAN_CHANNEL, PLAN_LIMIT, taskTarget, type ChatPlan, type LinkedQuery, type TaskTarget,
+} from "./task-contract";
+
+type Sdk = BbPluginApi["sdk"];
+type Step = ChatPlan["steps"][number];
+type Marker = { turn: string; project: string } & (
+  | { source: "provider"; seq: number }
+  | { source: "reported"; steps: Step[] }
+);
+
+async function chat(sdk: Sdk, target: TaskTarget) {
+  const row = (await visibleThreads(sdk, [target.threadId], "chat")).get(target.threadId);
+  if (!row || row.projectId !== target.projectId) throw Error("Chat unavailable.");
+  return row;
+}
+
+async function latestTurn(sdk: Sdk, threadId: string) {
+  // One event normally suffices. A nested agent can start several turns
+  // before the parent publishes its next update.
+  const query = { threadId, types: ["turn/started"], order: "desc" } as const;
+  const [first] = await sdk.threads.events.list({ ...query, limit: 1 });
+  if (first?.type !== "turn/started" || first.threadId !== threadId) return;
+  if (!first.data.parentToolCallId && first.scope.kind === "turn") return first.scope.turnId;
+  const recent = await sdk.threads.events.list({ ...query, beforeSeq: first.seq, limit: 100 });
+  for (const start of recent) {
+    if (start.type === "turn/started" && start.threadId === threadId &&
+        start.scope.kind === "turn" && !start.data.parentToolCallId) return start.scope.turnId;
+  }
+}
+
+// Head state is indexed and cheap, but BB maps failed steps to completed.
+// Resolve only the exact plan event and check its owner and turn. No transcript
+// scans, message bodies, or inference from commands and assistant prose.
+async function providerSteps(sdk: Sdk, threadId: string, turn: string, seq: number) {
+  const [event] = await sdk.threads.events.list({
+    threadId, afterSeq: seq - 1, beforeSeq: seq + 1,
+    types: ["item/completed", "turn/plan/updated"], limit: 1,
+  });
+  if (event?.threadId !== threadId || event.seq !== seq || event.scope.kind !== "turn" ||
+      event.scope.turnId !== turn) return null;
+  const steps = event.type === "turn/plan/updated" ? event.data.plan :
+    event.type === "item/completed" && event.data.item.type === "planSteps" &&
+    !event.data.item.parentToolCallId ? event.data.item.steps : null;
+  return steps?.map(({ step, status }) => ({ text: shortLabel(step), status: status ?? "pending" }))
+    .filter(s => s.text) ?? null;
+}
+
+const states = { todo: "pending", doing: "active", done: "completed", blocked: "blocked" } as const;
+const order = { active: 0, failed: 1, blocked: 1, pending: 2, completed: 3 };
+function present(base: ChatPlan, source: "provider" | "reported", steps: Step[]): ChatPlan {
+  // A long list should never push the step in progress beyond the cutoff.
+  return { ...base, source, total: steps.length,
+    completed: steps.filter(step => step.status === "completed").length,
+    steps: [...steps].sort((a, b) => order[a.status] - order[b.status]).slice(0, PLAN_LIMIT) };
+}
+function parseSteps(args: readonly string[]): Step[] | null {
+  if (!args.length || args.length > PLAN_LIMIT) return null;
+  const steps: Step[] = [];
+  for (const arg of args) {
+    const match = /^(todo|doing|done|blocked) (.+)$/.exec(arg);
+    if (!match || match[2]!.length > 240) return null;
+    const text = shortLabel(match[2]!);
+    if (!text) return null;
+    steps.push({ status: states[match[1] as keyof typeof states], text });
+  }
+  return steps;
+}
+
+export function registerChatTasks(bb: BbPluginApi) {
+  const sdk = bb.sdk;
+  // Only a cursor for native plans. An optional CLI plan stays in memory
+  // for this runtime and is never written to a task board or another chat.
+  const recent = new Map<string, Marker>();
+  function remember(id: string, marker: Marker) {
+    recent.delete(id);
+    recent.set(id, marker);
+    if (recent.size > 128) recent.delete(recent.keys().next().value!);
+  }
+  bb.events?.on("thread.deleted", ({ thread }) => { recent.delete(thread.id); });
+
+  const usage = 'bb superpowers plan "done Inspect" "doing Implement" "todo Verify"';
+  bb.cli?.register({
+    name: "superpowers", summary: "Show progress in the current chat’s Tasks section",
+    commands: [{ name: "plan", usage,
+      summary: 'Replace the current turn’s checklist. Prefix steps with todo, doing, blocked or done.' }],
+    async run(argv, ctx) {
+      const { threadId, projectId, signal } = ctx;
+      const target = taskTarget.safeParse({ threadId, projectId });
+      const steps = parseSteps(argv.slice(1));
+      if (argv[0] !== "plan" || !steps) return { exitCode: 1, stderr: "Usage: " + usage };
+      const unavailable = { exitCode: 1, stderr: "Run inside an active BB chat." };
+      if (!target.success || !threadId || !projectId || signal?.aborted) return unavailable;
+      try {
+        const row = await chat(sdk, target.data);
+        if (row.status !== "active") return unavailable;
+        const turn = await latestTurn(sdk, threadId);
+        if (!turn || signal?.aborted) return unavailable;
+        const head = await sdk.threads.experimental_headState({ threadId });
+        const seq = head.pendingTodos?.sourceSeq;
+        if (seq !== undefined && (await providerSteps(sdk, threadId, turn, seq))?.length)
+          return { exitCode: 1, stderr: "This turn already has a provider plan. Update that plan instead." };
+        if ((await chat(sdk, target.data)).status !== "active" ||
+            await latestTurn(sdk, threadId) !== turn || signal?.aborted) return unavailable;
+        remember(threadId, { project: projectId, turn, source: "reported", steps });
+        bb.realtime.publish(PLAN_CHANNEL, { threadId });
+        const hint = row.parentThreadId ? " See Tasks → This chat." : "";
+        return { exitCode: 0, stdout: "Updated " + steps.length + (steps.length === 1 ? " step." : " steps.") + hint };
+      } catch { return unavailable; }
+    },
+  });
+
+  async function chat_plan(input: TaskTarget): Promise<ChatPlan> {
+    const { threadId, projectId } = input;
+    const row = await chat(sdk, input);
+    const live = row.status === "active";
+    const empty: ChatPlan = { ...input, live, total: 0, completed: 0, steps: [], source: null };
+    const last = recent.get(threadId);
+    if (!live && !last) return empty;
+    const head = live ? (await sdk.threads.experimental_headState({ threadId })).pendingTodos : null;
+    if (!head && (!last || (live && last.source === "provider"))) return empty;
+    const turn = await latestTurn(sdk, threadId);
+    if (!turn) return empty;
+    const saved = last?.turn === turn && last.project === projectId ? last : undefined;
+    const seq = head?.sourceSeq ?? (saved?.source === "provider" ? saved.seq : undefined);
+    const native = seq === undefined ? null : await providerSteps(sdk, threadId, turn, seq);
+    const current = await chat(sdk, input);
+    if (current.status !== row.status || (await latestTurn(sdk, threadId)) !== turn) return empty;
+    if (native?.length && seq !== undefined) {
+      remember(threadId, { project: projectId, turn, source: "provider", seq });
+      return present(empty, "provider", native);
+    }
+    return saved?.source === "reported" ? present(empty, saved.source, saved.steps) : empty;
+  }
+
+  async function linked_tasks(input: LinkedQuery) {
+    await chat(sdk, input);
+    const result = await linkedTasks(sdk, input).catch(() => { throw Error("Linked tasks unavailable."); });
+    await chat(sdk, input);
+    return result;
+  }
+  return { chat_plan, linked_tasks };
+}

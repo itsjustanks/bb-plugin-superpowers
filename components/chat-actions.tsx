@@ -13,6 +13,7 @@ import { briefChoices } from "./inline-brief";
 import { resultList } from "@/lib/interactive-reply";
 import { LinkedApp } from "./mcp-apps";
 import { ChatFiles } from "./chat-files";
+import { ChatTasks } from "./chat-tasks";
 import { RecentWork } from "./visit-summary";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
@@ -24,6 +25,7 @@ const actions = [
   { id: "voice", name: "Voice note", icon: "Mic", hint: "Dictate and edit" },
   { id: "brief", name: "Inline brief", icon: "Sparkles", hint: "Ask for a card" },
   { id: "recent", name: "Recent activity", icon: "Clock", hint: "Replies and decisions" },
+  { id: "tasks", name: "Tasks", icon: "ListTodo", hint: "Plan and linked tasks" },
 ] as const;
 export type Action = typeof actions[number]["id"];
 export type Tool = "tools" | "messages" | "tabs" | Action;
@@ -179,6 +181,7 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
       {actions.find(a => a.id === action)?.name}
     </button>
     {notice && <p role="alert">{notice}</p>}
+    {action === "tasks" && <ChatTasks threadId={owner.threadId} projectId={owner.projectId} />}
     {action === "files" && <ChatFiles {...{ owner, query, search, add, leave, current }} />}
     {action === "mentions" && <ChatMentions {...{ owner, query, search, add }} />}
     {action === "connections" && <Connections {...{ owner, leave, add }} />}

@@ -1,0 +1,111 @@
+/* BB places and folds the Tasks section. Keep the list readable in a narrow
+   context card, phone popover and the Chat tools sheet at any UI Scale. */
+.sp-action-grid button[data-action="tasks"] {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  padding-block: .625rem;
+}
+.sp-tasks {
+  min-width: 0;
+  color: var(--foreground);
+  font-size: max(12px, .8125rem);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  --task-active: color-mix(in srgb, #448bfc 75%, var(--foreground));
+  --task-done: color-mix(in srgb, #159f73 76%, var(--foreground));
+  --task-issue: color-mix(in srgb, #e07032 72%, var(--foreground));
+}
+.sp-tasks :is(ul, li) { list-style: none; margin: 0; padding: 0; }
+.sp-task-card { padding-inline: min(8px, .5rem); }
+.sp-tasks-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25em .6em;
+}
+.sp-tasks-heading strong { font-weight: 560; margin-inline-end: auto; }
+.sp-task-scope, .sp-tasks-heading > span, .sp-task-meta, .sp-tasks-more, .sp-tasks-note {
+  font-size: max(12px, .75rem);
+  color: var(--muted-foreground);
+}
+.sp-tasks-heading > span { font-variant-numeric: tabular-nums; }
+.sp-task-scope {
+  container: sp-task-switch / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  margin-bottom: .5em;
+  background: var(--muted);
+  padding: 2px;
+  border-radius: .5rem;
+  gap: 2px;
+}
+.sp-task-scope button {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  padding: .35em .625em;
+  min-height: 28px;
+  border-radius: calc(.5rem - 2px);
+}
+.sp-task-scope button[aria-pressed="true"] {
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px #0001;
+  font-weight: 550;
+}
+@container sp-task-switch (width < 12em) {
+  .sp-task-scope button { padding-inline: .25em; }
+  .sp-task-scope button span { display: none; }
+}
+.sp-task-meter { height: .25em; border-radius: 10px; margin: .5em 0 .375em; background: var(--border); }
+.sp-task-meter i { display: block; height: 100%; border-radius: inherit; background: var(--task-done); }
+.sp-tasks li {
+  display: flex;
+  gap: .6em;
+  padding-block: .34em;
+}
+.sp-tasks li > span:last-child { min-width: 0; }
+.sp-task-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 1em;
+  height: 1em;
+  margin-top: .2em;
+  border: 1.5px solid color-mix(in srgb, var(--muted-foreground) 60%, transparent);
+  border-radius: 50%;
+}
+.sp-task-mark[data-state="active"] { border: 2px solid var(--task-active); }
+.sp-task-mark[data-state="active"]::before {
+  content: ""; display: block; border-radius: 50%; width: 50%; height: 50%; background: var(--task-active);
+}
+.sp-task-mark:is([data-state="failed"], [data-state="blocked"]) { border-color: currentColor; font-weight: 600; color: var(--task-issue); }
+.sp-task-mark[data-state="completed"] { border-color: transparent; color: var(--task-done); }
+.sp-task-mark svg { width: 1em; height: 1em; flex: none; }
+.sp-task-meta, .sp-task-state { display: block; font-size: max(11px,.6875rem); font-weight: 540; }
+.sp-tasks :is([data-state="failed"], [data-state="blocked"]) .sp-task-state { color: var(--task-issue); }
+.sp-tasks :is([data-state="active"] .sp-task-state, [data-state="in_progress"] .sp-task-meta) { color: var(--task-active); }
+.sp-tasks li:is([data-state="completed"], [data-state="done"], [data-state="canceled"]) { color: var(--muted-foreground); }
+.sp-tasks > div + .sp-tasks-linked { border-top: 1px solid var(--border); margin-top: .375em; padding-top: .625em; }
+.sp-tasks button {
+  cursor: pointer;
+  border-radius: .375rem;
+  padding: .25em .375em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+}
+.sp-tasks button:disabled { cursor: default; }
+.sp-tasks button:not(:disabled):hover { color: var(--foreground); background: var(--accent); }
+:is(.sp-tasks, .sp-task-scope) button:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.sp-tasks-heading > button { color: var(--muted-foreground); width: max(28px,1.75rem); }
+.sp-tasks-more { font-weight: 550; }
+@media (pointer: coarse) {
+  .sp-tasks button { min-height: 44px; min-width: 44px; }
+  .sp-task-scope button { min-height: 44px; }
+}

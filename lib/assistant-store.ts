@@ -7,6 +7,7 @@ import { assistantApps, assistantTarget, threadBrief, visibleThreads } from "./a
 import { BRIEF_TOOL, RULES_CHANNEL, visualGuidance, hasBrief, initialRules, instructions, routeKey, type RuleState } from "./assistant-rules";
 
 const prefix = "assistant-rules:";
+const planGuidance = 'For multi-step work, keep your native plan current. If no plan tool is available, share milestones with bb superpowers plan "done Inspect" "doing Build" "todo Test". Replace the examples with your own steps. Use blocked for blockers. Omit secrets.';
 const storageKey = (id: string) => prefix + id;
 const changed = "Bot settings changed. Reopen the chat settings.";
 const unavailable = "The selected chats are unavailable. Check the bot settings.";
@@ -17,6 +18,7 @@ export function createAssistantStore(
   bb: BbPluginApi,
   pins: () => Promise<string[] | null> = async () => [],
   suggestMcpViews: () => boolean = () => false,
+  suggestTaskPlans: () => boolean = () => false,
 ) {
   const kv = bb.storage.kv;
   const active = new Map<string, RuleState>();
@@ -123,10 +125,11 @@ export function createAssistantStore(
         return { tools: [], skills: [] };
       // Ordinary sessions use only the opt-in guidance. They never inherit
       // another chat's rules, assistant tools, summaries or app preferences.
-      if (!rules) return {
-        tools: [], skills: [],
-        ...(suggestMcpViews() ? {instructions:visualGuidance} : {}),
-      };
+      if (!rules) {
+        const text = [suggestMcpViews() && visualGuidance, suggestTaskPlans() && planGuidance]
+          .filter(Boolean).join("\n");
+        return { tools: [], skills: [], ...(text ? { instructions: text } : {}) };
+      }
       const tools = hasBrief(rules) ? [BRIEF_TOOL] : [];
       let guidance = instructions(rules);
       if (inboxes.has(thread.id)) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Follow the parent’s plan under **Thread context → Tasks** or in **Chat tools**. Switch to **This chat** for a child’s own checklist.
+- See tickets attached to the selected chat in BB Tasks. Agents without a native plan can share steps with `bb superpowers plan`. Turn on **Ask agents for progress** to suggest it in fresh parent sessions.
+- Use **Larger chat text** on one device. Sidebar rows, folder controls and chat tools adapt to BB’s UI Scale on folded and wide screens.
+
 ## 0.8.0
 
 - Reach the waiting child from **Needs you**. Keep working, queued and unread chats in **Activity** and folders under **View options**.

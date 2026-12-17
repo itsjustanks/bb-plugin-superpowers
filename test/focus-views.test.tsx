@@ -68,6 +68,38 @@ describe("Focused sidebar", () => {
     expect(screen.queryByRole("button",{name:"View options"})).toBeNull();
     expect(screen.getByRole("button", {name:/Attention/})).toBeTruthy();
   });
+  it.each([true, false])("adjusts just the chat list and sample, keeping BB scale and the current chats (touch %s)", async touch => {
+    const key = "superpowers/larger-chat-text";
+    localStorage.setItem(key, "invalid");
+    const { settings, onNavigate } = await setup(touch);
+    settings();
+    const choice = screen.getByRole("switch", { name: "Larger chat text" });
+    const list = document.querySelector(".superpowers")!;
+    const sample = document.querySelector(".sp-layout-sample")!;
+    const original = document.querySelector("[data-chat-row=parent] a");
+    const root = document.documentElement.getAttribute("style");
+    expect(original).toBeTruthy();
+    expect(list.hasAttribute("data-large-text")).toBe(false);
+    fireEvent.click(choice);
+    expect(localStorage.getItem(key)).toBe("on");
+    for (const target of [list, sample]) expect(target.hasAttribute("data-large-text")).toBe(true);
+    expect(document.querySelector("[data-chat-row=parent] a")).toBe(original);
+    expect(document.documentElement.getAttribute("style")).toBe(root);
+    expect(onNavigate).not.toHaveBeenCalled();
+    act(() => {
+      localStorage.removeItem(key);
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    expect(sample.hasAttribute("data-large-text")).toBe(false);
+    fireEvent.click(choice);
+    fireEvent.click(button("Compact"));
+    expect(list.querySelector(".sp-compact")).toBeTruthy();
+    expect(list.hasAttribute("data-large-text")).toBe(true);
+    fireEvent.click(button("Reset this device"));
+    expect(list.hasAttribute("data-large-text")).toBe(false);
+    expect(sample.hasAttribute("data-large-text")).toBe(false);
+    expect(document.documentElement.getAttribute("style")).toBe(root);
+  });
   it("previews and applies device-only choices live without changing shared data", async () => {
     const { settings } = await setup();
     settings();

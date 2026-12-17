@@ -77,7 +77,7 @@ export function SubThreadToggle({
         onToggle();
       }}
       className={cn(
-        "sp-disclosure flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 text-[10.5px] tabular-nums text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+        "sp-disclosure flex shrink-0 cursor-pointer items-center gap-0.5 rounded-md px-1 tabular-nums text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
         expanded && "bg-background/50 text-foreground",
       )}
     >
@@ -153,7 +153,7 @@ function ChildRow({
   if (renaming) {
     return (
       <div style={indent} className="flex h-6 items-center rounded-md bg-sidebar-accent pr-1">
-        <RenameInput thread={thread} onDone={() => setRenaming(false)} className="h-5 text-[12px]" />
+        <RenameInput thread={thread} onDone={() => setRenaming(false)} className="min-h-6" />
       </div>
     );
   }
@@ -181,7 +181,7 @@ function ChildRow({
           }}
           style={indent}
           className={cn(
-            "sp-child flex h-6 select-none items-center gap-1.5 rounded-md pr-2 text-[12px] text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "sp-child flex select-none items-center gap-1.5 rounded-md pr-2 text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
             active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
           )}
         >
@@ -203,7 +203,7 @@ function ChildRow({
           {earlier(thread) && <span className="sp-earlier" title={provider?.displayName ?? thread.providerId}>Earlier</span>}
           {main && <span className="sp-main-label">{t("main.label")}</span>}
           {thread.isUnread ? <span className="chat-unread size-1.5 shrink-0 rounded-full" aria-hidden="true" /> : null}
-          {!earlier(thread) && <span className="sp-child-time shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
+          {!earlier(thread) && <span className="sp-child-time shrink-0 tabular-nums text-muted-foreground">
             {formatChatTime(Math.max(thread.updatedAt, thread.latestAttentionAt), now, i18n)}
           </span>}
         </a>

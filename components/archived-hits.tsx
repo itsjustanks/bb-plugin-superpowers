@@ -42,7 +42,7 @@ export function ArchivedHits({
   };
   return (
     <section aria-label={t("search.archived", { count: hits.length })} className="mt-2">
-      <h3 className="flex items-center gap-1.5 px-2 pb-1 pt-2 text-[11px] font-medium text-muted-foreground">
+      <h3 className="flex items-center gap-1.5 px-2 pb-1 pt-2 sp-meta-text font-medium text-muted-foreground">
         <Icon name="Archive" className="size-3" />
         {t("search.archived", { count: hits.length })}
       </h3>
@@ -60,11 +60,11 @@ export function ArchivedHits({
                   event.preventDefault();
                   onOpen(hit.id, event.metaKey || event.ctrlKey);
                 }}
-                className="flex select-none items-start gap-2.5 rounded-lg px-2 py-1.5 text-[13px] text-sidebar-foreground no-underline outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex select-none items-start gap-2.5 rounded-lg px-2 py-1.5 sp-item-text text-sidebar-foreground no-underline outline-none hover:bg-sidebar-accent/60 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span
                   aria-hidden="true"
-                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold text-white opacity-80"
+                  className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full sp-mini-text font-semibold text-white opacity-80"
                   style={{ background: avatarBackground(colorOf(hit.projectId, hit.projectId)) }}
                 >
                   {settings.avatar === "icon" ? (
@@ -76,11 +76,11 @@ export function ArchivedHits({
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
                     <span className="min-w-0 flex-1 truncate font-medium">{hit.title}</span>
-                    <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 sp-meta-text tabular-nums text-muted-foreground">
                       {formatChatTime(hit.updatedAt, now, i18n)}
                     </span>
                   </span>
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1 sp-meta-text text-muted-foreground">
                     <ProviderIcon providerKind="agent" provider={{ id: hit.providerId }} className="size-3 shrink-0" />
                     {where.length > 0 ? <span className="min-w-0 truncate">{where.join(" · ")}</span> : null}
                   </span>
@@ -95,7 +95,7 @@ export function ArchivedHits({
         <button
           type="button"
           onClick={() => setAll(true)}
-          className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+          className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 sp-meta-text text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
         >
           {t("search.archivedMore", { count: hits.length - FIRST })}
         </button>

@@ -52,7 +52,7 @@ export function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; p
       data-sp-avatar={size}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full font-semibold text-white",
-        size === "md" ? "size-9 text-sm" : "size-5 text-[10px]",
+        size === "md" ? "size-9 text-sm" : "size-5",
       )}
       style={{ background: avatarBackground(profile?.color ? colorById(profile.color) : color) }}
     >
@@ -159,9 +159,11 @@ function WhereLine({
   if (simple && parts.length) {
     const full = [provider?.displayName ?? thread.providerId, ...parts].join(" · ");
     const place = project || branch || host;
-    return <span className="sp-where min-w-0 flex-1 truncate" title={full}>
+    // Contain the absolute screen-reader label even when the visible place
+    // truncates. Its static position otherwise widens the sidebar scroller.
+    return <span className="sp-where relative min-w-0 flex-1 truncate" title={full}>
       <span aria-hidden="true">{[place, host !== place && host].filter(Boolean).join(" · ")}</span>
-      <span className="sr-only">{full}</span>
+      <span className="sr-only start-0 top-0">{full}</span>
     </span>;
   }
   return (
@@ -201,7 +203,7 @@ export function Snippet({ match }: { match: MessageMatch }) {
   }
   parts.push(match.text.slice(at));
   return (
-    <span className="mt-0.5 line-clamp-2 whitespace-normal break-words text-[11.5px] leading-snug text-muted-foreground">
+    <span className="sp-snippet mt-0.5 line-clamp-2 whitespace-normal break-words leading-snug text-muted-foreground">
       {match.from === "user" ? <span className="text-foreground/70">{t("search.you")}</span> : null}
       {parts}
     </span>
@@ -293,11 +295,11 @@ export function ChatRow({
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const stamp = shortcut !== null ? (
-    <kbd className="shrink-0 rounded border border-sidebar-border px-1 font-sans text-[10px] leading-4 text-muted-foreground">
+    <kbd className="shrink-0 rounded border border-sidebar-border px-1 font-sans sp-mini-text leading-snug text-muted-foreground">
       {shortcut.label}
     </kbd>
   ) : (
-    <span title={focused && row.activityAt ? new Date(row.activityAt).toLocaleString(i18n.locale) : undefined} className="sp-chat-time shrink-0 text-[11px] tabular-nums text-muted-foreground">
+    <span title={focused && row.activityAt ? new Date(row.activityAt).toLocaleString(i18n.locale) : undefined} className="sp-chat-time shrink-0 tabular-nums text-muted-foreground">
       {(focused ? shortChatTime : formatChatTime)(row.activityAt, now, i18n)}
     </span>
   );
@@ -345,7 +347,7 @@ export function ChatRow({
   </span> : picture;
 
   const title = (
-    <span className={cn("min-w-0 flex-1 truncate", row.unread ? "font-semibold text-foreground" : "font-medium")}>
+    <span className={cn("sp-title min-w-0 flex-1 truncate", row.unread ? "font-semibold text-foreground" : "font-medium")}>
       {assistant?.profile.name || aliasMatch?.name || <ThreadTitle threadId={thread.id} />}
     </span>
   );
@@ -398,8 +400,8 @@ export function ChatRow({
             className={cn(
               "flex select-none items-center rounded-lg text-sidebar-foreground no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               compact
-                ? cn("sp-compact gap-2 px-2 text-[13px]", snippet === undefined && !parentTitle ? "h-8" : "min-h-8 py-1")
-                : "sp-roomy gap-3 px-2 py-2 text-[13.5px]",
+                ? cn("sp-compact gap-2 px-2", snippet === undefined && !parentTitle ? "h-8" : "min-h-8 py-1")
+                : "sp-roomy gap-3 px-2 py-2",
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
             )}
           >
@@ -421,7 +423,7 @@ export function ChatRow({
             ) : compact ? (
               <>
                 {title}
-                <span className="sp-compact-info flex shrink-0 items-center gap-1.5 text-[11px]"
+                <span className="sp-compact-info flex shrink-0 items-center gap-1.5"
                   data-urgent={display.lane === "attention" || display.lane === "working" || undefined}
                 >
                   {sessions && <span title={providerName} className="sp-provider">
@@ -449,7 +451,7 @@ export function ChatRow({
                   {focused && !shortcut && (subThreads || thread.isPinned) ?
                     <span className="sr-only">{stamp}</span> : stamp}
                 </span>
-                <span className="sp-location mt-1 flex h-4 items-center gap-1.5 text-[11.5px]">
+                <span className="sp-location mt-1 flex items-center gap-1.5">
                   <StatusBadge row={display} active={active} short={focused} />
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}

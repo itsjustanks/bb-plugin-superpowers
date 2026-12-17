@@ -63,7 +63,7 @@ export function FolderGlyph({
         className={cn(
           "grid shrink-0 place-items-center font-semibold text-white",
           box,
-          size === "lg" ? "text-[15px]" : size === "md" ? "text-[13px]" : "text-[11px]",
+          size === "lg" ? "text-[.9375rem]" : size === "md" ? "sp-item-text" : "sp-meta-text",
           selectedRing,
         )}
         style={{ background: avatarBackground(colorOf(projectId, projectId)) }}

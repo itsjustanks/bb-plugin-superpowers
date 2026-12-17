@@ -39,6 +39,7 @@ export const layouts = ["adaptive", "comfortable", "compact"] as const;
 export type DeviceLayout = typeof layouts[number];
 export const deviceLayout = devicePreference<DeviceLayout>("layout", "adaptive",
   raw => layouts.find(layout => layout === raw));
+export const largerChatText = deviceToggle("larger-chat-text", false);
 export const focusTabs = deviceToggle("focus-tabs", true);
 export const phoneChatTools = deviceToggle("phone-chat-tools", true);
 export const returnBrief = deviceToggle("return-brief", true);

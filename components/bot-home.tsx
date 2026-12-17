@@ -32,41 +32,43 @@ export function BotHome({ bots, counts, active, close, restore, select, edit, ex
       onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restore}>
       <DialogHeader className="p-4">
         <DialogTitle>Bots and inbox</DialogTitle>
-        <DialogDescription>Open a chat, check its inbox or edit its settings.</DialogDescription>
+        <DialogDescription className="sp-bot-note">Open a chat, check its inbox or edit its settings.</DialogDescription>
       </DialogHeader>
-      <ul>{bots.map(bot => {
-        const { chat, profile, shortcut } = bot;
-        const { thread } = chat;
-        const label = profile.name || thread.displayTitle;
-        const count = counts.get(shortcut) ?? 0;
-        const color = profile.color ?? colors.threadColorOf(thread, chat.project?.id ?? null).id;
-        const connected = shortcut === thread.id;
-        const state = reasonFor(thread);
-        const description = bot === lead ? "Primary · " + providerLabel(thread.providerId) :
-          state === "reply" ? "Needs you" : state === "failed" ? "Check error" :
-          state === "working" ? "Working" : state === "queued" ? "Queued" : providerLabel(thread.providerId);
-        return <li key={thread.id}>
-          <button type="button" aria-current={active === thread.id ? "page" : undefined} onClick={() => select(bot)}>
-            <span style={{ background: avatarBackground(colorById(color)) }}><Icon name={profile.icon} className="size-4" /></span>
-            <span><strong>{label}</strong><small>{description}</small></span>
-          </button>
-          {connected && <button type="button" aria-label={`Inbox for ${label} · ${count} pending`}
-            data-count={count > 0 || undefined} onClick={() => edit(bot, true)}>Inbox{count ? ` · ${count}` : ""}</button>}
-          <button type="button" aria-label={`Settings for ${label}`} onClick={() => edit(bot, false)}>
-            <Icon name="Settings" className="size-4" />
-          </button>
-        </li>;
-      })}</ul>
-      {lead && primary && <div className="sp-bot-actions">
-        <BotCall key={JSON.stringify([primary.id, primary.providerId, primary.projectId, primary.environment?.id, active])}
-          target={{ id: primary.id, providerId: primary.providerId, projectId: primary.projectId, environmentId: primary.environment?.id ?? null }}
-          icon={lead.profile.icon} provider={providerLabel(primary.providerId)}
-          name={lead.profile.name || primary.displayTitle} accent="var(--primary)" showLabel openChat={() => select(lead)}/>
-        <button type="button" onClick={() => edit(lead,false)}><Icon name="Settings" className="size-4"/>Bot preferences</button>
-      </div>}
-      {toggle && <div className="sp-browser-foot">
-        <button type="button" onClick={toggle}>{expanded ? "Fold other bots" : "Show other bots in sidebar"}</button>
-      </div>}
+      <div className="sp-bot-scroll">
+        <ul>{bots.map(bot => {
+          const { chat, profile, shortcut } = bot;
+          const { thread } = chat;
+          const label = profile.name || thread.displayTitle;
+          const count = counts.get(shortcut) ?? 0;
+          const color = profile.color ?? colors.threadColorOf(thread, chat.project?.id ?? null).id;
+          const connected = shortcut === thread.id;
+          const state = reasonFor(thread);
+          const description = bot === lead ? "Primary · " + providerLabel(thread.providerId) :
+            state === "reply" ? "Needs you" : state === "failed" ? "Check error" :
+            state === "working" ? "Working" : state === "queued" ? "Queued" : providerLabel(thread.providerId);
+          return <li key={thread.id}>
+            <button type="button" aria-current={active === thread.id ? "page" : undefined} onClick={() => select(bot)}>
+              <span style={{ background: avatarBackground(colorById(color)) }}><Icon name={profile.icon} className="size-4" /></span>
+              <span><strong>{label}</strong><small>{description}</small></span>
+            </button>
+            {connected && <button type="button" aria-label={`Inbox for ${label} · ${count} pending`}
+              data-count={count > 0 || undefined} onClick={() => edit(bot, true)}>Inbox{count ? ` · ${count}` : ""}</button>}
+            <button type="button" aria-label={`Settings for ${label}`} onClick={() => edit(bot, false)}>
+              <Icon name="Settings" className="size-4" />
+            </button>
+          </li>;
+        })}</ul>
+        {lead && primary && <div className="sp-bot-actions">
+          <BotCall key={JSON.stringify([primary.id, primary.providerId, primary.projectId, primary.environment?.id, active])}
+            target={{ id: primary.id, providerId: primary.providerId, projectId: primary.projectId, environmentId: primary.environment?.id ?? null }}
+            icon={lead.profile.icon} provider={providerLabel(primary.providerId)}
+            name={lead.profile.name || primary.displayTitle} accent="var(--primary)" showLabel openChat={() => select(lead)}/>
+          <button type="button" onClick={() => edit(lead,false)}><Icon name="Settings" className="size-4"/>Bot preferences</button>
+        </div>}
+        {toggle && <div className="sp-browser-foot">
+          <button type="button" onClick={toggle}>{expanded ? "Fold other bots" : "Show other bots in sidebar"}</button>
+        </div>}
+      </div>
     </DialogContent>
   </Dialog>;
 }

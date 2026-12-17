@@ -38,7 +38,7 @@ export function FolderColor({ entry, projects }: { entry: FolderEntry; projects:
           if (entry.color !== null) updateEntry(entry.id, { color: null });
         }}
       />
-      <p className="px-4 pt-2 text-[11px] text-muted-foreground">{t("folders.colorLinked", { name })}</p>
+      <p className="px-4 pt-2 sp-meta-text text-muted-foreground">{t("folders.colorLinked", { name })}</p>
     </>
   );
 }

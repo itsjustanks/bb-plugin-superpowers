@@ -93,7 +93,7 @@ export function EntryPane({
       {folderId !== null ? (
         <>
           <SectionTitle>{t("image.section")}</SectionTitle>
-          <p className="px-4 pb-2 text-[11px] text-muted-foreground">{t("image.about")}</p>
+          <p className="px-4 pb-2 sp-meta-text text-muted-foreground">{t("image.about")}</p>
           <div className="flex gap-2 px-4">
             <button
               type="button"

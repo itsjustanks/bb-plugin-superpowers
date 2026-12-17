@@ -38,7 +38,7 @@ export function GroupHeader({
       aria-label={t(collapsed ? "folder.expand" : "folder.collapse", { name })}
       onClick={onToggle}
       className={cn(
-        "flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 text-left sp-meta-text font-medium uppercase tracking-wide text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
         sticky && "sticky top-[var(--chat-top,0px)] z-[5] bg-sidebar",
       )}
     >
@@ -48,7 +48,7 @@ export function GroupHeader({
         <span data-lane={lane} className="chat-lane-dot size-1.5 shrink-0 rounded-full" aria-hidden="true" />
       ) : null}
       {collapsed && unread > 0 ? (
-        <span className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-muted-foreground/20 px-1 text-[10px] font-semibold normal-case tabular-nums">
+        <span className="ml-auto grid min-h-4 min-w-4 place-items-center rounded-full bg-muted-foreground/20 px-1 sp-mini-text font-semibold normal-case tabular-nums">
           {unread}
         </span>
       ) : null}

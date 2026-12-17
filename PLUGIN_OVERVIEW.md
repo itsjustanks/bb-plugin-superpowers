@@ -4,6 +4,8 @@ A checkout review has three child chats. The payment test is running, a refund e
 
 Open **Since your last visit** for a recent reply, evidence links and a saved recap when available. Under **This device**, preview three row sizes, change sidebar tabs or reset only this device.
 
+Open **Tasks** beneath **Child threads** in the context card to follow the parent’s plan. Check active steps, blockers and linked BB Tasks. Switch to **This chat** for an individual child’s progress. On small screens the same list is in **Chat tools**, and **Larger chat text** makes sidebar titles easier to read.
+
 ## Ask for a brief in chat
 
 Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence or update the last brief. You choose when to send. Ask the current agent for an inline card or plain text without opening a separate page.

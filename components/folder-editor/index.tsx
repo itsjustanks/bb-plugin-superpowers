@@ -62,7 +62,7 @@ export function FolderEditor(data: EditorData) {
           if (document.activeElement?.closest('[role="alertdialog"]')) event.preventDefault();
         }}
         className={cn(
-          "text-[13px]",
+          "sp-item-text",
           compact
             ? "gap-0 px-0 pb-4 pt-0"
             : "flex h-[min(680px,86vh)] max-w-[780px] flex-col gap-0 overflow-hidden p-0",

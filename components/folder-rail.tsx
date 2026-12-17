@@ -65,8 +65,8 @@ function RailFolder({
                 className={cn(
                   "absolute grid place-items-center rounded-full bg-[color:var(--chat-working)] font-semibold tabular-nums text-white ring-[3px] ring-sidebar",
                   showName
-                    ? "-right-1.5 -top-1.5 h-4 min-w-4 px-1 text-[10px]"
-                    : "-bottom-1 -right-1 h-[18px] min-w-[18px] px-1 text-[11px]",
+                    ? "-right-1.5 -top-1.5 min-h-4 min-w-4 px-1 sp-mini-text"
+                    : "-bottom-1 -right-1 min-h-[18px] min-w-[18px] px-1 sp-mini-text",
                 )}
               >
                 {folder.badge}
@@ -86,7 +86,7 @@ function RailFolder({
         </span>
         <span
           className={cn(
-            showName ? "w-full truncate text-center text-[10px] leading-3" : "sr-only",
+            showName ? "w-full truncate text-center sp-mini-text leading-tight" : "sr-only",
             selected ? "font-semibold text-foreground" : "text-sidebar-foreground",
           )}
         >
@@ -184,7 +184,7 @@ export function FolderRail({
         className="flex shrink-0 cursor-pointer flex-col items-center gap-1 border-t border-sidebar-border px-1 py-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon name="SlidersHorizontal" className="size-4" />
-        {showNames ? <span className="text-[10px] leading-3">{t("folders.title")}</span> : null}
+        {showNames ? <span className="sp-mini-text leading-tight">{t("folders.title")}</span> : null}
       </button>
     </div>
   );

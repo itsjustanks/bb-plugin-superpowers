@@ -270,13 +270,14 @@ it("honours BB's CSS-only collapsed state and lets a blurred editor collapse", a
   expect(form.querySelectorAll(controls)).toHaveLength(1);
 });
 
-it("presents six on-demand tools without requesting files, message history or connections on open", async () => {
+it("presents seven on-demand tools without requesting files, tasks, history or connections on open", async () => {
   pointer();
   const rpc = vi.fn(), paths = vi.fn();
   const { click,view } = await setup({ extras:true, paths, rpc });
   expect(view.container.querySelectorAll("[data-tool]")).toHaveLength(1);
   click();
-  expect(document.querySelectorAll("button[data-action]")).toHaveLength(6);
+  expect(document.querySelectorAll("button[data-action]")).toHaveLength(7);
+  expect(document.querySelector('[data-action="tasks"]')?.textContent).toContain("Tasks");
   expect(view.sdkCalls).toEqual([]);
   expect(paths).not.toHaveBeenCalled();
   expect(rpc).not.toHaveBeenCalled();

@@ -312,7 +312,7 @@ function CropDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent className="max-w-[340px] gap-3 p-5 text-[13px]">
+      <DialogContent className="max-w-[340px] gap-3 p-5 sp-item-text">
         <DialogHeader>
           <DialogTitle className="truncate text-base">{`${t("image.title")} · ${label}`}</DialogTitle>
           <DialogDescription className="text-xs">{t("image.hint")}</DialogDescription>

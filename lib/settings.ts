@@ -29,6 +29,12 @@ export const SETTINGS = {
     description: "Ask agents in ordinary top-level chats to show confirmed MCP apps or Gen UI summaries when useful. Takes effect on a fresh session. Bots with rules use Visual replies.",
     default: false,
   },
+  suggestTaskPlans: {
+    type: "boolean",
+    label: "Ask agents for progress",
+    description: "Ask ordinary top-level chats to share a checklist for multi-step work, including when the provider has no plan tool. Takes effect on a fresh session.",
+    default: false,
+  },
   groupProviderSwitches: {
     type: "boolean",
     label: "Keep provider switches together",

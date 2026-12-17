@@ -62,7 +62,7 @@ export function RenameInput({
       }}
       onBlur={() => finish(true)}
       className={cn(
-        "min-w-0 flex-1 rounded-md border border-ring bg-background px-1.5 py-0.5 text-[13px] text-foreground outline-none",
+        "min-w-0 flex-1 rounded-md border border-ring bg-background px-1.5 py-0.5 sp-rename text-foreground outline-none",
         className,
       )}
     />

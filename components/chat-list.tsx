@@ -56,7 +56,7 @@ import { laneOf } from "@/lib/status";
 import { providerLabel, sessionIds } from "@/lib/provider-sessions";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
 import { useDeviceToggle } from "./device-settings";
-import { focusTabs } from "@/lib/device-toggle";
+import { focusTabs, largerChatText } from "@/lib/device-toggle";
 import { chatActivity, type FocusView } from "@/lib/chat-activity";
 import { FocusList, FocusTabs, WaitingChild } from "./focus-views";
 import { BotHome } from "./bot-home";
@@ -168,6 +168,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // On phones bb's rail already takes the left edge; tabs unless told otherwise.
   const rail = settings.folderLayout === "rail" && !(touch && settings.phoneFolderLayout === "tabs");
   const focused = useDeviceToggle(focusTabs) && !rail;
+  const largeText = useDeviceToggle(largerChatText);
   const [view, setView] = useState<FocusView>("all");
   const [options, setOptions] = useState(false);
   const compactSearch = (settings.compactSearch || focused) && !rail;
@@ -536,6 +537,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           style={{ "--chat-top": `${topHeight}px` } as CSSProperties}
           data-phone={touch || undefined}
           data-focus={focused || undefined}
+          data-large-text={largeText || undefined}
         >
           {rail ? (
             <FolderRail
@@ -637,7 +639,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                 <button
                   type="button"
                   onClick={() => setShowQuiet(true)}
-                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
+                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 sp-meta-text text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground"
                 >
                   {t("list.hiddenQuiet", { count: hiddenQuiet })}
                 </button>
@@ -650,7 +652,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                   type="button"
                   disabled={archivePages.isFetchingNextPage}
                   onClick={() => void archivePages.fetchNextPage()}
-                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-50"
+                  className="mx-auto mt-1 block cursor-pointer rounded-md px-2 py-1 sp-meta-text text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-50"
                 >
                   {archivePages.isFetchingNextPage ? t("list.loadingMore") : t("list.loadMore")}
                 </button>

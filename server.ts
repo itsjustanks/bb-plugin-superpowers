@@ -4,6 +4,7 @@
 // icons picked for chats, and the quick buttons on a row.
 import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
 import { companionReads } from "./lib/companion-data";
+import { registerChatTasks } from "./lib/chat-tasks";
 import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
@@ -180,12 +181,15 @@ export default function plugin(bb: BbPluginApi) {
     return ids;
   }
   let suggestViews: boolean | undefined;
+  let suggestPlans: boolean | undefined;
   const assistants = createAssistantStore(
     bb, async () => inboxIds((await settings.get()).assistantThreadId), () => suggestViews === true,
+    () => suggestPlans === true,
   );
   // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {
     suggestViews = next.preferMcpViews === true;
+    suggestPlans = next.suggestTaskPlans === true;
     if (next.assistantThreadId !== prev.assistantThreadId) {
       assistants.syncInboxPins(inboxIds(next.assistantThreadId));
     }
@@ -257,6 +261,7 @@ export default function plugin(bb: BbPluginApi) {
   });
   bb.rpc.register(rpcContract, {
     ...assistants.handlers,
+    ...registerChatTasks(bb),
     ...companionReads(bb.sdk),
     user_mcp_servers: ({ hostId }) => userMcpServers(bb.sdk, hostId),
     assistant_get: readAssistant,
@@ -303,6 +308,7 @@ export default function plugin(bb: BbPluginApi) {
   // A settings event received during activation wins over the initial read.
   const preferences = bb.agents && settings.get().then(values => {
     suggestViews ??= values.preferMcpViews === true;
-  }).catch(() => { suggestViews ??= false; });
+    suggestPlans ??= values.suggestTaskPlans === true;
+  }).catch(() => { suggestViews ??= false; suggestPlans ??= false; });
   return Promise.all([assistants.ready,preferences]).then(() => undefined);
 }
