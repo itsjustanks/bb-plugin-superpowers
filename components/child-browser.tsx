@@ -6,7 +6,8 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { normalizeSearch, titleSearchScore } from "@/lib/search";
 import { Input } from "./ui/input";
-import { sessionIds } from "@/lib/provider-sessions";
+import { sessionIds, sessionOf } from "@/lib/provider-sessions";
+import { ChildArchiveAction, ChildCheckout } from "./child-checkout";
 import { laneOf } from "@/lib/status";
 import { reasonFor, isDecision } from "@/lib/chat-activity";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -55,8 +56,10 @@ function useAnchor(anchor?: HTMLElement | null) {
 }
 
 /** Only the saved main ID is needed in addition to BB’s live sidebar snapshot. */
-export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, restoreFocus, go, onReview, onParent, onSessions }: {
+export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, restoreFocus, go, onReview, onParent, onSessions, parentEnvironment = null, onArchive }: {
   anchor?: HTMLElement | null;
+  parentEnvironment?: string | null;
+  onArchive?: (id: string) => void;
   onParent?: () => void;
   onSessions?: () => void;
   onReview?: () => void;
@@ -104,7 +107,7 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
         {onSessions && <button type="button" onClick={onSessions}><Icon name="Clock" className="size-4"/>Provider history</button>}
       </div>}
       {(rows.length >= 6 || query) && <div className="sp-child-find">
-        <Input type="search" aria-label="Find a child thread" placeholder="Find by name, provider or status"
+        <Input type="search" aria-label="Find a child thread" placeholder="Find a child thread"
           ref={picker.input} value={query} onChange={e => picker.search(e.target.value)} onKeyDown={picker.inputKey}/>
       </div>}
       <nav ref={picker.list} className="sp-child-links" aria-label="Child threads" onKeyDown={picker.listKey}>
@@ -113,7 +116,9 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
         {ordered.map(row => {
           const provider = providers.find(p => p.id === row.providerId);
           const state = activity(row);
-          return <a key={row.id} href={row.href} aria-current={current === row.id ? "page" : undefined}
+          const canReview = onArchive && !isMain(row) && row.parentThreadId === rootId && !sessionOf(row);
+          return <div className="sp-child-entry" key={row.id}>
+          <a href={row.href} aria-current={current === row.id ? "page" : undefined}
             className="sp-child-link" data-lane={isDecision(reasonFor(row)) ? "attention" : laneOf(row) ?? undefined}
             onClick={e => {
               if (e.button !== 0 || e.shiftKey || e.altKey) return;
@@ -130,11 +135,14 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
                 <span className="truncate">{provider?.displayName || row.providerId}</span>
                 {state === "Working" ? <span className="chat-spinner size-2.5 rounded-full" aria-hidden /> :
                   <span className="chat-lane-dot size-1.5 rounded-full" aria-hidden />}
-                <span>{state}</span>
+                <span className="sp-child-state">{state}</span>
+                <ChildCheckout row={row} parentEnvironment={parentEnvironment} />
               </span>
             </span>
             <Icon name={current === row.id ? "Check" : "ChevronRight"} className="size-4 shrink-0 text-muted-foreground" />
-          </a>;
+          </a>
+          {canReview && <ChildArchiveAction row={row} onClick={() => onArchive(row.id)} />}
+          </div>;
         })}
       </nav>
       <div className="sp-browser-foot">

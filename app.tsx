@@ -4,6 +4,7 @@ import "./app.css";
 import "./bot-callbacks.css";
 import "./experience.css";
 import "./chat-tasks.css";
+import "./child-work.css";
 import "./mcp-apps.css";
 import { interactiveReply } from "./lib/interactive-reply";
 import { ResultFence } from "./components/mcp-results";
@@ -20,6 +21,7 @@ import { MobileCallbacks } from "./components/phone-alerts";
 import { BotComposer } from "./components/bot-composer";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
+import { ChildContextSection } from "./components/child-context";
 import { ChatTasksSection } from "./components/chat-tasks";
 import { AdaptiveNavigation } from "./components/phone-navigation";
 import { DeviceSettings } from "./components/device-settings";
@@ -92,6 +94,11 @@ export default definePluginApp((app) => {
     id: "child-archive",
     order: 40,
     component: ChildArchiveBar,
+  });
+  app.slots.experimental_threadContextItem?.({
+    id: "child-work", title: "Child threads",
+    group: sectionGroups.related, order: 11,
+    card: { section: ChildContextSection },
   });
   app.slots.experimental_threadContextItem?.({
     id: "tasks", title: "Tasks",

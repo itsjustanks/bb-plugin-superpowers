@@ -1,5 +1,6 @@
 import { beforeOpen } from "@/lib/visits";
 import { useTouchLayout } from "@/hooks/use-touch-layout";
+import { useNow } from "@/hooks/use-now";
 // The sidebar thread list, as a messenger: search, folders, and chats.
 //
 // bb keeps the New-thread button, the navigation rail, and the footer; this
@@ -95,15 +96,6 @@ const ACTIVE_ONLY = { experimental_lifecycles: ["active"] } as const;
 const WITH_ARCHIVE = {
   experimental_lifecycles: ["active", "archived"],
 } as const;
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-}
 
 /** The height of an element, kept current. */
 function useHeight(ref: RefObject<HTMLElement | null>): number {

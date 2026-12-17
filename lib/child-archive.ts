@@ -1,5 +1,6 @@
 import type { PluginSidebarThread, useSdk } from "@get-bb/plugin-sdk/app";
 import { z } from "zod";
+import { checkWorktree, sameProof, type WorktreeProof } from "./child-checkout";
 
 type Sdk = ReturnType<typeof useSdk>;
 type Live = Awaited<ReturnType<Sdk["threads"]["list"]>>[number];
@@ -8,7 +9,7 @@ export type Child = Pick<PluginSidebarThread,
   "isHidden" | "isPinned" | "lifecycleOwnerThreadId" | "hasPendingInteraction" |
   "status" | "runtimeStatus" | "indicator" | "activity" | "queuedWork" | "originKind" |
   "experimental_workEnvironmentIds" | "environment">;
-export type Review = { id: string; stamp: number; reason?: string };
+export type Review = { id: string; stamp: number; reason?: string; worktree?: WorktreeProof };
 export type Parent = { id: string; projectId: string };
 const changed = "Changed since review";
 const unavailable = "Couldn’t verify safety";
@@ -18,6 +19,26 @@ const queue = "Queued work";
 const running = "Still working";
 const unstarted = "No completed turn";
 const input = "Needs your input";
+
+const retention = z.object({ policy: z.object({
+  deleteAfterDays: z.number().int().nonnegative().nullable(),
+  deleteStorageOnArchive: z.boolean(),
+}) });
+
+export async function archiveNotice(sdk: Sdk) {
+  try {
+    const { policy } = retention.parse(await sdk.plugins.callRpc({
+      pluginId: "bb--storage-retention", method: "state", input: null, outputSchema: retention,
+    }));
+    const days = policy.deleteAfterDays;
+    return [
+      policy.deleteStorageOnArchive && "BB can delete stored thread files after archive.",
+      days !== null && `History can be deleted after ${days} archived ${days === 1 ? "day" : "days"}.`,
+    ].filter(Boolean).join(" ") || "BB’s archive retention settings apply.";
+  } catch {
+    return "BB retention applies. Archived files and history may be deleted.";
+  }
+}
 
 export function directChildren<T extends Child>(parent: Parent, threads: readonly T[]) {
   return threads.filter(t => t.parentThreadId === parent.id && t.id !== parent.id && !t.isHidden && !t.isArchived);
@@ -37,10 +58,10 @@ export function sidebarReason(parent: Parent, t: Child): string | undefined {
   if (t.status === "pending") return unstarted;
   if (t.status !== "idle" || t.runtimeStatus !== "idle" ||
       Object.values(t.activity).some(count => count !== 0)) return running;
-  if (t.experimental_workEnvironmentIds.length) return different;
+  if (t.experimental_workEnvironmentIds.length) return "Attached checkouts · review in BB";
 }
 
-function liveReason(parent: Parent, t: Live | undefined, child: Child, parentEnvironment: string | null) {
+function liveReason(parent: Parent, t: Live | undefined, child: Child, expectedEnvironment: string | null) {
   if (!t || t.id !== child.id || t.id === parent.id || t.parentThreadId !== parent.id ||
       t.projectId !== parent.projectId || t.updatedAt !== child.updatedAt || t.visibility !== "visible" ||
       t.archivedAt !== null || t.deletedAt !== null) return changed;
@@ -52,12 +73,12 @@ function liveReason(parent: Parent, t: Live | undefined, child: Child, parentEnv
       t.activity.activeWorkflowCount !== 0 || t.activity.activeBackgroundAgentCount !== 0 ||
       t.activity.activeBackgroundCommandCount !== 0 || t.activity.activePlanModeCount !== 0) return running;
   // The last thread leaving a BB-managed checkout can retire its files.
-  if (t.workEnvironmentIds.length || t.environmentId !== parentEnvironment) return different;
+  if (t.workEnvironmentIds.length || t.environmentId !== expectedEnvironment) return different;
 }
 
 // Fresh per-action reads only. No message bodies, timers, subscriptions or
 // state-changing calls while the dialog opens.
-export async function reviewChild(sdk: Sdk, parent: Parent, child: Child): Promise<Review> {
+export async function reviewChild(sdk: Sdk, parent: Parent, child: Child, single = false): Promise<Review> {
   const id = child.id;
   const result = (reason?: string): Review => ({ id, stamp: child.updatedAt, reason });
   const initial = sidebarReason(parent, child);
@@ -81,8 +102,10 @@ export async function reviewChild(sdk: Sdk, parent: Parent, child: Child): Promi
         root.deletedAt !== null || root.archivedAt !== null || leaf.id !== id || leaf.failedTurn ||
         leaf.queuedMessageCount !== 0 || leaf.parentThreadId !== root.id || leaf.updatedAt !== child.updatedAt)
       return result(changed);
-    if (leaf.environmentId !== root.environmentId || leaf.workEnvironmentIds.length)
-      return result(different);
+    if (leaf.workEnvironmentIds.length) return result("Attached checkouts · review in BB");
+    const separate = leaf.environmentId !== root.environmentId;
+    if (separate && (!single || !leaf.environmentId)) return result(different);
+    if (child.environment && child.environment.id !== leaf.environmentId) return result(changed);
     const [tasks, terminals, schedules, head] = await Promise.all([
       sdk.threads.experimental_backgroundTasks.list(arg),
       sdk.terminals.list({ scope: { kind: "thread", threadId: id } }),
@@ -119,7 +142,12 @@ export async function reviewChild(sdk: Sdk, parent: Parent, child: Child): Promi
       return result(changed);
     const match = scope.threads.find(t => t.threadId === id);
     if (!match || match.cascadeThreadIds.some(other => other !== id)) return result(cascade);
-    return result(liveReason(parent, rows[0], child, root.environmentId));
+    const reason = liveReason(parent, rows[0], child, leaf.environmentId);
+    if (reason || !separate || !leaf.environmentId) return result(reason);
+    // Read the fresh working tree last, after the slower safety checks.
+    const checkout = await checkWorktree(sdk, child, leaf.environmentId, root.environmentId);
+    if ("reason" in checkout) return result(checkout.reason);
+    return { ...result(), worktree: checkout.proof };
   } catch {
     return result(unavailable);
   }
@@ -140,9 +168,12 @@ export async function archiveReviewed(
     const read = () => current()?.find(t => t.id === id);
     const t = read();
     if (item.reason || !t || t.updatedAt !== item.stamp) { kept.set(id, item.reason || changed); continue; }
-    const checked = await reviewChild(sdk, parent, t);
+    const checked = await reviewChild(sdk, parent, t, !!item.worktree && chosen.length === 1);
     const latest = read();
-    if (checked.reason || !latest || latest.updatedAt !== item.stamp || sidebarReason(parent, latest)) {
+    if (checked.reason || !latest || latest.updatedAt !== item.stamp || sidebarReason(parent, latest) ||
+        !sameProof(item.worktree, checked.worktree) ||
+        (item.worktree && (latest.environment?.id !== item.worktree.id ||
+          latest.environment.branchName !== item.worktree.branch))) {
       kept.set(id, checked.reason || changed);
       continue;
     }
@@ -153,7 +184,7 @@ export async function archiveReviewed(
       done.push(id);
     } catch {
       kept.set(id, "Verify in BB before retrying");
-      return { done, kept, uncertain: true };
+      return { done, kept, uncertain: true, unconfirmedId: id };
     }
   }
   return { done, kept, uncertain: false };

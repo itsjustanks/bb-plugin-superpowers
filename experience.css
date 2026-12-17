@@ -289,7 +289,7 @@
 .sp-family-dialog .sp-child-link[data-lane=attention]:hover {
   background: color-mix(in srgb, #e8a317 18%, transparent);
 }
-.sp-family-dialog .sp-child-link[data-lane=attention] .sp-child-detail > :last-child {
+.sp-family-dialog .sp-child-link[data-lane=attention] .sp-child-state {
   color: color-mix(in srgb,#e8a317 64%,var(--foreground));
 }
 .sp-family-dialog[data-anchored] .sp-child-link { padding: .375rem .625rem; min-height: 46px; gap: .5rem; border-radius: .5rem; }

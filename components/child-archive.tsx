@@ -4,7 +4,7 @@ import { useHeaderActions } from "@/hooks/use-header-actions";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { beforeOpen } from "@/lib/visits";
 import { reasonFor, isDecision } from "@/lib/chat-activity";
-import { experimental_useSidebarThreads, useBbNavigate, useSdk, useSettings } from "@get-bb/plugin-sdk/app";
+import { experimental_useSidebarThreads, useBbNavigate, useSdk, useSettings, useSidebarThreadDraftIds } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { SessionBrowser } from "./session-browser";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
@@ -12,7 +12,7 @@ import { earlier, sessionIds, sessionOf, validateLinks } from "@/lib/provider-se
 import { ChildBrowser } from "./child-browser";
 import { Icon } from "./ui/icon";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
-import { archiveReviewed, directChildren, reviewChild, sidebarReason, type Child, type Parent, type Review } from "../lib/child-archive";
+import { archiveNotice, archiveReviewed, directChildren, reviewChild, sidebarReason, type Child, type Parent, type Review } from "../lib/child-archive";
 
 const active = { experimental_lifecycles: ["active"] } as const;
 const label = "Archive child threads";
@@ -31,6 +31,7 @@ function Header({ threadId, projectId }: Location) {
   const { values } = useSettings();
   const { projected, links, setSeparate } = useProviderSessions(threads, values?.groupProviderSwitches !== false && values?.foldChildren !== false);
   const [panel, setPanel] = useState<"sessions" | "archive" | "children" | "siblings" | null>(null);
+  const [childId, setChildId] = useState<string>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const parent = { id: threadId, projectId };
   // Browsing follows the displayed hierarchy. Archive always operates on
@@ -56,6 +57,7 @@ function Header({ threadId, projectId }: Location) {
   if (!panel && !visible) return null;
   const launch = (button: HTMLButtonElement, next: NonNullable<typeof panel>) => {
     opener.current = button;
+    setChildId(undefined);
     setPanel(next);
   };
   const restoreFocus = () => {
@@ -136,6 +138,8 @@ function Header({ threadId, projectId }: Location) {
     {(panel === "children" || panel === "siblings") && <ChildBrowser
       anchor={inline && wide ? controls.current : null}
       key={group?.id ?? threadId} rootId={group?.id ?? threadId} rootTitle={group?.displayTitle || "Parent chat"}
+      parentEnvironment={group?.environment?.id ?? null}
+      onArchive={panel === "children" ? id => { setChildId(id); setPanel("archive"); } : undefined}
       rows={status === "error" ? [] : panel === "siblings" ? siblings : children} current={threadId}
       onSessions={inline && sessions.length ? () => setPanel("sessions") : undefined}
       onParent={inline && ancestor ? () => go(ancestor.id, false) : undefined}
@@ -143,7 +147,8 @@ function Header({ threadId, projectId }: Location) {
       restoreFocus={restoreFocus} close={close} go={(row, split) => go(row.id, split)} />}
     {panel === "sessions" && <SessionBrowser current={threadId}
       rows={sessions} links={nearby} close={close} restoreFocus={restoreFocus} go={go} setSeparate={setSeparate}/>}
-    {panel === "archive" && <ArchiveReview parent={parent} rows={status === "error" ? [] : native}
+    {panel === "archive" && <ArchiveReview parent={parent} single={!!childId}
+      rows={status === "error" ? [] : childId ? native.filter(t => t.id === childId) : native}
       restoreFocus={restoreFocus} close={close} />}
   </>;
 }
@@ -169,22 +174,30 @@ function ArchiveReview({ parent, rows, close, restoreFocus, single }: {
 }) {
   const sdk = useSdk();
   const {threads} = experimental_useSidebarThreads(active);
+  const drafts = useSidebarThreadDraftIds(rows);
   const {projected} = useProviderSessions(threads, true);
   const protectedIds = new Set(projected.filter(t => sessionOf(t)).map(t => t.id));
   const live = useRef<Child[] | null>(rows);
   const [checks, setChecks] = useState(new Map<string, Review>());
+  const unconfirmed = useRef(new Set<string>());
   const [selected, setSelected] = useState(new Map<string, number>());
   const [accepted, setAccepted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [policy, setPolicy] = useState("BB retention applies. Archived files and history may be deleted.");
   const busy = useRef(false);
   const [round, refresh] = useState(0);
   // Only review the original set. Never add a newly-arrived child to a selection.
   const [initial] = useState(rows);
+  useEffect(() => {
+    let mounted = true;
+    void archiveNotice(sdk).then(text => { if (mounted) setPolicy(text); });
+    return () => { mounted = false; };
+  }, [sdk]);
   useLayoutEffect(() => {
-    live.current = rows.filter(row => !protectedIds.has(row.id));
+    live.current = rows.filter(row => !protectedIds.has(row.id) && !drafts.has(row.id));
     return () => { live.current = null; };
-  }, [rows, projected]);
+  }, [rows, projected, drafts]);
 
   useEffect(() => {
     let stopped = false;
@@ -192,38 +205,42 @@ function ArchiveReview({ parent, rows, close, restoreFocus, single }: {
     const next = async () => {
       while (!stopped && index < initial.length) {
         const row = initial[index++]!;
-        const result = await reviewChild(sdk, parent, row);
+        const result = await reviewChild(sdk, parent, row, single);
         if (!stopped) setChecks(old => new Map(old).set(row.id, result));
       }
     };
     void next();
     void next();
     return () => { stopped = true; };
-  }, [parent.id, parent.projectId, initial, sdk, round]);
+  }, [parent.id, parent.projectId, initial, sdk, round, single]);
 
   const visible = initial.map(row => {
     const current = rows.find(t => t.id === row.id);
     const result = checks.get(row.id);
-    const reason = protectedIds.has(row.id) ? "Provider session" : !current || current.updatedAt !== row.updatedAt
+    const reason = unconfirmed.current.has(row.id) ? "Verify in BB before retrying"
+      : protectedIds.has(row.id) ? "Provider session" : drafts.has(row.id) ? "Unsent draft" : !current || current.updatedAt !== row.updatedAt
       ? "Changed · reopen to check"
       : result?.reason || sidebarReason(parent, current) || (result ? undefined : "Checking…");
     return { row, result, reason, checked: !reason && selected.get(row.id) === row.updatedAt };
   });
   const picked = visible.flatMap(entry => entry.checked && entry.result ? [entry.result] : []);
+  const worktree = single && visible[0]?.result?.worktree;
   const valid = picked.length > 0 && picked.length === selected.size;
   const submit = async () => {
     if (!accepted || !valid || busy.current) return;
     busy.current = true;
     setSaving(true);
     try {
-      const { done, kept, uncertain } = await archiveReviewed(sdk, parent, picked, () => live.current);
+      const { done, kept, uncertain, unconfirmedId } = await archiveReviewed(sdk, parent, picked, () => live.current);
       if (done.length) toast.success(done.length === 1 ? "Archived 1 child thread" : "Archived " + done.length + " child threads");
       if (!live.current) return;
       if (!kept.size && !uncertain) { close(); return; }
+      if (unconfirmedId) unconfirmed.current.add(unconfirmedId);
       setSelected(new Map());
       setAccepted(false);
       setNotice(uncertain ? "BB couldn’t confirm the last archive. Check the thread list before trying again."
-        : "Some threads changed during review. They were kept open.");
+        : single ? "This thread changed during review. It was kept open."
+          : "Some threads changed during review. They were kept open.");
       setChecks(old => {
         const next = new Map(old);
         for (const [id, reason] of kept) next.set(id, { id, stamp: 0, reason });
@@ -256,16 +273,23 @@ function ArchiveReview({ parent, rows, close, restoreFocus, single }: {
               });
             }} />
             <span><strong title={row.displayTitle}>{row.displayTitle}</strong>
-              <small>{reason || "Idle · confirm the outcome"}</small></span>
+              <small>{reason || (worktree
+                ? `Merged (local) · ${worktree.branch} → ${worktree.target} · ${worktree.head.slice(0, 7)}`
+                : "Idle · confirm the outcome")}</small></span>
           </label>
         ))}
       </div>
       <div className="sp-archive-check">
         <label><input type="checkbox" checked={accepted && valid} disabled={!valid || saving}
           onChange={event => setAccepted(event.target.checked)} />
-          <span>I’ve saved the results and merged any changes into the parent.</span>
+          <span>{worktree
+            ? "I’ve verified the merge and saved any local or ignored files I need."
+            : "I’ve saved the results and merged any changes into the parent."}</span>
         </label>
-        <p>BB retention applies. Archived files and history may be deleted.</p>
+        {worktree && <p>{worktree.retention === "held" ? "BB is keeping this worktree. Archiving won’t free it while the hold is active."
+          : worktree.retention === "in-use" ? "Another chat uses this worktree. BB keeps it while it’s in use."
+          : "If this is the last open chat here, BB may remove the worktree and its branch."}</p>}
+        <p>{policy}</p>
         {notice && <p role="alert">{notice}</p>}
         {!valid && selected.size > 0 && <button type="button" disabled={saving} onClick={() => {
           setSelected(new Map()); setAccepted(false); refresh(n => n + 1);

@@ -50,7 +50,7 @@ export const SETTINGS = {
   childArchiveBar: {
     type: "boolean",
     label: "Child thread bar",
-    description: "Browse children, return to the parent and review completed threads for archive.",
+    description: "Browse children, check Git status and review finished threads for archive in the header and floating card.",
     default: true,
   },
   mainChats: {

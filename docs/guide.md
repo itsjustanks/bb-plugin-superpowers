@@ -297,6 +297,10 @@ BB 0.52.0 can preload a page up to three screens away, then drop it while follow
 
 ## Archive review
 
+Open **Thread context → Child threads** and hover over a row or use Tab. The archive button replaces the time. On a phone, open the child count in the header and tap the archive icon beside a chat. Both open a review for just that child. To keep the stock list, switch off **Child thread bar** in Superpowers settings.
+
+**Shared** means the child uses the parent’s checkout. For separate branches, **Merged** means BB Git found the tip or equivalent changes in the comparison branch. **Unmerged** means there are commits ahead. **Edits** flags uncommitted or untracked files. **Base** means the checkout is already on the comparison branch. If BB lacks evidence, the row says **Unknown**. Hover over the status for the comparison target. BB uses local Git references, which may lag a remote. A badge does not verify a GitHub PR or a deployment.
+
 ![The archive checklist leaves a running payment test and a queued email task open while receipt copy is eligible for review](../screenshots/archive.png)
 
 Open **Archive child threads** beneath a parent title or in its sidebar menu. On a phone, tap the count and choose **Review for archive**. For one eligible leaf, select its archive icon in the expanded sidebar.
@@ -305,7 +309,11 @@ Open **Archive child threads** beneath a parent title or in its sidebar menu. On
 2. Select the finished children. The checklist starts empty and explains disabled rows.
 3. Confirm that you saved the results and integrated the changes. Choose **Archive selected**. The parent stays open.
 
-**BB retention applies.** BB may delete archived files and history according to your retention settings. Superpowers cannot verify a merge or see unsaved edits.
+**BB retention applies.** Your policy may delete stored thread files on archive and conversation history later. After the last open chat leaves an unheld BB-managed worktree, BB can retire its files and branch. Shared and manually attached checkouts remain. An archive alone does not guarantee freed disk space.
+
+Separate worktrees require individual review. Superpowers checks the managed checkout, the local merge target against the parent branch, uncommitted files and other chats or holds keeping the checkout alive. It repeats the check at confirmation and keeps the chat open if the evidence changes. Save ignored files and unsaved editor changes yourself. Git cannot reliably see them.
+
+The desktop enhancement uses BB’s own row and list components inside the expanded **Child threads** section. BB 0.52 offers no per-child action slot. If the native layout changes or the section cannot be located unambiguously, the original list stays available. Use the header count for the same review.
 
 Superpowers checks each selected thread again before asking BB to archive it. Main chats, protected workspace chats, pins, live work, pending input, unsent drafts, scheduled work, separate checkouts, linked work and threads with dependents stay out of bulk archive. Review separate worktrees individually. BB’s final check and archive are separate operations.
 

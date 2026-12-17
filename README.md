@@ -122,7 +122,9 @@ Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or
 
 ## When the work is done
 
-**Archive child threads** tells you which chats can close and why others stay open. You confirm that you saved the results and merged any changes. The plugin never merges code for you. Review requires BB’s **Automations** plugin to check schedules. [See the checklist and retention rules](docs/guide.md#archive-review)
+**Check the branch before archiving.** Open **Thread context → Child threads** to see which children share the parent’s checkout, which branches are merged, and which still have edits. Hover over a row or focus it with the keyboard to reveal **Review for archive**. On a phone, tap the child count in the header.
+
+The review checks the selected chat again before you archive it. If BB could remove a worktree, it shows the branch, target and local commit. The plugin never merges code or removes files itself. Review requires BB’s **Automations** plugin to check schedules. [See the checklist and retention rules](docs/guide.md#archive-review)
 
 ## Talk to your bot
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.0
+
+- See local Git merge status and edits in **Child threads**. Hover or use the keyboard to review one child for archive. Touch users get the same action from the header count.
+- Review a clean, merged BB worktree individually. The dialog flags holds, other users of the checkout and BB’s retention policy. It checks the branch again at confirmation. Separate worktrees stay out of bulk archive.
+- Keep local drafts and unconfirmed archive results protected during review.
+
 ## 0.12.1
 
 - Comfortable chat rows use the same title size on desktop and phone, with more room between conversations. Moving a timestamp below the title keeps both lines evenly spaced. Compact stays on one line.
