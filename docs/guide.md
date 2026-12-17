@@ -92,6 +92,8 @@ Give the chat a nickname, icon, color and second line. **Automatic** follows the
 
 Use the phone on the bot’s row to talk in its existing BB chat. A call takes turns. It works inside BB without a phone number, phone carrier or separate voice account.
 
+Messages scheduled for later can stay in the queue during a call. Work that is ready to run, pending approvals and an active turn block a new call. The panel checks again before sending and keeps the draft if the bot becomes busy.
+
 1. Choose a bot and check the name and provider. Opening the panel checks BB’s transcription setting and the chat’s status. The microphone stays off until **Start call**.
 2. Allow microphone access and speak. Choose **Finish** to review the transcript, edit it and choose **Send**. **Discard** drops the draft. Each recording lasts up to a minute.
 3. The microphone stops before transcription. The original chat handles each sent message with its existing account, tools and permissions. A queued message stays in BB. Check the chat if delivery is uncertain. Superpowers never retries it automatically.

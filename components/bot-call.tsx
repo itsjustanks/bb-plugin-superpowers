@@ -42,7 +42,9 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
         <DialogDescription className="truncate">{provider} · Voice in this chat</DialogDescription>
       </div>
       <div className="sp-call-body">
-        <h3 ref={status} tabIndex={-1} role="status" aria-live="polite">{labels[phase]}</h3>
+        <h3 ref={status} tabIndex={-1} role="status" aria-live="polite">
+          {call.problem === "busy" ? "Bot is working" : labels[phase]}
+        </h3>
         {phase === "ready" && <p>Audio goes to BB’s transcription service. Messages use this chat’s tools, permissions and account.</p>}
         {phase === "review" && <textarea rows={3} aria-label="Message to send" value={call.draft}
           onChange={event => call.setDraft(event.target.value)} />}

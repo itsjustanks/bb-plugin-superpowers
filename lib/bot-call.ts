@@ -4,25 +4,59 @@ type Sdk = ReturnType<typeof useSdk>;
 export type CallTarget = { id: string; projectId: string; providerId: string; environmentId: string | null };
 export type CallThreads = Pick<Sdk["threads"], "get" | "send" | "timeline"> & {
   interactions: Pick<Sdk["threads"]["interactions"], "list">;
+  queuedMessages?: Pick<Sdk["threads"]["queuedMessages"], "list">;
   events: Pick<Sdk["threads"]["events"], "wait" | "list">;
 };
 type Delivery = Awaited<ReturnType<CallThreads["send"]>>;
 
-// "start" requests a new turn without steering an existing one. A waiting
-// host or dispatch policy can still queue it. Never retry a queued message.
-export async function checkBot(threads: CallThreads, target: CallTarget, signal: AbortSignal) {
-  const args = { threadId: target.id, signal };
-  const [live, pending] = await Promise.all([threads.get(args), threads.interactions.list(args)]);
-  return !signal.aborted && live.id === target.id && live.projectId === target.projectId &&
+export const callProblems = {
+  changed: "This bot or its workspace changed. Reopen the bot from the sidebar.",
+  busy: "This bot is working on a reply. Your call won’t interrupt it.",
+  pending: "The bot needs your answer or approval. Open the chat to respond.",
+  queue: "Messages are waiting to run. Check the queue in the chat.",
+  error: "The last turn failed. Open the chat to review it.",
+  other: "This chat isn’t ready yet. Check again in a moment.",
+  unknown: "Couldn’t check the chat. Check again before starting a call.",
+};
+export type CallProblem = keyof typeof callProblems;
+
+export function sameBot(live: Awaited<ReturnType<CallThreads["get"]>>, target: CallTarget) {
+  return live.id === target.id && live.projectId === target.projectId &&
     live.providerId === target.providerId && live.environmentId === target.environmentId &&
     live.visibility === "visible" && !live.parentThreadId && !live.lifecycleOwnerThreadId &&
-    live.archivedAt === null && live.deletedAt === null && live.status === "idle" &&
-    live.queuedMessageCount === 0 && pending.length === 0;
+    live.archivedAt === null && live.deletedAt === null;
 }
 
+// BB includes future scheduled posts in queuedMessageCount. Check the exact
+// queue only when needed. Never dispatch, reschedule or group those posts.
+export async function callProblem(threads: CallThreads, target: CallTarget, signal: AbortSignal): Promise<CallProblem | null> {
+  const args = { threadId: target.id, signal };
+  try {
+    const [live, pending] = await Promise.all([threads.get(args), threads.interactions.list(args)]);
+    if (signal.aborted || !sameBot(live, target)) return "changed";
+    if (pending.length) return "pending";
+    if (live.status === "active") return "busy";
+    if (live.status === "error") return "error";
+    if (live.status !== "idle") return "other";
+    if (live.queuedMessageCount === 0) return null;
+    const queue = await threads.queuedMessages?.list(args);
+    if (signal.aborted || !queue || queue.length !== live.queuedMessageCount) return "unknown";
+    const now = Date.now();
+    return queue.every(m => m.threadId === target.id && m.state === "scheduled" &&
+      m.waitingOn?.kind === "time" && typeof m.sendAt === "number" && Number.isFinite(m.sendAt) &&
+      m.sendAt > now) ? null : "queue";
+  } catch { return "unknown"; }
+}
+
+export async function checkBot(threads: CallThreads, target: CallTarget, signal: AbortSignal) {
+  return await callProblem(threads, target, signal) === null;
+}
+
+// "start" requests a new turn without steering an existing one. A waiting
+// host or dispatch policy can still queue it. Never retry a queued message.
 export async function sendToBot(threads: CallThreads, target: CallTarget, text: string, signal: AbortSignal) {
-  const ready = await checkBot(threads, target, signal).catch(() => false);
-  if (!ready || signal.aborted || !text.trim()) return { status: "blocked" } as const;
+  const problem = await callProblem(threads, target, signal);
+  if (problem || signal.aborted || !text.trim()) return { status: "blocked", problem } as const;
   let receipt: Delivery;
   try {
     receipt = await threads.send({ threadId: target.id, mode: "start", input: [{ type: "text", text: text.trim(), mentions: [] }] });

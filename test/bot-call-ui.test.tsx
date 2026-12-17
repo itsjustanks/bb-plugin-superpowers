@@ -196,6 +196,15 @@ describe("Bot call controls", () => {
     expect(wire.send).toHaveBeenCalledTimes(1);
   });
 
+  it("explains active work separately from voice configuration and keeps the microphone off", async()=>{
+    wire.get.mockResolvedValue({...live,status:"active"});
+    const {result}=renderHook(()=>useBotCall(target));
+    await waitFor(()=>expect(result.current.phase).toBe("unavailable"));
+    expect(result.current.problem).toBe("busy");
+    expect(result.current.note).toMatch(/working on a reply/);
+    expect(wire.capture).not.toHaveBeenCalled();
+  });
+
   it("refuses to start without BB transcription", async () => {
     wire.config.mockResolvedValue({ voiceTranscriptionEnabled: false });
     const { result } = renderHook(() => useBotCall(target));

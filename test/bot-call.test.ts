@@ -23,6 +23,42 @@ function harness(change = {}) {
 }
 
 describe("Bot voice messages", () => {
+  const upcoming = () => ({threadId:bot.id, state:"scheduled", waitingOn:{kind:"time"}, sendAt:Date.now()+300_000});
+  function scheduled(rows: unknown[], count=rows.length) {
+    const h=harness({queuedMessageCount:count});
+    const list=vi.fn(async()=>rows);
+    Object.assign(h.threads,{queuedMessages:{list}});
+    return {...h,queued:list};
+  }
+  it("allows a call around future scheduled posts and checks the schedule again before send", async()=>{
+    const h=scheduled([upcoming(),upcoming(),upcoming()]);
+    expect(await checkBot(h.threads,bot,signal)).toBe(true);
+    expect(await sendToBot(h.threads,bot,"Morning",signal)).toEqual({status:"sent",seq:72});
+    expect(h.queued).toHaveBeenCalledTimes(2);
+    expect(h.queued).toHaveBeenLastCalledWith({threadId:bot.id,signal});
+    expect(h.send).toHaveBeenCalledOnce();
+  });
+  it("keeps the transcript on review when a scheduled entry becomes due", async()=>{
+    const entry=upcoming();
+    const h=scheduled([entry]);
+    expect(await checkBot(h.threads,bot,signal)).toBe(true);
+    entry.sendAt=Date.now();
+    expect(await sendToBot(h.threads,bot,"Morning",signal)).toEqual({status:"blocked",problem:"queue"});
+    expect(h.send).not.toHaveBeenCalled();
+  });
+  it.each([
+    {state:"claimed"},{state:"queued"},{state:"waiting"},{state:"failed_exhausted"},
+    {waitingOn:{kind:"interaction"}},{waitingOn:null},{threadId:"thr_different"},{sendAt:null},{sendAt:0},
+  ])("still blocks a mixed queue with %j",async change=>{
+    const h=scheduled([upcoming(),{...upcoming(),...change}]);
+    expect(await checkBot(h.threads,bot,signal)).toBe(false);
+  });
+  it("refuses unverifiable queues",async()=>{
+    const h=scheduled([upcoming()],2);
+    expect(await checkBot(h.threads,bot,signal)).toBe(false);
+    h.queued.mockRejectedValueOnce(Error("offline"));
+    expect(await checkBot(h.threads,bot,signal)).toBe(false);
+  });
   it("starts a plain message in the chosen existing chat without overriding its setup", async () => {
     const h = harness();
     expect(await sendToBot(h.threads, bot, " Morning ", signal)).toEqual({ status: "sent", seq: 72 });
@@ -37,7 +73,7 @@ describe("Bot voice messages", () => {
     { archivedAt: 2 }, { deletedAt: 0 }, { status: "active" }, { status: "error" }, { queuedMessageCount: 1 },
   ])("keeps a changed or busy bot untouched when %j", async change => {
     const h = harness(change);
-    expect(await sendToBot(h.threads, bot, "Morning", signal)).toEqual({ status: "blocked" });
+    expect(await sendToBot(h.threads, bot, "Morning", signal)).toEqual({ status: "blocked", problem: change.status === "active" ? "busy" : change.status === "error" ? "error" : change.queuedMessageCount ? "unknown" : "changed" });
     expect(h.send).not.toHaveBeenCalled();
   });
 
@@ -48,9 +84,9 @@ describe("Bot voice messages", () => {
     const ctrl = new AbortController();
     const pending = sendToBot(h.threads, bot, "Morning", ctrl.signal);
     ctrl.abort();
-    expect(await pending).toEqual({ status: "blocked" });
+    expect(await pending).toEqual({ status: "blocked", problem: "changed" });
     h.get.mockRejectedValueOnce(new Error("transport"));
-    expect(await sendToBot(h.threads, bot, "Morning", signal)).toEqual({ status: "blocked" });
+    expect(await sendToBot(h.threads, bot, "Morning", signal)).toEqual({ status: "blocked", problem: "unknown" });
     expect(h.send).not.toHaveBeenCalled();
   });
 

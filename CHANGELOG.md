@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.2
+
+- Calls now work when an idle bot has posts scheduled for later. The call panel explains busy chats, approvals and queued work separately.
+
 ## 0.10.1
 
 - **Show more** keeps newly revealed checklist steps and ticket links in view on short screens. Keyboard users land on the first new action.

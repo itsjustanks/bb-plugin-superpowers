@@ -1,18 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSdk } from "@get-bb/plugin-sdk/app";
 import { captureVoice, localVoice, playVoice, voiceMeter } from "@/lib/bot-audio";
-import { checkBot, sendToBot, spokenExcerpt, waitForBot, type CallTarget } from "@/lib/bot-call";
+import { callProblem, callProblems, sendToBot, spokenExcerpt, waitForBot, type CallProblem, type CallTarget } from "@/lib/bot-call";
 
 type Phase = "checking" | "ready" | "connecting" | "listening" | "transcribing" | "review" |
   "sending" | "waiting" | "speaking" | "paused" | "unavailable" | "checkChat";
 const unavailable = "Voice input is unavailable. Check BB’s voice transcription settings.";
-const busy = "This chat changed or needs attention. Check the chat before trying again.";
 const check = "Check the chat for the result. Nothing will be resent.";
 const visible = () => document.visibilityState !== "hidden";
 
 export function useBotCall(target: CallTarget) {
   const sdk = useSdk();
   const [phase, setPhase] = useState<Phase>("checking");
+  const [problem, setProblem] = useState<CallProblem | null>(null);
   const [handsFree, setHandsFree] = useState(false);
   const [readAloud, setAloud] = useState(true);
   const [speaker, setSpeaker] = useState(() => !!localVoice());
@@ -59,7 +59,9 @@ export function useBotCall(target: CallTarget) {
       if (!system?.config || !system.transcribeVoice || !(await system.config({ signal: ctrl.signal })).voiceTranscriptionEnabled)
         return unavailable;
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return "Open BB in a browser with microphone support.";
-      return await checkBot(threads, target, ctrl.signal) ? "" : busy;
+      const reason = await callProblem(threads, target, ctrl.signal);
+      if (!ctrl.signal.aborted) setProblem(reason);
+      return reason ? callProblems[reason] : "";
     };
     void init().catch(() => unavailable).then(error => {
       if (ctrl.signal.aborted) return;
@@ -102,7 +104,7 @@ export function useBotCall(target: CallTarget) {
     const sent = await sendToBot(sdk.threads, target, text, signal);
     if (signal.aborted) return false;
     if (sent.status === "blocked") {
-      setNote(busy);
+      setNote(sent.problem ? callProblems[sent.problem] : "Check your message before sending.");
       setPhase("review");
       return false;
     }
@@ -187,15 +189,16 @@ export function useBotCall(target: CallTarget) {
         pause();
         return;
       }
-      if (!await checkBot(sdk.threads, target, signal).catch(() => false)) {
-        if (!signal.aborted) pause(busy);
+      const reason = await callProblem(sdk.threads, target, signal);
+      if (reason) {
+        if (!signal.aborted) pause(callProblems[reason]);
         return;
       }
     }
   }
 
   return {
-    phase, note, draft, setDraft, reply, speaker, handsFree, setHandsFree, start, readAloud,
+    phase, problem, note, draft, setDraft, reply, speaker, handsFree, setHandsFree, start, readAloud,
     setReadAloud: (enabled: boolean) => { setAloud(enabled); if (!enabled) setHandsFree(false); },
     finish: () => finish.current?.(),
     pause: () => pause(),
