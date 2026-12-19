@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Draw in red on images and paused video frames. Undo or redo individual strokes, pinch to zoom and pan, or expand the media for precision. Saved drawings stay with their original frame.
+- Add notes and positions to a BB draft. Select **Attach drawing** to include a single JPEG with up to six marked frames. The original stays unchanged.
+- Give the preview more space on phones. Open saved notes on demand, return to the editor with one tap and use a shorter Chat tools drawer on small screens.
+
 ## 0.14.0
 
 - Open BB Browser across the chat area by default on desktop. **Back to chat** keeps the tab open. **Close browser tab** closes just that tab. Change the default under **This device**.

@@ -30,7 +30,7 @@ Turn on **Focus mode** for short, actionable replies. **Visual replies** works w
 
 ## Review media and browse full width
 
-Pause a video, mark the frame and write an edit. **Add to chat** adds timestamps and positions to the current draft. Mark up images the same way. On desktop, BB Browser opens across the chat area. **Back to chat** keeps the page ready for another look.
+Circle a detail with the red **Pen** on a screenshot or paused video. **Add to chat** adds timestamps and positions to your draft. Choose **Attach drawing** to include the marked frames. On desktop, BB Browser opens across the chat area. **Back to chat** keeps the page ready for another look.
 
 ## Tell similar threads apart
 

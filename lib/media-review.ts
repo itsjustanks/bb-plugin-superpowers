@@ -1,7 +1,8 @@
 import type {
-  ExperimentalPanelTabs, PluginComposerApi, PluginFileOpenerSource,
+  ComposerAttachment, ExperimentalPanelTabs, PluginComposerApi, PluginFileOpenerSource,
 } from "@get-bb/plugin-sdk/app";
 import { ownsDraft, type DraftOwner } from "./composer-action";
+import { hasInk, inkBounds, type Stroke } from "./review-ink";
 
 const video = ["mp4", "webm", "mov", "m4v", "ogv"];
 const image = ["png", "jpg", "jpeg", "webp", "gif", "avif", "bmp"];
@@ -16,7 +17,7 @@ export type ReviewTarget = {
 };
 export type Point = { x: number; y: number };
 export type Mark = Point & { width: number; height: number };
-export type Note = { id: number; text: string; at: number | null; mark?: Mark };
+export type Note = { id: number; text: string; at: number | null; mark?: Mark; strokes?: readonly Stroke[] };
 export type Notes = { saved: Note[]; draft: Note; next: number };
 export const maxNotes = 40;
 export const emptyNotes = (): Notes => ({ saved: [], draft: { id: 0, text: "", at: null }, next: 1 });
@@ -114,14 +115,14 @@ export function markBetween(start: Point, end: Point, rect: Pick<DOMRect, "width
 export function describeMark(mark: Mark) {
   const pct = (n: number) => Math.round(n * 1000) / 10 + "%";
   const start = pct(mark.x) + ", " + pct(mark.y);
-  return mark.width ? "Box (" + start + ") to (" + pct(mark.x + mark.width) + ", " +
+  return mark.width || mark.height ? "Box (" + start + ") to (" + pct(mark.x + mark.width) + ", " +
     pct(mark.y + mark.height) + ")" : "Point (" + start + ")";
 }
 
 export function saveNote(notes: Notes): Notes {
   const { saved, draft, next } = notes;
   const text = draft.text.trim();
-  if (!text || (!draft.id && saved.length >= maxNotes)) return notes;
+  if ((!text && !hasInk(draft)) || (!draft.id && saved.length >= maxNotes)) return notes;
   const value = { ...draft, id: draft.id || next, text };
   return {
     saved: draft.id ? saved.map(note => note.id === draft.id ? value : note) : [...saved, value],
@@ -131,12 +132,14 @@ export function saveNote(notes: Notes): Notes {
 }
 
 export function formatNotes(notes: Note[]) {
-  const origin = notes.some(note => note.mark)
+  const origin = notes.some(note => note.mark || hasInk(note))
     ? " Positions are (x, y) from the top left of the original frame." : "";
   return "Requested edits." + origin + "\n" + notes.map((note, i) => {
     const at = note.at === null ? "" : "[" + timecode(note.at) + "] ";
-    const position = note.mark ? describeMark(note.mark) + " — " : "";
-    return (i + 1) + ". " + at + position + note.text.trim().replace(/\n/g, "\n   ");
+    const bounds = inkBounds(note.strokes);
+    const parts = [note.mark && describeMark(note.mark), bounds && "Red pen · " + describeMark(bounds),
+      note.text.trim().replace(/\n/g, "\n   ")];
+    return (i + 1) + ". " + at + parts.filter(Boolean).join(" — ");
   }).join("\n");
 }
 
@@ -152,13 +155,37 @@ export function currentNotes(key: string) {
 }
 export function remember(key: string, notes: Notes) {
   drafts.delete(key);
-  if (!notes.saved.length && !notes.draft.text && !notes.draft.mark) return;
+  if (!notes.saved.length && !notes.draft.text && !notes.draft.mark && !hasInk(notes.draft)) return;
   drafts.set(key, notes);
   if (drafts.size > 12) drafts.delete(drafts.keys().next().value!);
 }
 
+type FileReference = { source: "workspace" | "thread-storage"; path: string };
+
+// The SDK cannot add an upload with insert(). Append the reference, feedback
+// and image in one replacement. All old ranges are unchanged UTF-16 offsets.
+export function appendMarkedReview(composer: PluginComposerApi, owner: DraftOwner, feedback: string,
+  attachment: ComposerAttachment, file?: FileReference) {
+  if (!ownsDraft(composer, owner) || composer.isSubmitting || attachment.type !== "localImage" ||
+      attachment.hostId || (attachment.sourceProjectId && attachment.sourceProjectId !== owner.projectId)) return false;
+  composer.replace(current => {
+    const gap = !current.text || current.text.endsWith("\n\n") ? "" : current.text.endsWith("\n") ? "\n" : "\n\n";
+    let text = current.text + gap;
+    const mentions = [...current.mentions];
+    if (file) {
+      text += "Media review — ";
+      const from = text.length;
+      text += (file.source === "thread-storage" ? "@thread-storage:" : "@") + file.path;
+      mentions.push({ ...file, kind: "path", entryKind: "file", label: file.path, from, to: text.length });
+      text += "\n";
+    }
+    return { text: text + feedback, mentions, attachments: [...current.attachments, attachment] };
+  });
+  return true;
+}
+
 export function addReview(composer: PluginComposerApi, owner: DraftOwner,
-  target: ReviewTarget, tabs: ExperimentalPanelTabs, notes: Note[]) {
+  target: ReviewTarget, tabs: ExperimentalPanelTabs, notes: Note[], attachment?: ComposerAttachment) {
   const current = selectedMedia(tabs);
   if (!current || !notes.length || mediaKey(current) !== mediaKey(target) ||
       !matchesOwner(target, owner) || !ownsDraft(composer, owner) || composer.isSubmitting) return false;
@@ -169,10 +196,12 @@ export function addReview(composer: PluginComposerApi, owner: DraftOwner,
   if (source && source.kind !== "host" && !source.experimental_hostId &&
       (source.kind === "thread-storage" || (source.environmentId && source.environmentId === owner.environmentId)) &&
       !path.startsWith("/") && !path.includes("\\") && !path.split("/").some(p => !p || p === ".." || p === ".")) {
+    if (attachment) return appendMarkedReview(composer, owner, formatNotes(notes), attachment, { source: source.kind, path });
     composer.insert([gap + "Media review — ", {
       kind: "path", source: source.kind, path, label: path, entryKind: "file", from: 0, to: 0,
     }, "\n" + formatNotes(notes)], { at: "end" });
   } else {
+    if (attachment) return appendMarkedReview(composer, owner, plainReview(target, notes), attachment);
     composer.insert(gap + plainReview(target, notes), { at: "end" });
   }
   return true;

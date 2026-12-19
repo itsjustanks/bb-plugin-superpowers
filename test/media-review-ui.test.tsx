@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function mount(threadId: string, file?: string) {
+function mount(threadId: string, file?: string, upload = vi.fn()) {
   const close = vi.fn(() => true);
   let composer: PluginComposerApi;
   function Pane() {
@@ -28,6 +28,7 @@ function mount(threadId: string, file?: string) {
     </div>;
   }
   const view = renderSlot({ component: Pane }, {}, {
+    sdk: { projects: { attachments: { upload } } } as never,
     composer: {
       text: "Preserve me", attachmentCount: 1,
       scope: { kind: "thread", threadId, projectId: "project", environmentId: "test" },
@@ -134,4 +135,227 @@ it("allows settled local images in this chat, retains each draft and includes th
   expect(view.composer.text).not.toMatch(/First edit|signature|private/);
   expect(view.composer.submits).toEqual([]);
   expect(view.close).not.toHaveBeenCalled();
+});
+
+function measureFrame() {
+  const original = HTMLElement.prototype.getBoundingClientRect;
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function(this: HTMLElement) {
+    if (this.matches(".sp-review-canvas, .sp-review-surface")) return new DOMRect(10, 20, 400, 200);
+    return original.call(this);
+  });
+}
+
+function prepareImage() {
+  const image = screen.getByRole("dialog").querySelector("img")!;
+  Object.defineProperties(image, { naturalWidth: { value: 800 }, naturalHeight: { value: 400 } });
+  measureFrame();
+  fireEvent.load(image);
+  const surface = document.querySelector<HTMLButtonElement>(".sp-review-surface")!;
+  surface.setPointerCapture = vi.fn();
+  const pointer = (x: number, y: number, id = 1) =>
+    ({ clientX: x + 10, clientY: y + 20, pointerId: id, pointerType: "touch", isPrimary: id === 1, button: 0 });
+  function draw(cancel = false) {
+    fireEvent.pointerDown(surface, pointer(100, 50));
+    fireEvent.pointerMove(surface, pointer(170, 120));
+    if (cancel) fireEvent.pointerCancel(surface, pointer(200, 150));
+    else fireEvent.pointerUp(surface, pointer(200, 150));
+  }
+  return { image, surface, draw, pointer };
+}
+const lines = () => document.querySelectorAll(".sp-review-stroke").length;
+const file = { type: "localImage", name: "review-markup.jpg", path: "attachments/review.jpg", sizeBytes: 3 };
+function mockCapture() {
+  vi.stubGlobal("Path2D", class { });
+  const context = {
+    drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), stroke: vi.fn(),
+    clip: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), rect: vi.fn()
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  return vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(callback =>
+    callback(new Blob(["abc"], { type: "image/jpeg" })));
+}
+
+it("draws in source coordinates, ignores cancellations, and can undo, redo and send text alone", async () => {
+  const upload = vi.fn();
+  const view = mount("thr_pen", "board.png", upload);
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { surface, draw, pointer } = prepareImage();
+  click("Red pen");
+  draw(true);
+  expect(lines()).toBe(0);
+  draw();
+  expect(lines()).toBe(1);
+  expect(document.activeElement).not.toBe(screen.getByLabelText("Edit request"));
+  const attach = screen.getByRole("checkbox", { name: "Attach drawing" }) as HTMLInputElement;
+  expect(attach.checked).toBe(false);
+  click("Expand media");
+  expect(screen.getByRole("dialog").dataset.expanded).toBe("true");
+  fireEvent.pointerDown(surface, pointer(30, 30));
+  fireEvent.pointerUp(surface, pointer(40, 40));
+  expect(lines()).toBe(2);
+  click("Undo stroke");
+  expect(lines()).toBe(1);
+  click("Redo stroke");
+  expect(lines()).toBe(2);
+  click("Return to review");
+  fireEvent.keyDown(surface, { key: "z", ctrlKey: true });
+  expect(lines()).toBe(1);
+  click("Add comment");
+  expect((screen.getByRole("button", { name: "Undo stroke" }) as HTMLButtonElement).disabled).toBe(true);
+  click("Add to chat");
+  expect(view.composer.text).toContain("Red pen · Box (25%, 25%) to (50%, 75%)");
+  expect(view.composer.text).not.toContain("signature");
+  expect(upload).not.toHaveBeenCalled();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("keeps a drawing on its own video frame until the user moves it", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => { });
+  const view = mount("thr_player", "assets/reel.mp4");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  measureFrame();
+  const video = screen.getByRole("dialog").querySelector("video")!;
+  Object.defineProperties(video, {
+    duration: { value: 12 }, readyState: { value: 4 },
+    videoHeight: { value: 360 }, videoWidth: { value: 720 },
+  });
+  fireEvent.loadedMetadata(video);
+  video.currentTime = 2.5;
+  fireEvent.timeUpdate(video);
+  click("Red pen");
+  const surface = document.querySelector<HTMLButtonElement>(".sp-review-surface")!;
+  fireEvent.click(surface);
+  expect(lines()).toBe(1);
+  video.currentTime = 5.25;
+  fireEvent.timeUpdate(video);
+  expect(lines()).toBe(0);
+  expect(surface.disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Return to drawing/ }));
+  expect(video.currentTime).toBe(2.5);
+  expect(lines()).toBe(1);
+  video.currentTime = 5.25;
+  fireEvent.timeUpdate(video);
+  click("Use playhead");
+  expect(lines()).toBe(1);
+  click("Add to chat");
+  expect(view.composer.text).toContain("[00:05.250] Red pen");
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("returns from saved notes to the editor and keeps the drawing editable", async () => {
+  mount("thr_revise", "poster.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { draw } = prepareImage();
+  click("Red pen");
+  draw();
+  click("Add comment");
+  click("Notes (1)");
+  expect(screen.getByRole("dialog").dataset.comments).toBe("true");
+  click("Edit comment 1");
+  expect(screen.getByRole("dialog").dataset.comments).toBe("false");
+  expect(document.activeElement).toBe(screen.getByLabelText("Edit request"));
+  click("Undo stroke");
+  expect(lines()).toBe(0);
+  click("Cancel");
+  expect(lines()).toBe(1);
+  click("Notes (1)");
+  click("Delete comment 1");
+  expect(lines()).toBe(0);
+  expect(screen.queryByRole("checkbox", { name: "Attach drawing" })).toBeNull();
+  expect(screen.getByRole("dialog").dataset.comments).toBe("false");
+});
+
+it("cancels the initial stroke on pinch and never adds a mark while panning", async () => {
+  mount("thr_pinching", "pinch.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { surface, pointer, draw } = prepareImage();
+  surface.closest<HTMLElement>(".sp-review-canvas")!.setPointerCapture = vi.fn();
+  click("Red pen");
+  fireEvent.pointerDown(surface, pointer(100, 100));
+  fireEvent.pointerDown(surface, pointer(200, 100, 2));
+  fireEvent.pointerMove(surface, pointer(300, 100, 2));
+  fireEvent.pointerUp(surface, pointer(300, 100, 2));
+  fireEvent.pointerUp(surface, pointer(100, 100));
+  expect(lines()).toBe(0);
+  expect(document.querySelector<HTMLElement>(".sp-review-frame")!.style.width).toBe("800px");
+  click("Pan media");
+  draw();
+  expect(lines()).toBe(0);
+  click("Red pen");
+  draw();
+  const path = () => document.querySelector(".sp-review-stroke path")?.getAttribute("d");
+  const d = path();
+  click("Fit media");
+  expect(path()).toBeTruthy();
+  expect(path()).toBe(d);
+});
+
+it("attaches one marked still only when explicitly selected, preserving the original draft", async () => {
+  const capture = mockCapture(), upload = vi.fn(async () => file);
+  const view = mount("thr_attach", "receipt.png", upload);
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { draw } = prepareImage();
+  click("Red pen");
+  draw();
+  edit("Make this total larger");
+  expect(screen.getByText("Text only")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Attach drawing" }));
+  expect(screen.getByText("Full image")).toBeTruthy();
+  expect(capture).not.toHaveBeenCalled();
+  expect(upload).not.toHaveBeenCalled();
+  const add = screen.getByRole("button", { name: "Add to chat" });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  await waitFor(() => expect(view.close).toHaveBeenCalledTimes(1));
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(upload).toHaveBeenCalledWith({
+    projectId: "project", clientFile: expect.any(Blob),
+    filename: "review-markup.jpg", mimeType: "image/jpeg"
+  });
+  expect(view.composer.draft.attachments.at(-1)).toMatchObject(file);
+  expect(view.composer.text).toContain("Preserve me");
+  expect(view.composer.text).toContain("Make this total larger");
+  expect(view.composer.text).not.toContain("signature");
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("keeps a failed attachment editable and can add notes alone without retrying the upload", async () => {
+  mockCapture();
+  const upload = vi.fn(async () => { throw new Error("signed URL suppressed"); });
+  const view = mount("thr_upload_failure", "receipt.png", upload);
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { draw } = prepareImage();
+  click("Red pen");
+  draw();
+  edit("Check it");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Attach drawing" }));
+  click("Add to chat");
+  expect((await screen.findByRole("alert")).textContent).not.toContain("signed URL");
+  expect(view.composer.text).toBe("Preserve me");
+  expect(lines()).toBe(1);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Attach drawing" }));
+  click("Add to chat");
+  expect(upload).toHaveBeenCalledTimes(1);
+  expect(view.composer.text).toContain("Check it");
+});
+
+it("does not add a late image upload after closing a chat image review", async () => {
+  mockCapture();
+  let finish!: (attachment: typeof file) => void;
+  const result = new Promise<typeof file>(resolve => { finish = resolve; });
+  const upload = vi.fn(() => result);
+  const view = mount("thr_late", undefined, upload);
+  act(() => { void view.action()!.run({} as never); });
+  const { draw } = prepareImage();
+  click("Red pen");
+  draw();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Attach drawing" }));
+  click("Add to chat");
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  click("Close review");
+  await act(async () => { finish(file); await result; });
+  expect(view.composer.text).toBe("Preserve me");
+  expect(view.composer.submits).toEqual([]);
+  act(() => { void view.action()!.run({} as never); });
+  expect((screen.getByRole("checkbox", { name: "Attach drawing" }) as HTMLInputElement).checked).toBe(false);
 });

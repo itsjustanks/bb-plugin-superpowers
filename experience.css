@@ -438,6 +438,57 @@
   .sp-extra-action :is(input, textarea) { font-size: 1rem; }
 }
 
+/* Folded phones get the icon beside its text. Leave room for Tasks at
+   the bottom, without shrinking text or changing the desktop dialog. */
+@media (pointer: coarse) and (max-height: 42rem) and (max-width: 48rem),
+       (pointer: coarse) and (max-height: 26rem) {
+  .sp-duo-dialog:not([data-desktop]) .sp-action-grid {
+    gap: .375rem;
+    padding: .375rem .625rem max(.625rem, env(safe-area-inset-bottom));
+  }
+  .sp-duo-dialog:not([data-desktop]) .sp-action-grid button {
+    flex-direction: row;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem;
+    min-height: 44px;
+  }
+  .sp-duo-dialog:not([data-desktop]) .sp-action-grid svg { margin: 0; }
+  @container sp-sheet (width >= 17rem) {
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container sp-sheet (width < 17rem) {
+    /* At larger UI scales keep a single, readable column on folded screens. */
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid { gap: 4px; padding-block: 4px; }
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid button { padding-block: .25rem; }
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid small {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+@media (pointer: coarse) and (max-height: 26rem) {
+  /* Retain the descriptions for screen readers when the tray is short. */
+  .sp-duo-dialog:not([data-desktop]) .sp-action-grid small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .sp-duo-dialog:not([data-desktop]) .sp-action-grid button { padding-block: .25rem; }
+  @container sp-sheet (width >= 23rem) {
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container sp-sheet (width >= 32rem) {
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .sp-duo-dialog:not([data-desktop]) .sp-action-grid button[data-action="tasks"] { grid-column: span 2; }
+  }
+}
+
 .sp-companions { margin-top: 1rem; }
 .sp-companions button {
   display: flex; border-top: 1px solid var(--border); align-items: center; justify-content: space-between;

@@ -1,5 +1,12 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import type { ComposerAttachment } from "@get-bb/plugin-sdk/app";
+import type { DraftOwner } from "@/lib/composer-action";
+import { useMarkedReview } from "@/hooks/use-marked-review";
+import { hasInk, maxStrokes, type Stroke } from "@/lib/review-ink";
+import { markedTimes, maxFrames } from "@/lib/marked-frames";
+import type { PreviewElement } from "@/lib/media-preview";
+import { InkTools } from "./review-ink";
 import {
   describeMark, emptyNotes, maxNotes, plainReview, saveNote, timecode,
   type Note, type Notes, type ReviewTarget,
@@ -18,28 +25,51 @@ type Props = {
   notes: Notes;
   stale: boolean;
   onChange: (notes: Notes) => void;
-  onAdd?: (at: number, notes: Notes) => void;
+  onAdd?: (at: number, notes: Notes, attachment?: ComposerAttachment) => void;
+  attachmentOwner?: () => DraftOwner | undefined;
   onClose: (at: number) => void;
 };
 
-export function ReviewDialog({ target, title, picker, url, start, notes, stale, onChange, onClose, onAdd }: Props) {
+export function ReviewDialog({ target, title, picker, url, start, notes, stale, onChange, onClose, onAdd, attachmentOwner }: Props) {
   const scope = usePortalScopeProps();
   const { draft, saved } = notes;
   const video = target.kind === "video";
   const filename = title ?? target.path.split("/").pop() ?? target.path;
-  const [at, tick] = useState(start);
+  const [initial] = useState(draft.at ?? start);
+  const [at, tick] = useState(initial);
   const [highlight, select] = useState(0);
   const [copyStatus, copied] = useState("");
+  const [pen, choosePen] = useState(hasInk(draft));
+  const [expanded, expand] = useState(false);
+  const [showNotes, show] = useState(false);
+  const listId = useId();
+  const attachmentHint = useId();
+  const [undone, setUndone] = useState<{ stroke: Stroke; at: number | null }[]>([]);
+  const [include, setInclude] = useState(false);
+  const share = useMarkedReview(url, attachmentOwner);
   const player = useRef<HTMLVideoElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const focusEditor = useRef(false);
   const dialog = useRef<HTMLDivElement>(null);
   useDrawerKeyboardInset(dialog, true);
   const list = useRef<HTMLOListElement>(null);
   const sending = useRef(false);
-  const hasText = draft.text.trim().length > 0;
-  const modified = !!draft.id || hasText || !!draft.mark;
+  const hasContent = !!draft.text.trim() || hasInk(draft);
+  const modified = !!draft.id || hasContent || !!draft.mark;
   const full = saved.length >= maxNotes && !draft.id;
-  const ready = !modified || (hasText && !full);
+  const ready = !modified || (hasContent && !full);
+  const strokes = draft.strokes ?? [];
+  const times = markedTimes(saveNote(notes).saved);
+  const allowImage = !!attachmentOwner && !!onAdd && !stale && times.length > 0 && times.length <= maxFrames;
+  const away = video && hasInk(draft) && draft.at !== null && Math.abs(draft.at - at) > 50;
+  const atLimit = pen && strokes.length >= maxStrokes;
+  // In the folded layout the notes tray hides the editor. Wait for React
+  // to reveal it, while still inside the tap that opens the keyboard.
+  useLayoutEffect(() => {
+    if (!focusEditor.current) return;
+    focusEditor.current = false;
+    editor.current?.focus({ preventScroll: true });
+  });
   const currentTime = () => player.current?.readyState ? Math.round(player.current.currentTime * 1000) : at;
   const pause = () => { player.current?.pause(); return currentTime(); };
   const seek = (ms: number) => {
@@ -51,30 +81,64 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
   };
   function change(next: Notes) {
     copied("");
+    share.clear();
+    if (include) {
+      const frames = markedTimes(saveNote(next).saved);
+      if (!frames.length || frames.length > maxFrames) setInclude(false);
+    }
     onChange(next);
   }
   function edit(partial: Partial<Note>) {
     const time = pause();
     const value = { ...draft, at: video ? draft.at ?? time : null, ...partial };
-    if (!value.text && !value.mark && !value.id) value.at = null;
+    if (!value.text && !value.mark && !value.id && !hasInk(value)) value.at = null;
     change({ ...notes, draft: value });
+  }
+  function draw(stroke: Stroke) {
+    if (full || away || atLimit) return;
+    setUndone([]);
+    show(false);
+    edit({ strokes: [...strokes, stroke], at: video ? (hasInk(draft) ? draft.at : pause()) : null });
+  }
+  function undo() {
+    const stroke = strokes.at(-1);
+    if (!stroke) return;
+    setUndone([...undone, { stroke, at: draft.at }]);
+    edit({ strokes: strokes.slice(0, -1) });
+  }
+  function redo() {
+    const last = undone.at(-1);
+    if (!last) return;
+    setUndone(undone.slice(0, -1));
+    if (last.at !== null) seek(last.at);
+    edit({ strokes: [...strokes, last.stroke], at: last.at });
   }
   function jump(note: Note) {
     select(note.id);
+    show(false);
     if (note.at !== null) seek(note.at);
   }
   function save() {
-    if (!hasText || full) return;
+    if (!hasContent || full) return;
     const next = saveNote(notes);
+    setUndone([]);
+    show(false);
     change(next);
     select(draft.id || notes.next);
     if (!draft.id) requestAnimationFrame(() => list.current?.lastElementChild?.scrollIntoView?.({ block: "nearest" }));
     editor.current?.blur();
   }
   function add() {
-    if (!onAdd || !ready || sending.current) return;
-    sending.current = true;
-    onAdd(pause(), saveNote(notes));
+    if (!onAdd || !ready || sending.current || share.pending) return;
+    const time = pause(), pending = saveNote(notes);
+    const commit = (image?: ComposerAttachment) => {
+      sending.current = true;
+      onAdd(time, pending, image);
+    };
+    if (include && allowImage) {
+      const media = dialog.current?.querySelector<PreviewElement>(".sp-review-frame > :is(img, video)") ?? null;
+      void share.attach(media, pending.saved, commit);
+    } else commit();
     // A successful append unmounts this dialog. No automatic retry on error.
   }
   async function copy() {
@@ -88,73 +152,107 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
     <Dialog.Portal>
       <Dialog.Overlay {...scope} className="sp-review-shade" />
       <Dialog.Content ref={dialog} {...scope} className="sp-review" onCloseAutoFocus={e => e.preventDefault()}
+        data-expanded={expanded} data-comments={showNotes && !!saved.length}
         onEscapeKeyDown={e => {
           if (e.target instanceof Element && e.target.matches(".sp-review-time input")) e.preventDefault();
+          else if (expanded) { e.preventDefault(); expand(false); }
         }}
-        onKeyDown={e => e.stopPropagation()} onPointerDownOutside={e => e.preventDefault()}>
+        onKeyDown={e => {
+          e.stopPropagation();
+          if (share.pending || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" ||
+              (e.target instanceof Element && e.target.matches("textarea, input, select"))) return;
+          e.preventDefault();
+          if (!away) e.shiftKey ? redo() : undo();
+        }} onPointerDownOutside={e => e.preventDefault()}>
         <header className="sp-review-head">
           <Icon name="Edit" className="size-4" />
           <Dialog.Title title={target.path}>{filename}</Dialog.Title>
-          {picker}
-          <Dialog.Description>Tap to pin · Drag to mark an area</Dialog.Description>
+          {picker && <div inert={share.pending}>{picker}</div>}
+          <Dialog.Description>{pen ? "Draw on the frame · Undo one stroke at a time" :
+            "Tap to pin · Drag to mark an area"}</Dialog.Description>
+          {!!saved.length && <button type="button" className="sp-review-comments-toggle" aria-expanded={showNotes} aria-label={"Notes (" + saved.length + ")"}
+            aria-controls={listId} disabled={share.pending} onClick={() => show(!showNotes)}>
+            <Icon name="MessageSquare" className="size-4" /><span>Notes</span>{saved.length}
+          </button>}
           <Dialog.Close type="button" aria-label="Close review" title="Close review · Keep notes in this tab">
             <Icon name="X" className="size-4" />
           </Dialog.Close>
         </header>
-        <div className="sp-review-body">
-          <ReviewStage {...{ video, player, filename, url, start, at, draft, saved, highlight }}
+        <div className="sp-review-body" inert={share.pending} aria-busy={share.pending}>
+          <ReviewStage {...{ video, player, filename, url, at, draft, saved, highlight }} start={initial}
+            pen={pen} onStroke={draw} blocked={full || away || atLimit || share.pending}
             onTick={tick} onSeek={seek} onMark={mark => {
-              if (full) return;
-              edit({ mark, at: video ? pause() : null });
-              editor.current?.focus({ preventScroll: true });
-            }} />
+              if (full || away) return;
+              setUndone([]);
+              show(false);
+              focusEditor.current = !expanded;
+              edit({ mark, at: video ? (hasInk(draft) ? draft.at : pause()) : null });
+            }}>
+            {viewport => <>
+              {away ? <button type="button" className="sp-review-return"
+                onClick={() => seek(draftTime)}>Return to drawing · {timecode(draftTime)}</button> :
+                atLimit && <span className="sp-review-limit" role="status">Save this drawing to add more strokes.</span>}
+              <InkTools {...viewport} pen={pen} onMode={mode => {
+                pause();
+                viewport.setPan(false);
+                choosePen(mode);
+                show(false);
+              }} undo={strokes.length && !away ? undo : undefined} redo={undone.length && !away ? redo : undefined}
+                expanded={expanded} toggle={() => expand(!expanded)} />
+            </>}
+          </ReviewStage>
           <div className="sp-review-rail">
             <div className="sp-review-summary">
               <h3>Comments <span>{saved.length}</span></h3>
               {!!saved.length && <button type="button" disabled={!ready} onClick={() => void copy()}>
-                <Icon name="Copy" className="size-3.5" />Copy notes
+                <Icon name="Copy" className="size-3.5" />{copyStatus === "Notes copied" ? "Copied" : "Copy notes"}
               </button>}
             </div>
             {!saved.length ? <div className="sp-review-empty">
               <strong>{video ? "Pause where you want an edit" : "Point out what to change"}</strong>
-              <p>{video ? "Each note keeps its timecode. " : ""}Tap a spot, drag a box or leave a comment on the whole {video ? "frame" : "image"}.</p>
+              <p>{video ? "Each note keeps its timecode. " : ""}Tap a spot, drag a box or use the red pen to draw.</p>
             </div> :
-              <ol ref={list} className="sp-review-notes" aria-label="Saved comments">
+              <ol id={listId} ref={list} className="sp-review-notes" aria-label="Saved comments">
                 {saved.map((note, i) => <li key={note.id} data-active={highlight === note.id || note.id === draft.id}>
                   <button type="button" className="sp-review-jump" onClick={() => jump(note)}>
                     <span className="sp-review-number">{i + 1}</span>
                     <span>
                       {note.at !== null && <span className="sp-review-stamp">{timecode(note.at)}</span>}
                       {note.mark && <span className="sp-review-area" title={describeMark(note.mark)}>{note.mark.width ? "Area" : "Point"}</span>}
-                      <span className="sp-review-comment">{note.text}</span>
+                      {hasInk(note) && <span className="sp-review-area sp-review-drawn">Red pen</span>}
+                      {note.text && <span className="sp-review-comment">{note.text}</span>}
                     </span>
                   </button>
                   <button type="button" aria-label={"Edit comment " + (i + 1)}
                     title={modified ? "Save or cancel the current comment first" : "Edit comment"}
                     disabled={modified} onClick={() => {
                       jump(note);
+                      setUndone([]);
+                      choosePen(hasInk(note));
+                      focusEditor.current = true;
                       change({ ...notes, draft: note });
-                      editor.current?.focus();
                     }}><Icon name="Edit" className="size-3.5" /></button>
                   <button type="button" aria-label={"Delete comment " + (i + 1)} title="Delete comment"
                     disabled={draft.id === note.id} onClick={() => {
+                      if (saved.length === 1) show(false);
                       change({ ...notes, saved: saved.filter(n => n.id !== note.id) });
                     }}><Icon name="Trash2" className="size-3.5" /></button>
                 </li>)}
               </ol>}
             <div className="sp-review-edit">
               {full ? <p>Up to {maxNotes} comments per review. Add these to chat to start another.</p> : <>
-                <div className="sp-review-caption">
+                <div className="sp-review-caption" data-modified={modified || pen}>
                   {video && <button type="button" className="sp-review-stamp" title="Jump to comment time"
                     onClick={() => seek(draftTime)}>{timecode(draftTime)}</button>}
                   {draft.mark ? <button type="button" title={describeMark(draft.mark)} aria-label="Remove mark"
                     onClick={() => edit({ mark: undefined })}>
                     {draft.mark.width ? "Area" : "Point"}<Icon name="X" className="size-3" />
-                  </button> : <span>Whole {video ? "frame" : "image"}</span>}
+                  </button> : !hasInk(draft) && <span>{pen ? "Draw on the " : "Whole "}{video ? "frame" : "image"}</span>}
+                  {hasInk(draft) && <span className="sp-review-drawn">Red pen</span>}
                   {video && draft.at !== null && Math.abs(at - draft.at) > 50 &&
-                    <button type="button" onClick={() => edit({ at: pause() })}>Use playhead</button>}
+                    <button type="button" onClick={() => { setUndone([]); edit({ at: pause() }); }}>Use playhead</button>}
                 </div>
-                <textarea ref={editor} aria-label="Edit request" placeholder="What should change?" rows={2}
+                <textarea ref={editor} aria-label="Edit request" placeholder={hasInk(draft) ? "Add a note" : "What should change?"} rows={2}
                   value={draft.text} maxLength={2000} onFocus={pause} onChange={e => edit({ text: e.currentTarget.value })}
                   onKeyDown={e => {
                     if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
@@ -163,26 +261,41 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
                     }
                   }} />
                 <div className="sp-review-edit-buttons">
-                  {modified && <button type="button" onClick={() => change({ ...notes, draft: emptyNotes().draft })}>
-                    Cancel
+                  {modified && <button type="button" aria-label="Cancel" title="Cancel comment" onClick={() => {
+                    setUndone([]); change({ ...notes, draft: emptyNotes().draft });
+                  }}>
+                    <span>Cancel</span><Icon name="X" className="sp-review-cancel-icon size-4" />
                   </button>}
-                  <button type="button" disabled={!hasText} onClick={save} className="sp-save-note">
+                  <button type="button" disabled={!hasContent} onClick={save} className="sp-save-note"
+                    title={draft.id ? "Save changes" : "Add comment"} aria-label={draft.id ? "Save changes" : "Add comment"}>
                     <Icon name={draft.id ? "Check" : "Plus"} className="size-3.5" />
-                    {draft.id ? "Save changes" : "Add comment"}
+                    <span>{draft.id ? "Save changes" : "Add comment"}</span>
                   </button>
                 </div>
               </>}
             </div>
+            {share.failure && <p className="sp-review-failure" role="alert">{share.failure}</p>}
+            {allowImage && copyStatus && <p role="status" className={copyStatus === "Notes copied" ? "sr-only" : "sp-review-failure"}>
+              {copyStatus}
+            </p>}
             <footer className="sp-review-footer">
-              <p role="status">{copyStatus || (stale ? "Preview changed. Copy your notes to keep them." :
-                onAdd ? "Adds an editable draft." : "Copy notes to share them.")}</p>
-              {onAdd && !stale ? <button type="button" disabled={!ready || (!saved.length && !hasText)}
+              {allowImage ? <label className="sp-review-attach" title="Include a JPEG of the full marked frames in your BB draft">
+                <input type="checkbox" aria-label="Attach drawing" aria-describedby={attachmentHint} checked={include}
+                  onChange={e => { setInclude(e.target.checked); share.clear(); }} />
+                <span>Attach drawing<small id={attachmentHint}>
+                  {!include ? "Text only" : video ? times.length === 1 ? "1 full frame" : times.length + " full frames" : "Full image"}
+                </small></span>
+              </label> : <p role="status">{copyStatus || (stale ? "Preview changed. Copy your notes to keep them." :
+                times.length > maxFrames ? "Text only above " + maxFrames + " marked frames." :
+                onAdd ? "Adds an editable draft." : "Copy notes to share them.")}</p>}
+              {onAdd && !stale ? <button type="button" disabled={!ready || (!saved.length && !hasContent)}
                 className="sp-review-primary" onClick={add}>Add to chat<Icon name="ArrowRight" className="size-4" /></button> :
-                <button type="button" disabled={!ready || (!saved.length && !hasText)}
+                <button type="button" disabled={!ready || (!saved.length && !hasContent)}
                   className="sp-review-primary" onClick={() => void copy()}>Copy review</button>}
             </footer>
           </div>
         </div>
+        {share.pending && <div className="sp-review-progress" role="status">Preparing drawing…</div>}
       </Dialog.Content>
     </Dialog.Portal>
   </Dialog.Root>;

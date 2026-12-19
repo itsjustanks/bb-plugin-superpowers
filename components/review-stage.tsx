@@ -1,10 +1,13 @@
 import {
-  useLayoutEffect, useRef, useState, type PointerEvent, type RefObject,
+  useRef, useState, type PointerEvent, type ReactNode, type RefObject,
 } from "react";
 import {
-  fitFrame, markBetween, parseTimecode, relativePoint, timecode, type Mark, type Note, type Point,
+  markBetween, parseTimecode, relativePoint, timecode, type Mark, type Note, type Point,
 } from "@/lib/media-review";
 import { Icon } from "./ui/icon";
+import { extendStroke, type Stroke } from "@/lib/review-ink";
+import { useReviewZoom } from "@/hooks/use-review-zoom";
+import { Ink } from "./review-ink";
 
 type StageProps = {
   video: boolean;
@@ -19,6 +22,10 @@ type StageProps = {
   onTick: (ms: number) => void;
   onSeek: (ms: number) => void;
   onMark: (mark: Mark) => void;
+  pen: boolean;
+  onStroke: (stroke: Stroke) => void;
+  blocked: boolean;
+  children: (viewport: ReturnType<typeof useReviewZoom>["controls"]) => ReactNode;
 };
 
 function Marker({ mark, label, active }: { mark: Mark; label: string; active: boolean }) {
@@ -28,25 +35,6 @@ function Marker({ mark, label, active }: { mark: Mark; label: string; active: bo
     <span style={{ transform: "translate(" + (mark.x > 0.85 ? "-100%" : mark.x < 0.15 ? "0%" : "-50%") +
       ", " + (mark.y > 0.85 ? "-100%" : mark.y < 0.15 ? "0%" : "-50%") + ")" }}>{label}</span>
   </span>;
-}
-
-function useFrameSize(ratio: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState<ReturnType<typeof fitFrame>>();
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const sync = () => {
-      const rect = node.getBoundingClientRect();
-      setSize(fitFrame(rect.width, rect.height, ratio));
-    };
-    sync();
-    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(sync);
-    observer?.observe(node);
-    window.addEventListener("resize", sync);
-    return () => { observer?.disconnect(); window.removeEventListener("resize", sync); };
-  }, [ratio]);
-  return { ref, size };
 }
 
 function Playhead({ at, duration, onSeek, player, scrub }: Pick<StageProps, "at" | "onSeek" | "player"> & {
@@ -103,26 +91,41 @@ export function ReviewStage(props: StageProps) {
   const [failed, setFailed] = useState(false);
   const [playError, setPlayError] = useState(false);
   const [drag, setDrag] = useState<Mark>();
-  const pointer = useRef<{ id: number; start: Point } | null>(null);
-  const { ref, size } = useFrameSize(ratio);
+  const [line, setLine] = useState<Stroke>();
+  const pointer = useRef<{ id: number; start: Point; stroke?: Point[] } | null>(null);
+  const { frame: size, canvas, controls, arrows } = useReviewZoom(ratio, cancel);
   const ready = !!size && !failed;
   const update = (node: HTMLVideoElement) => onTick(Math.round(node.currentTime * 1000));
   function down(e: PointerEvent<HTMLButtonElement>) {
-    if (!e.isPrimary || e.button !== 0 || pointer.current) return;
+    if (!e.isPrimary || e.button !== 0 || pointer.current || props.blocked) return;
     // A touch-generated mousedown after pointerup would focus the frame
     // again just as the comment editor opens the soft keyboard.
     e.preventDefault();
     player.current?.pause();
     const rect = e.currentTarget.getBoundingClientRect();
     const start = relativePoint(e.clientX, e.clientY, rect);
-    pointer.current = { id: e.pointerId, start };
+    pointer.current = { id: e.pointerId, start, stroke: props.pen ? [start] : undefined };
     e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag(markBetween(start, start, rect));
+    if (props.pen) setLine([start]);
+    else setDrag(markBetween(start, start, rect));
   }
   function move(e: PointerEvent<HTMLButtonElement>, final: boolean) {
-    if (pointer.current?.id !== e.pointerId) return;
+    const drawing = pointer.current;
+    if (!drawing || drawing.id !== e.pointerId) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const mark = markBetween(pointer.current.start, relativePoint(e.clientX, e.clientY, rect), rect);
+    if (!rect.width || !rect.height || props.blocked || props.pen !== !!drawing.stroke) return cancel();
+    const point = relativePoint(e.clientX, e.clientY, rect);
+    if (drawing.stroke) {
+      for (const p of e.nativeEvent.getCoalescedEvents?.() ?? []) {
+        extendStroke(drawing.stroke, relativePoint(p.clientX, p.clientY, rect), rect);
+      }
+      extendStroke(drawing.stroke, point, rect);
+      if (!final) return setLine(drawing.stroke.slice());
+      cancel();
+      props.onStroke(drawing.stroke);
+      return;
+    }
+    const mark = markBetween(drawing.start, point, rect);
     if (!final) return setDrag(mark);
     cancel();
     onMark(mark);
@@ -130,6 +133,10 @@ export function ReviewStage(props: StageProps) {
   function cancel() {
     pointer.current = null;
     setDrag(undefined);
+    setLine(undefined);
+  }
+  function interrupted(e: PointerEvent<HTMLButtonElement>) {
+    if (pointer.current?.id === e.pointerId) cancel();
   }
   function togglePlayback() {
     const v = player.current;
@@ -141,7 +148,7 @@ export function ReviewStage(props: StageProps) {
   const near = (time: number | null) => time === null || Math.abs(time - at) <= 50;
   const visibleDraft = drag ?? (near(draft.at) && draft.mark);
   return <div className="sp-review-stage">
-    <div className="sp-review-canvas" ref={ref}>
+    <div className="sp-review-canvas" {...canvas} data-pan={controls.moving}>
       {failed ? <p role="alert">Can’t display this {video ? "video" : "image"}. You can still copy your notes or add general feedback.</p> :
         <div className="sp-review-frame" style={size ?? { width: "100%", height: "100%" }}>
           {video ? <video ref={player} src={props.url} aria-label={props.filename} playsInline preload="auto"
@@ -158,12 +165,23 @@ export function ReviewStage(props: StageProps) {
           /> : <img src={props.url} alt={props.filename} draggable={false}
             onLoad={e => setRatio(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
             onError={() => setFailed(true)} />}
-          {ready && <button type="button" className="sp-review-surface"
-            aria-label="Place comment on media. Press Enter for the centre, or drag to mark an area."
+          {ready && <button type="button" className="sp-review-surface" disabled={props.blocked}
+            onKeyDown={arrows}
+            aria-label={controls.moving ? "Pan media with a drag or arrow keys." : props.pen ? "Draw on media. Press Enter for a red dot in the centre." :
+              "Place comment on media. Press Enter for the centre, or drag to mark an area."}
+            onContextMenu={e => e.preventDefault()}
             onMouseDown={e => e.preventDefault()} onPointerDown={down}
             onPointerMove={e => move(e, false)} onPointerUp={e => move(e, true)}
-            onPointerCancel={cancel} onLostPointerCapture={cancel}
-            onClick={e => { if (e.detail === 0) onMark({ x: .5, y: .5, width: 0, height: 0 }); }}>
+            onPointerCancel={interrupted} onLostPointerCapture={interrupted}
+            onClick={e => {
+              if (e.detail !== 0 || controls.moving) return;
+              if (props.pen) props.onStroke([{ x: .5, y: .5 }]);
+              else onMark({ x: .5, y: .5, width: 0, height: 0 });
+            }}>
+            {!playing && saved.map(note => note.id !== draft.id && near(note.at) &&
+              note.strokes?.map((stroke, i) => <Ink key={note.id + "-" + i} stroke={stroke} />))}
+            {!playing && near(draft.at) && draft.strokes?.map((stroke, i) => <Ink key={i} stroke={stroke} />)}
+            {line && <Ink stroke={line} />}
             {!playing && saved.map((note, i) => note.id !== draft.id && note.mark && near(note.at)
               ? <Marker key={note.id} mark={note.mark} label={String(i + 1)} active={note.id === props.highlight} />
               : null)}
@@ -205,5 +223,6 @@ export function ReviewStage(props: StageProps) {
         </button>
       </div>
     </div>}
+    {props.children(controls)}
   </div>;
 }

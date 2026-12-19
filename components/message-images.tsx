@@ -1,9 +1,9 @@
 import { useLayoutEffect, useState } from "react";
-import { useComposer, type PluginMessageActionRegistration } from "@get-bb/plugin-sdk/app";
+import { useComposer, type ComposerAttachment, type PluginMessageActionRegistration } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { appendToDraft, ownsDraft, type DraftOwner } from "@/lib/composer-action";
 import { localPreviewUrl } from "@/lib/media-preview";
-import { currentNotes, emptyNotes, formatNotes, remember, type Notes } from "@/lib/media-review";
+import { appendMarkedReview, currentNotes, emptyNotes, formatNotes, remember, type Notes } from "@/lib/media-review";
 import { ReviewDialog } from "./media-review";
 
 type Image = { index: number; url: string };
@@ -57,7 +57,7 @@ export function MessageImages({ threadId }: { threadId: string }) {
     };
   }, [threadId]);
   if (!request) return null;
-  return <ImagePicker request={request} onClose={() => open(undefined)} />;
+  return <ImagePicker key={request.seq} request={request} onClose={() => open(undefined)} />;
 }
 
 function ImagePicker({ request: { seq, images, owner }, onClose }: { request: Request; onClose: () => void }) {
@@ -72,9 +72,11 @@ function ImagePicker({ request: { seq, images, owner }, onClose }: { request: Re
     remember(key(image), next);
     update(next);
   }
-  function append(_at: number, next: Notes) {
+  function append(_at: number, next: Notes, attachment?: ComposerAttachment) {
     try {
-      if (next.saved.length && appendToDraft(composer, owner, "Media review — " + path + "\n" + formatNotes(next.saved))) {
+      const text = "Media review — " + path + "\n" + formatNotes(next.saved);
+      if (next.saved.length && (attachment ? appendMarkedReview(composer, owner, text, attachment) :
+          appendToDraft(composer, owner, text))) {
         remember(key(image), emptyNotes());
         onClose();
         return;
@@ -84,6 +86,7 @@ function ImagePicker({ request: { seq, images, owner }, onClose }: { request: Re
   }
   return <ReviewDialog key={image.index} target={{ kind: "image", path }} title={images.length > 1 ? "Annotate image" : title}
     url={image.url} start={0} notes={notes} stale={stale} onChange={change} onAdd={append} onClose={onClose}
+    attachmentOwner={() => owner}
     picker={images.length > 1 && <select aria-label="Choose image" value={image.index} onChange={e => {
       const next = images.find(item => item.index === Number(e.currentTarget.value));
       if (!next) return;

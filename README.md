@@ -94,7 +94,9 @@ BB can keep authenticated results and native tool events inside a provider. Supe
 
 ## Review a cut or a screenshot
 
-Open an MP4 from chat and select **Annotate**. Pause on the frame, drag a box over the caption and write “Move this above the controls.” Each comment remembers the time and position. **Add to chat** puts the edit list in your existing draft for review. You decide when to send it.
+Open an MP4 from chat and select **Annotate**. Pause on a frame, circle a caption with the red **Pen** and write “Move this above the controls.” On a phone, expand the frame and pinch to zoom. Tap **Notes** to revisit an edit.
+
+**Add to chat** puts the timecodes, positions and comments in your existing draft. Select **Attach drawing** to include a JPEG of the marked frames. You decide when to send it.
 
 For a screenshot, use **Annotate** in the file preview or **Annotate image** in a message’s menu. [Supported previews and shortcuts](docs/guide.md#media-review)
 

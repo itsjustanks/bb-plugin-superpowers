@@ -75,6 +75,7 @@
   font-size: .8125rem;
   line-height: 1.45;
   isolation: isolate;
+  container: review-dialog / size;
 }
 .sp-review :is(h2,h3,p,ol,li) { margin: 0; padding: 0; list-style: none; }
 .sp-review :is(svg,button) { flex-shrink: 0; }
@@ -113,7 +114,7 @@
   color: var(--foreground);
   background: var(--background);
   padding: .375rem .625rem;
-  margin-inline-end: .5rem;
+  max-width: 30vw;
 }
 .sp-review-body {
   min-height: 0;
@@ -127,12 +128,17 @@
   display: flex;
   flex-direction: column;
   background: #101114;
+  container: review-stage / inline-size;
+  position: relative;
   color: #eeeef1;
 }
 .sp-review-stage [role="alert"] { margin: 1rem; text-align: center; }
 .sp-review-canvas { flex: 1; position: relative; display: grid; min-height: 0; min-width: 0; place-items: center; overflow: hidden; }
 .sp-review-canvas [role="status"] { position: absolute; color: #c6c7cc; pointer-events: none; }
 .sp-review-frame { position: absolute; }
+.sp-review-canvas { touch-action: none; }
+.sp-review-canvas[data-pan=true] .sp-review-frame .sp-review-surface { cursor: grab; }
+.sp-review-canvas[data-pan=true] .sp-review-frame .sp-review-surface:active { cursor: grabbing; }
 .sp-review-frame :is(img,video) { display: block; width: 100%; height: 100%; object-fit: contain; }
 .sp-review button.sp-review-surface {
   position: absolute;
@@ -148,6 +154,7 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .sp-review button.sp-review-surface:enabled:hover { background: none; }
 .sp-review .sp-review-surface:focus-visible { outline-color: #78c5ff; }
@@ -204,6 +211,7 @@
 .sp-review-time input[aria-invalid=true] { border-color: #ffa48c; }
 .sp-review-time input:focus-visible { outline-color: #78c5ff; }
 .sp-review-time > span { color: #a5a7ae; }
+.sp-review-time { overflow: hidden; text-overflow: ellipsis; }
 .sp-review-rail {
   display: flex;
   flex-direction: column;
@@ -284,57 +292,277 @@
 .sp-review-footer p { font-size: .75rem; color: var(--muted-foreground); }
 .sp-review button.sp-review-primary { background: var(--foreground); color: var(--background); padding: .5625rem .875rem; }
 .sp-review button.sp-review-primary:enabled:hover { background: color-mix(in srgb, var(--foreground) 88%, var(--background)); }
-@media (pointer: coarse) {
-  .sp-review button, .sp-browser-tools button { min-width: max(2.5rem, 40px); min-height: max(2.5rem, 40px); }
-  .sp-review-caption button { min-height: max(2.125rem, 34px); }
-  .sp-review-edit textarea, .sp-review-time input:focus { font-size: max(1rem, 16px); }
-  .sp-review-scrub input { height: 2rem; }
+
+/* Ink is drawn in source coordinates, never over the letterbox bars. */
+.sp-review-stroke {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-@media (max-width: 48rem), (max-height: 36rem) {
+.sp-review button.sp-review-surface:disabled { opacity: 1; }
+.sp-review-inkbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  padding: .5rem .75rem;
+  background: #18191d;
+  border-top: 1px solid #ffffff12;
+}
+.sp-review-modes {
+  display: flex;
+  padding: .125rem;
+  border-radius: .625rem;
+  background: #ffffff0e;
+  margin-right: .375rem;
+}
+.sp-review-modes button { color: #c8c9ce; padding-inline: .75rem; }
+.sp-review .sp-review-modes button[aria-pressed=true] {
+  color: white;
+  background: #ffffff20;
+  box-shadow: 0 1px 3px #0002, inset 0 0 0 1px #ffffff12;
+}
+.sp-review .sp-review-modes button:nth-child(2)[aria-pressed=true] {
+  background: #ff4c532d;
+  box-shadow: inset 0 0 0 1px #ff5f6654;
+}
+.sp-review-inkbar > button { color: #dedee2; }
+.sp-review .sp-review-inkbar > button:disabled { opacity: .32; }
+.sp-review-inkbar > button:last-child { margin-left: .5rem; }
+.sp-review-inkbar button:focus-visible { outline-color: #7ac5ff; }
+.sp-review .sp-review-return, .sp-review-limit {
+  position: absolute;
+  inset: .5rem auto auto 50%;
+  transform: translateX(-50%);
+  max-width: 95%;
+  font-size: .75rem;
+  text-align: center;
+  background: #191b22;
+  color: white;
+  white-space: nowrap;
+  border: 1px solid #ffffff42;
+  border-radius: .75rem;
+  padding: .375rem .625rem;
+  z-index: 1;
+}
+.sp-review .sp-review-return:enabled:hover { background: #303239; }
+.sp-review-drawn { display: inline-flex; align-items: center; gap: .3rem; }
+.sp-review-drawn::before { content: ""; background: #ff343b; width: .5rem; height: .5rem; border-radius: 50%; }
+.sp-review-area + .sp-review-drawn { margin-left: .5rem; }
+.sp-review-attach { display: flex; gap: .375rem; align-items: center; cursor: pointer; font-size: .8125rem; }
+.sp-review-attach small { display: block; font-size: .875em; color: var(--muted-foreground); }
+.sp-review-attach input { width: 1rem; height: 1rem; accent-color: var(--review-accent); margin: 0; }
+.sp-review button.sp-review-comments-toggle, .sp-review-cancel-icon { display: none; }
+.sp-review-caption { flex-wrap: wrap; }
+.sp-review .sp-review-failure { padding: .5rem 1rem; color: var(--destructive); }
+.sp-review-progress { position: absolute; inset: 0; display: grid; place-items: center; background: var(--background); z-index: 3; }
+.sp-review-head { position: relative; z-index: 4; }
+.sp-review button.sp-save-note:enabled:hover { background: color-mix(in srgb, var(--foreground) 13%, transparent); }
+
+@media (pointer: coarse) {
+  .sp-review button, .sp-review-attach, .sp-browser-tools button, .sp-annotate {
+    min-width: max(2.5rem, 44px);
+    min-height: max(2.5rem, 44px);
+  }
+  .sp-review-caption button { min-height: max(2rem, 34px); }
+  .sp-review-edit textarea, .sp-review-time input:focus, .sp-review-head select { font-size: max(1rem, 16px); }
+  .sp-review-time input { min-height: 40px; }
+  .sp-review-scrub input { height: 1.875rem; min-height: 26px; }
+  .sp-review-attach input { min-width: 18px; min-height: 18px; }
+  .sp-review-notes li { align-items: center; }
+}
+@media (max-width: 48rem), (max-height: 36rem), (pointer: coarse) and (max-width: 64rem) {
   .sp-review {
-    width: 100vw;
+    width: 100%;
     height: 100dvh;
     border: none;
     border-radius: 0;
-    padding-top: env(safe-area-inset-top);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
-  .sp-review-head { padding: .375rem .5rem .375rem .875rem; }
+  .sp-review-head { padding: .125rem .375rem .125rem .875rem; gap: .375rem; }
   .sp-review-head p { display: none; }
-  .sp-review-footer { padding: .625rem .875rem max(.625rem, env(safe-area-inset-bottom)); }
-  .sp-review-player { padding: .25rem .5rem; }
-  .sp-review-summary { min-height: 2.5rem; padding: .25rem .875rem; }
-  .sp-review-edit { padding: .375rem .875rem .5rem; }
+  .sp-review-footer { padding: .375rem .75rem max(.375rem, env(safe-area-inset-bottom)); gap: .5rem; }
+  .sp-review-player { padding: .125rem .5rem .25rem; }
+  .sp-review-summary { min-height: 2.5rem; padding: .125rem .875rem; }
+  .sp-review-edit { padding: .25rem .75rem .375rem; }
   .sp-review-edit textarea { resize: none; }
+  .sp-review-inkbar { padding: .25rem .5rem max(.25rem, env(safe-area-inset-bottom)); }
+  .sp-review-notes li { padding-inline: 0; }
+  .sp-review button.sp-review-primary { padding-inline: .625rem; }
+  .sp-review-body { grid-template-columns: minmax(0, 1fr) min(43%, 22rem); }
 }
-@media (max-width: 48rem) and (orientation: portrait), (max-width: 34rem) {
-  .sp-review-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) clamp(19rem, 46dvh, 26rem); }
-  .sp-review-empty { padding-block: .125rem .5rem; }
-  .sp-review-empty strong { display: none; }
-  .sp-review-empty p { margin-top: 0; }
+
+/* One control strip below the playhead. Compact it by the actual media
+   column, including split screens, not just the outer window. */
+@container review-stage (max-width: 27rem) {
   .sp-review-time > span { display: none; }
+  .sp-review-inkbar { gap: .125rem; justify-content: space-between; }
+  .sp-review-modes { margin-right: auto; }
+  .sp-review-modes button { padding-inline: .5rem; }
+  .sp-review-inkbar > button:last-child { margin-left: 0; }
+  .sp-review .sp-review-inkbar > button { padding-inline: .25rem; }
 }
-@media (max-height: 41rem) and (max-width: 34rem) {
-  .sp-review-body { grid-template-rows: minmax(8rem, 1fr) min(54dvh, 19rem); overflow: auto; }
-  .sp-review-summary { padding-block: 0; }
-  .sp-review-empty { font-size: .75rem; }
-  .sp-review ol.sp-review-notes { min-height: 3.75rem; padding-bottom: .25rem; }
-  .sp-review-edit { padding-block: .125rem .25rem; }
+@container review-stage (max-width: 25rem) {
+  .sp-review .sp-review-inkbar[data-zoomed=true] .sp-review-modes button { gap: 0; padding-inline: .25rem; font-size: 0; }
+}
+@container review-stage (max-width: 21.5rem) {
+  .sp-review .sp-review-modes button { gap: 0; padding-inline: .25rem; font-size: 0; }
+  .sp-review-inkbar { gap: 0; padding-inline: .25rem; }
+  .sp-review .sp-review-inkbar button { min-width: min(44px, 13.7cqw); }
+}
+@container review-stage (max-width: 18.75rem) {
+  .sp-review-transport { gap: 0; }
+  .sp-review-player, .sp-review-inkbar { padding-inline: .25rem; }
+  .sp-review-time input { font-size: 12px; padding-inline: 0; }
+  .sp-review-limit, .sp-review .sp-review-return { white-space: normal; width: max-content; }
+}
+
+/* At phone heights the comment field and the two draft actions form one
+   tray. Do not reserve half the viewport for a permanently open notes list. */
+@media (max-width: 48rem) and (orientation: portrait), (max-width: 34rem), (max-height: 30rem) {
+  .sp-review-rail { container: review-rail / inline-size; }
+  .sp-review-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 .375rem; }
+  .sp-review-caption { grid-column: 1 / -1; gap: .25rem .5rem; min-height: 1.6rem; }
+  .sp-review-caption[data-modified=false] { display: none; }
   .sp-review-edit textarea {
-    height: 2.5rem;
-    min-height: 2.5rem;
-    margin-block: .125rem .25rem;
-    padding-block: .375rem;
+    field-sizing: content;
+    min-height: max(2.75rem, 44px);
+    height: auto;
+    max-height: 16dvh;
+    padding: .5625rem;
+    margin: 0;
+    line-height: 1.35;
   }
-  .sp-review-footer { padding-block: .375rem max(.375rem, env(safe-area-inset-bottom)); }
+  .sp-review-edit-buttons { gap: .125rem; }
+  .sp-review .sp-review-edit-buttons button { padding: .25rem; }
+  .sp-review-edit-buttons span { display: none; }
+  .sp-review-edit-buttons .sp-review-cancel-icon { display: block; }
+  .sp-review button.sp-save-note:enabled { color: var(--review-accent); background: var(--review-tint); }
+  .sp-review button.sp-save-note svg { width: 1.125rem; height: 1.125rem; }
+  .sp-review-rail { padding-bottom: env(safe-area-inset-bottom); }
+  .sp-review-footer { border-top: none; padding-block: 0 .375rem; }
+  .sp-review .sp-review-failure { padding: .25rem .75rem; font-size: .75rem; }
+  .sp-review ol.sp-review-notes { padding-bottom: .25rem; min-height: 3.5rem; }
+}
+@container review-rail (max-width: 18rem) {
+  .sp-review-primary svg { display: none; }
+  .sp-review-attach { font-size: .75rem; }
+  .sp-review-footer, .sp-review-edit { padding-inline: .5rem; }
+}
+@media (max-width: 48rem) and (orientation: portrait), (max-width: 34rem),
+       (pointer: coarse) and (max-height: 26rem) {
+  .sp-review-head button.sp-review-comments-toggle { display: inline-flex; margin-left: auto; }
+  .sp-review-head button.sp-review-comments-toggle[aria-expanded=true] { background: var(--review-tint); color: var(--review-accent); }
+  .sp-review-head h2:has(+ div), .sp-review-head:has(select) > svg { display: none; }
+  .sp-review-head select { max-width: 42vw; }
+  .sp-review-empty, .sp-review-summary, .sp-review ol.sp-review-notes { display: none; }
+  .sp-review[data-comments=true] ol.sp-review-notes { display: block; padding-top: .25rem; }
+  .sp-review[data-comments=true] .sp-review-summary { display: flex; min-height: 0; padding-block: 0; }
+  .sp-review[data-comments=true] .sp-review-edit { display: none; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (width > 34rem) and (max-height: 26rem) {
+  .sp-review-edit { margin-top: auto; border-top: 0; }
+  .sp-review-edit textarea { min-height: max(44px, 2.75rem); max-height: 30dvh; }
+  .sp-review-footer { border-top: 1px solid var(--border); padding-top: .25rem; }
 }
 @media (max-width: 48rem) and (orientation: portrait), (max-width: 34rem) {
-  /* A software keyboard can leave less space than the player controls alone. */
-  .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-body:has(.sp-review-rail:focus-within) {
-    grid-template-rows: minmax(0, 1fr) minmax(0, max-content);
-  }
+  .sp-review-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .sp-review-inkbar { padding-bottom: .25rem; }
+  .sp-review[data-comments=true] ol.sp-review-notes { flex: none; max-height: min(21dvh, 12rem); }
+  .sp-review-rail { max-height: 55dvh; }
+  .sp-review-rail:has(.sp-review-edit:focus-within) { max-height: none; }
   .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-body:has(.sp-review-time input:focus) {
     grid-template-rows: minmax(0, 1fr) 0;
   }
   .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-stage { overflow: hidden; }
-  .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-edit textarea { height: 3.75rem; }
+  .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-inkbar { display: none; }
+  .sp-review[style*="--bb-drawer-keyboard-inset"] .sp-review-rail { padding-bottom: 0; }
+}
+@container review-dialog (max-width: 22rem) {
+  .sp-review-head button.sp-review-comments-toggle span, .sp-review-head > svg { display: none; }
+}
+/* Large BB text on a folded phone should leave a frame to draw on.
+   Keep the chosen font size and give icon buttons the usual touch target. */
+@container review-dialog (max-width: 17rem) and (max-height: 30rem) and (orientation: portrait) {
+  .sp-review-head { padding: 2px 6px 2px 12px; }
+  .sp-review :is(.sp-review-head, .sp-review-transport, .sp-review-edit-buttons, .sp-review-inkbar) button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+  }
+  .sp-review-player { padding: 0 6px 3px; }
+  .sp-review-scrub input { height: 26px; }
+  .sp-review-transport { margin: 0; }
+  .sp-review-inkbar { padding: 3px; gap: 0; }
+  .sp-review-modes { padding: 2px; }
+  .sp-review-edit { padding: 3px 8px; gap: 0 4px; }
+  .sp-review-edit textarea { padding: .25rem; min-height: max(44px, 2rem); }
+  .sp-review-footer { gap: 6px; padding: 2px 8px 4px; }
+  .sp-review button.sp-review-primary { padding: .25rem .375rem; min-height: 44px; }
+  .sp-review-attach { gap: 6px; min-height: 44px; }
+}
+@container review-dialog (max-height: 23rem) {
+  .sp-review-body:has(.sp-review-edit textarea:focus) :is(.sp-review-inkbar,.sp-review-player,.sp-review-summary,.sp-review-empty) { display: none; }
+}
+@container review-dialog (max-height: 14rem) {
+  .sp-review-body:has(.sp-review-edit textarea:focus) { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .sp-review-body:has(.sp-review-edit textarea:focus) .sp-review-stage { display: none; }
+  .sp-review-body:has(.sp-review-edit textarea:focus) .sp-review-rail { max-height: 100%; }
+  .sp-review-rail:has(.sp-review-edit textarea:focus) { justify-content: safe end; }
+}
+.sp-review[data-expanded=true] {
+  width: 100%;
+  height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 0;
+  border: none;
+}
+.sp-review[data-expanded=true] .sp-review-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.sp-review[data-expanded=true] :is(.sp-review-rail,.sp-review-head) { display: none; }
+.sp-review[data-expanded=true] .sp-review-inkbar { padding-bottom: .25rem; }
+
+/* In landscape the height of the frame is precious. Use the right edge
+   when all seven buttons can fit above the phone's home indicator. */
+@container review-dialog (min-width: 490px) and (min-height: 316px) and (max-height: 480px) {
+  .sp-review[data-expanded=true] .sp-review-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  .sp-review[data-expanded=true] .sp-review-inkbar {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 0 4px;
+    gap: 0;
+    border-top: 0;
+    border-left: 1px solid #ffffff12;
+  }
+  .sp-review[data-expanded=true] .sp-review-modes {
+    flex-direction: column;
+    margin: 0;
+    padding: 2px;
+  }
+  .sp-review[data-expanded=true] .sp-review-inkbar button {
+    margin: 0;
+    padding: 0;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 0;
+    gap: 0;
+  }
+}
+@container review-dialog (min-width: max(490px, 27rem)) and (max-height: 480px) {
+  .sp-review[data-expanded=true] .sp-review-player {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+  }
+  .sp-review[data-expanded=true] .sp-review-scrub { flex: 1; min-width: 0; }
+  .sp-review[data-expanded=true] .sp-review-transport { margin-top: 0; }
+  .sp-review[data-expanded=true] .sp-review-time > span { display: none; }
 }

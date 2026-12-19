@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import {
   experimental_useAppPanel as useAppPanel, experimental_usePanelTabs as usePanelTabs,
-  useComposer, type PluginFileOpenerProps,
+  useComposer, type ComposerAttachment, type PluginFileOpenerProps,
 } from "@get-bb/plugin-sdk/app";
 import {
   addReview, currentNotes, emptyNotes, matchesOwner, mediaKey, mediaKind, remember, selectedMedia, sourceKey,
@@ -97,10 +97,15 @@ function ReviewEntry({ target, owner, Original, reviewKey }: Omit<BoundProps, "t
       requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
     }
   }
-  function append(at: number, pending: Notes) {
+  function attachmentOwner() {
+    if (!owner || !open?.element.isConnected || previewUrl(open.element) !== open.url) return;
+    const active = selectedMedia(panel.getTabs());
+    if (active && mediaKey(active, owner) === reviewKey) return owner;
+  }
+  function append(at: number, pending: Notes, attachment?: ComposerAttachment) {
     try {
       if (open && owner && open.element.isConnected && previewUrl(open.element) === open.url &&
-          addReview(composer, owner, target, panel.getTabs(), pending.saved)) {
+          addReview(composer, owner, target, panel.getTabs(), pending.saved, attachment)) {
         finish(at, true);
         return;
       }
@@ -127,7 +132,7 @@ function ReviewEntry({ target, owner, Original, reviewKey }: Omit<BoundProps, "t
       {preview && createPortal(target.opener === "native" ?
         <div {...portal} className="sp-review-native">{action}</div> : action, preview.controls)}
     </>}
-    {open && <ReviewDialog target={target} url={open.url} start={open.start} notes={notes}
+    {open && <ReviewDialog target={target} url={open.url} start={open.start} notes={notes} attachmentOwner={attachmentOwner}
       onChange={change} onClose={at => finish(at, false)} onAdd={owner ? append : undefined} stale={stale} />}
   </>;
 }
