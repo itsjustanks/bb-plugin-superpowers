@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
 import { parseSettings } from "@/lib/settings";
 import {
-  botComposer, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
+  botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
   phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
@@ -77,12 +77,14 @@ export function DeviceSettings() {
       <small>Remember visit times on this device. Recent messages and saved recaps load only when you open the summary.</small>
       <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
       <DeviceSwitch toggle={historyLoading} label="Load older messages on scroll" />
+      <DeviceSwitch toggle={browserWide} label="Open Browser full width" />
+      <small>Use the whole chat area for a single Browser pane. Back to chat keeps the page open.</small>
     </fieldset>
     <div className="sp-setup-actions">
       <button type="button" onClick={() => {
         deviceLayout.set(deviceLayout.defaultValue());
         for (const t of [focusTabs, botComposer, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
-          returnBrief, threadMentionBadges, historyLoading]) t.set(t.defaultValue());
+          returnBrief, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>
       {reset && <span role="status">Device defaults restored.</span>}

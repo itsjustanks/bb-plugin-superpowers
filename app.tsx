@@ -6,6 +6,11 @@ import "./experience.css";
 import "./chat-tasks.css";
 import "./child-work.css";
 import "./mcp-apps.css";
+import "./review.css";
+import { BrowserTools } from "./components/browser-tools";
+import { MediaInPanel, MediaOpener } from "./components/media-opener";
+import { imageReview } from "./components/message-images";
+import { reviewExtensions } from "./lib/media-review";
 import { interactiveReply } from "./lib/interactive-reply";
 import { ResultFence } from "./components/mcp-results";
 import { AppDirective, AppFence } from "./components/mcp-apps";
@@ -34,7 +39,14 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
+  app.slots.experimental_browserToolbarAction?.({
+    id: "browser-tools", title: "Browser and chat", component: BrowserTools,
+  });
+  app.slots.fileOpener?.({
+    id: "media-review", title: "Media review", extensions: reviewExtensions, component: MediaOpener,
+  });
   app.slots.messageAction?.(interactiveReply);
+  app.slots.messageAction?.(imageReview);
   app.slots.messageDirective?.({ id:"mcp-app", component:AppDirective });
   app.slots.experimental_codeFenceRenderer?.({
     id:"mcp-apps", languages:["mcp-app","mcp-ui"], component:AppFence,
@@ -109,6 +121,9 @@ export default definePluginApp((app) => {
     id: "since-visit",
     order: 50,
     component: VisitHeader,
+  });
+  app.slots.experimental_threadHeaderRow({
+    id: "media-review", order: 60, component: MediaInPanel,
   });
   // Folder actions only operate when this list has mounted its bridge.
   app.slots.experimental_threadAction(addToFolderAction);

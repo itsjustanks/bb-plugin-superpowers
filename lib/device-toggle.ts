@@ -50,3 +50,4 @@ export const desktopShortcuts = deviceToggle("desktop-shortcuts", false);
 export const desktopChatTools = deviceToggle("desktop-chat-tools", false);
 export const threadMentionBadges = deviceToggle("thread-mention-badges", true);
 export const historyLoading = deviceToggle("history-loading", true);
+export const browserWide = deviceToggle("browser-wide", true);

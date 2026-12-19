@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+
+- Open BB Browser across the chat area by default on desktop. **Back to chat** keeps the tab open. **Close browser tab** closes just that tab. Change the default under **This device**.
+- Annotate a local image or video in BB’s preview. Tap a point or drag a box, save timecoded comments and add them to the current draft. BB-hosted pictures in a message also have an **Annotate image** menu action.
+- Include the child work stylesheet in the source package.
+
 ## 0.13.0
 
 - See local Git merge status and edits in **Child threads**. Hover or use the keyboard to review one child for archive. Touch users get the same action from the header count.

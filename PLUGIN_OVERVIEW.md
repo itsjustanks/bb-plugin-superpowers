@@ -1,16 +1,16 @@
 ## Know which chat needs you
 
-A checkout review has three child chats. The payment test is running, a refund email is queued and the receipt needs a decision. Select Receipt copy under **Needs you**. Open **Activity** for the rest. Use the header count to switch children and keep the one you use most first with **Main chats**.
+While a payment test runs, open **Needs you** to answer a question about the receipt. **Activity** tracks the rest. Use the header count to switch child chats and **Main chats** to keep a favourite first.
 
-Open **Since your last visit** for a recent reply, evidence links and a saved recap when available. Under **This device**, preview three row sizes, change sidebar tabs or reset only this device.
+**Since your last visit** shows a recent reply, evidence and any saved recap. Set row sizes and sidebar tabs under **This device**.
 
 Follow the parent’s plan under **Thread context → Tasks** or in **Chat tools**. Switch to **This chat** for a child’s progress. Select a linked title to open the ticket in BB Tasks, or use **+** to review and save a step. A live dot marks work in progress.
 
-Use BB’s **UI Scale** to adjust text across the sidebar, task card and chat tools on each device.
+BB’s **UI Scale** controls text size on each device.
 
 ## Ask for a brief in chat
 
-Use **+ → Inline brief** to draft a catch-up, compare choices, review evidence or update the last brief. You choose when to send. Ask the current agent for an inline card or plain text without opening a separate page.
+Use **+ → Inline brief** to draft a catch-up, compare choices or review evidence. Choose an inline card or plain text, then send when ready.
 
 ## Give a pinned chat a purpose
 
@@ -26,7 +26,11 @@ Turn on **Focus mode** for short, actionable replies. **Visual replies** works w
 
 ## Make a result useful
 
-**Chat tools** brings files, mentions, dictation, briefs, recent activity and MCP connections together. Choose **Draft interactive view** from a reply’s menu or filter an agent’s list of results in chat. Open a supported MCP app from a public BB connection or a self-contained resource in a reply. Review tool requests one at a time. Connections requiring private credentials stay in the original client.
+**Chat tools** includes files, mentions, dictation, briefs, activity and MCP connections. Choose **Draft interactive view** from a reply or filter results in chat. Open supported MCP apps from public BB connections or self-contained replies. Review each tool request. Private connections stay in the original client.
+
+## Review media and browse full width
+
+Pause a video, mark the frame and write an edit. **Add to chat** adds timestamps and positions to the current draft. Mark up images the same way. On desktop, BB Browser opens across the chat area. **Back to chat** keeps the page ready for another look.
 
 ## Tell similar threads apart
 

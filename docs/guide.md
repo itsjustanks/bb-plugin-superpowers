@@ -210,6 +210,19 @@ In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat to
 - Choose **Recent activity** to catch up or request an **Inline brief** to ask the agent a question.
 - Choose **Tasks** for the [parent’s checklist and linked tickets](#parent-tasks).
 
+## Media review
+
+Open a local video or image from a chat. Choose **Annotate** in BB’s preview or in File Manager’s preview strip. If another viewer handles the file, choose **Media review** from BB’s file opener choices. For a settled chat message with BB-hosted images, choose **Annotate image** or **Annotate images** from the message menu.
+
+1. Pause a video at the edit. Drag the timeline, step by 0.1 seconds, or type an exact time such as **1:12.450** in the elapsed time field and press Enter. Escape cancels a typed jump. The first mark or comment keystroke fixes the time. **Use playhead** moves the pending comment to another time.
+2. Tap to mark a point, drag to draw a box or type without a mark to address the whole frame. Coordinates are percentages measured from the top left of the image, excluding any bars around it.
+3. Use **Add comment** or **Ctrl/⌘ + Enter**. Select a saved comment to revisit its frame. You can edit or delete it.
+4. Choose **Add to chat** to append this file’s comments to the current draft. A typed final comment is included. The draft includes a file reference or message and image number. Existing text and attachments stay in place. Review and send when ready.
+
+**Copy notes** copies the edit list. If the source chat is unavailable, use **Copy review**. The review never edits or uploads the file or includes its signed preview URL in feedback. Closing the review keeps up to 40 comments per item in memory for the 12 most recently edited items. Add or copy important notes before reloading BB.
+
+Playback depends on BB and your browser’s codec support. MP4, WebM, MOV, M4V, OGV, PNG, JPEG, WebP, GIF, AVIF and BMP files are eligible when BB supplies a compatible preview. The message action only uses images served by this BB instance. If BB cannot identify one matching preview, Superpowers leaves the original viewer alone.
+
 ## Inline briefs
 
 Open a chat and choose **+ → Inline brief** or search for **Inline brief** in BB’s command palette. Pick a request with a tap or use the arrow keys and Enter. It lands at the end of the current draft. Edit it, add context or attach evidence, then send when you’re ready.
@@ -267,7 +280,7 @@ Adjust BB’s **UI Scale** on each device. Text in the sidebar, preview, task li
 
 Double-click a chat or child title in the sidebar to rename it. Enter saves and Escape cancels. BB handles the title above the conversation. Superpowers leaves your choice of header title provider alone.
 
-Both desktop options under **This device** start off.
+The following two desktop options under **This device** start off.
 
 - **Compact desktop navigation** puts New and the first three visible destinations on one line. Open **…** to search all destinations. Hold Command or Control when opening one to request a split. This requires Superpowers as your navigation provider. Turn it off to restore BB’s Top list.
 - **Chat tools in desktop composer** adds the **Chat tools** shortcut beside the model controls in a wide main composer. It opens **Messages** with the search field focused. Enter jumps to a match. Narrow split panes hide the shortcut until it fits again.
@@ -286,6 +299,12 @@ Choose Superpowers for **Navigation** to use one row of shortcuts in BB’s draw
 Superpowers uses the primary pointer and available window size. Touch layouts apply up to 767 CSS pixels wide and in short landscape windows up to 1024 × 700. A mouse in a narrow desktop window keeps the desktop header.
 
 The compact drawer remembers its scroll position for up to twelve folders in the current window. Returning from search restores the previous folder offset. Back to top sits beside the folder controls. A full reload clears the saved positions.
+
+### Browser width
+
+**Open Browser full width** is on by default in **This device**. In the BB desktop app, opening a single Browser tab expands it over the chat using BB’s own Full Screen control. Browser history and zoom stay in that same tab. **Back to chat** hides the panel and keeps the tab. On New thread and plugin pages the same button reads **Return**. **Close browser tab** closes only the selected tab.
+
+Use BB’s restore control to work side by side for this visit. Switch off **Open Browser full width** to keep BB’s normal panel size on this device. Other panel tabs retain the earlier width when you leave a Browser view that Superpowers expanded. Existing splits and mobile drawers keep BB’s layout. If BB’s toolbar or full-width control is unavailable, you can still use BB’s usual panel controls.
 
 ## Message history
 

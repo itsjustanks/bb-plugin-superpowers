@@ -54,7 +54,7 @@ export function measureDrawerKeyboardOverlap({
   return overlap >= DRAWER_KEYBOARD_MIN_OVERLAP_PX ? overlap : 0;
 }
 
-function useDrawerKeyboardInset(
+export function useDrawerKeyboardInset(
   panelRef: React.RefObject<HTMLElement | null>,
   open: boolean,
 ): void {

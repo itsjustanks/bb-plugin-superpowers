@@ -92,6 +92,16 @@ Open **Chat tools → Tools → MCP connections** to check which BB connections 
 
 BB can keep authenticated results and native tool events inside a provider. Superpowers renders supported app references and self-contained resources in assistant replies. [Supported servers, examples and privacy](docs/mcp-apps.md)
 
+## Review a cut or a screenshot
+
+Open an MP4 from chat and select **Annotate**. Pause on the frame, drag a box over the caption and write “Move this above the controls.” Each comment remembers the time and position. **Add to chat** puts the edit list in your existing draft for review. You decide when to send it.
+
+For a screenshot, use **Annotate** in the file preview or **Annotate image** in a message’s menu. [Supported previews and shortcuts](docs/guide.md#media-review)
+
+## Give Browser the chat area
+
+On desktop, a single BB Browser pane opens full width by default. **Back to chat** keeps the page open. The **×** beside it closes the browser tab. Keep a side-by-side layout by turning off **Open Browser full width** in [This device](docs/guide.md#browser-width).
+
 ## Two chats called “Checkout flow”
 
 Type `@flow` in BB’s composer. **Pinned · Codex** tells you which chat you meant before you send. If you archive a referenced thread later, its badge changes in the conversation. The label stays out of the prompt.
