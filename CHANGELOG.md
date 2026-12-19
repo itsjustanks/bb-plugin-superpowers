@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - Draw in red on images and paused video frames. Undo or redo individual strokes, pinch to zoom and pan, or expand the media for precision. Saved drawings stay with their original frame.
 - Add notes and positions to a BB draft. Select **Attach drawing** to include a single JPEG with up to six marked frames. The original stays unchanged.
