@@ -411,6 +411,33 @@
 .sp-tool-pair button:first-child { flex: 1; }
 .sp-tool-pair button:last-child { font-size: .75rem; color: var(--muted-foreground); }
 .sp-extra-action .sp-action-row { width: 100%; }
+.sp-outputs { min-width: 0; font-size: .8375rem; }
+.sp-outputs[data-compact=true] { font-size: .75rem; }
+.sp-output, .sp-output-edit { display: flex; min-width: 0; align-items: center; }
+.sp-outputs button {
+  display: flex; align-items: center; justify-content: center; gap: .375rem;
+  min-width: 1.75rem; min-height: 2rem; padding: .375rem; flex: none;
+  cursor: pointer; border-radius: .4375rem; color: var(--muted-foreground);
+}
+.sp-outputs button:hover, .sp-outputs button:focus-visible { color: var(--foreground); background: var(--muted); }
+.sp-outputs button.sp-output-open {
+  min-width: 0; flex: 1; text-align: start; color: var(--foreground); justify-content: flex-start;
+}
+.sp-output-open > span, .sp-output-open small {
+  display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sp-output-open > svg { color: var(--muted-foreground); flex-shrink: 0; }
+.sp-output-edit { flex-wrap: wrap; justify-content: flex-end; padding-block: .375rem; }
+.sp-output-edit input { min-width: 0; flex-basis: 100%; }
+.sp-outputs p { color: var(--muted-foreground); white-space: normal; overflow-wrap: anywhere; }
+@media (hover:hover) and (pointer:fine) {
+  .sp-outputs[data-compact=true] .sp-output:not(:hover):not(:focus-within) > button:not(.sp-output-open) {
+    width: 0; min-width: 0; padding-inline: 0; overflow: hidden; opacity: 0;
+  }
+}
+@media (pointer: coarse), (max-width: 540px) {
+  .sp-outputs button, .sp-tool-pair [aria-label^="Pin output"] { min-height: 44px; min-width: 44px; }
+}
 .sp-extra-action .sp-action-row span, .sp-tool-pair span { flex: 1; min-width: 0; }
 .sp-extra-action p { padding: .375rem; }
 .sp-extra-action .sp-mcp-list:empty { display: none; }

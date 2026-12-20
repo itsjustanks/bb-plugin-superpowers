@@ -147,8 +147,8 @@ export function plainReview(target: Pick<ReviewTarget, "path">, notes: Note[]) {
   return "Media review — " + JSON.stringify(target.path) + "\n" + formatNotes(notes);
 }
 
-// Nothing is written to BB's store. Keep only the last few unsent reviews
-// in this app's memory. The key is the file or message identity, never a URL.
+// An unbound viewer has no reliable chat identity. Keep its recent notes in
+// memory only. Chat-bound media uses the device-local review book.
 const drafts = new Map<string, Notes>();
 export function currentNotes(key: string) {
   return drafts.get(key) ?? emptyNotes();

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
 import type { Addition, DraftOwner } from "@/lib/composer-action";
+import { changeOutput, outputNotice, relativeFile } from "@/lib/output-pins";
+import { Icon } from "./ui/icon";
 import { ConnectionTabs } from "./user-mcp";
 import { Input } from "./ui/input";
 
@@ -10,8 +12,7 @@ type Source = "thread-storage" | "workspace";
 const limit = 30;
 export function safeFile(item: File) {
   // Both BB endpoints return relative paths. Never guess a machine path.
-  return !!item.name && !!item.path && !/[\\\x00-\x1f\x7f]|^[a-z]:|^\//i.test(item.path) &&
-    !item.path.split("/").some(p => !p || p === "." || p === "..");
+  return !!item.name && relativeFile(item.path);
 }
 
 export function ChatFiles({ owner, query, search, add, leave, current }: {
@@ -25,6 +26,7 @@ export function ChatFiles({ owner, query, search, add, leave, current }: {
   const navigate = useBbNavigate();
   const [source, setSource] = useState<Source>("thread-storage");
   const [notice, setNotice] = useState("");
+  const [pinning, setPinning] = useState(false);
   const [attempt, retry] = useState(0);
   const [result, update] = useState<Results | null>(null);
   const [errorKey, error] = useState("");
@@ -35,7 +37,8 @@ export function ChatFiles({ owner, query, search, add, leave, current }: {
     const { signal } = controller;
     setNotice("");
     const handle = setTimeout(async () => {
-      const params = { query: term, limit, includeFiles: true, includeDirectories: false, signal };
+      // BB accepts an omitted query for browsing but rejects an empty string.
+      const params = { ...(term && { query: term }), limit, includeFiles: true, includeDirectories: false, signal };
       try {
         const data = source === "workspace" && environmentId
           ? await client.current.environments.paths({ ...params, folders: "main", environmentId })
@@ -63,6 +66,14 @@ export function ChatFiles({ owner, query, search, add, leave, current }: {
   }
 
   const here = result?.key === key ? result : null;
+  async function pin(path: string) {
+    if (!current() || pinning || (source === "workspace" && !environmentId)) return;
+    setPinning(true);
+    const target = source === "workspace" ? { kind: source, environmentId: environmentId!, path } : { kind: source, path };
+    const outcome = await changeOutput(sdk.threads, threadId, { kind: "pin", target });
+    setPinning(false);
+    if (current()) setNotice(outputNotice[outcome]);
+  }
   return <>
     {environmentId && <ConnectionTabs labels={["This chat","Workspace"]} label="File source"
       selected={source === "workspace" ? "Workspace" : "This chat"}
@@ -83,6 +94,8 @@ export function ChatFiles({ owner, query, search, add, leave, current }: {
               </svg>
               <span>{name}{path !== name && <small>{path}</small>}</span>
             </button>
+            <button type="button" disabled={pinning} title="Pin output" aria-label={"Pin output " + path}
+              onClick={() => void pin(path)}><Icon name="Pin" className="size-4" /></button>
             <button type="button" aria-label={"Mention " + path}
               onClick={() => add({kind:"path", path, source, entryKind:"file", label:name})}>Mention</button>
           </div>)}

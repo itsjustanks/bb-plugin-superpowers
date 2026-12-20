@@ -85,11 +85,37 @@
 .sp-child-entry .sp-child-detail .sp-checkout:not([data-shared]) { flex-basis: 100%; }
 .sp-context-child .sp-checkout:not([data-shared]) { width: 100%; }
 .sp-archive-row small { overflow-wrap: anywhere; }
+.sp-child-pr {
+  min-width: 0;
+  margin: 0 0 .25rem 1.5rem;
+  color: var(--muted-foreground);
+  font-size: .71875rem;
+  line-height: 1.4;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.sp-child-pr summary {
+  cursor: pointer;
+  padding: .22rem .25rem;
+  border-radius: .375rem;
+}
+.sp-child-pr summary:hover, .sp-child-pr summary:focus-visible { background: var(--muted); }
+.sp-child-pr summary span { display: inline-block; max-width: 100%; }
+.sp-child-pr summary span:first-child { color: var(--foreground); margin-inline-end: .25rem; }
+.sp-child-pr[data-attention] summary span:last-child {
+  color: color-mix(in oklab, #d99324 65%, var(--foreground));
+  font-weight: 550;
+}
+.sp-child-pr > div { display: grid; gap: .1875rem; padding: .25rem .5rem .5rem; }
+.sp-child-pr a { color: var(--foreground); text-decoration: underline; text-underline-offset: .125rem; }
+.sp-child-links .sp-child-pr { margin-inline-start: 2.75rem; }
 @media (hover: hover) and (pointer: fine) {
   .sp-child-entry:not(:hover):not(:focus-within) .sp-child-archive-action { opacity: 0; pointer-events: none; }
 }
 @media (pointer: coarse), (max-width: 540px) {
   .sp-child-entry .sp-child-archive-action { width: 44px; height: 44px; }
+  .sp-child-pr summary, .sp-child-pr a { min-height: 44px; padding-block: .75rem; }
 }
 @media (pointer: coarse) {
   [data-sp-children] .sp-child-archive-action { width: 2.375rem; height: 2.375rem; }

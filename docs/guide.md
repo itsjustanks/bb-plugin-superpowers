@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-[Install](../README.md#install) · [Find work](#find-work) · [MCP apps](mcp-apps.md) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
+[Install](../README.md#install) · [Find work](#find-work) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [MCP apps](mcp-apps.md) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
 
 ## First run
 
@@ -222,9 +222,29 @@ Open a local video or image from a chat. Choose **Annotate** in BB’s preview o
 
 **Attach drawing** is off by default. Select it before **Add to chat** to upload one JPEG of the full marked frames to BB’s draft attachments. Check the whole frame for private details, including areas outside the zoomed view. A comment can have up to 24 strokes. The JPEG supports up to six distinct pen-marked frames and 4 MiB. For longer reviews you can add the text alone or split the review. If capture fails, uncheck the option to keep your text.
 
-**Copy notes** copies the edit list as text. If the source chat is unavailable, use **Copy review**. The original file stays unchanged and signed preview URLs stay out of the draft. Closing the review keeps up to 40 comments per item in memory for the 12 most recently edited items. Add or copy important notes before reloading BB.
+**Copy notes** copies the edit list as text. If the source chat is unavailable, use **Copy review**. The original file stays unchanged and signed preview URLs stay out of the draft.
+
+For a preview tied to a chat, the browser saves up to 40 comments per item, your unfinished note and your drawings. They survive a reload on this device. Use **Compare → Clear review…** to remove that item's local notes and comparison settings. If you see a storage warning, copy anything important before leaving. Unbound previews keep recent notes in memory only.
 
 Playback depends on BB and your browser’s codec support. MP4, WebM, MOV, M4V, OGV, PNG, JPEG, WebP, GIF, AVIF and BMP files are eligible when BB supplies a compatible preview. The message action only uses images served by this BB instance. If BB cannot identify one matching preview, Superpowers leaves the original viewer alone.
+
+### Compare revisions
+
+1. Add comments to the original and keep each version under a different filename or in a different message. A path points to the current file. Overwriting it does not save an earlier copy.
+2. Open the new version in the same chat and checkout. Choose **Annotate → Compare**. Select a reviewed original of the same media type. If the original is missing after a reload, open it in BB again. You can also choose a matching local file for this comparison. The browser does not upload it.
+3. Drag the divider or focus it and use the arrow keys. **Original**, **Wipe** and **Revision** switch between views. Toggle **Marks** to check the artwork without the original red pen or box.
+4. For video, choose a comment and move the revision playhead or enter an exact time. On a phone, open **Adjust timing** first. **Align all** applies that time shift to every comment and replaces individual adjustments. **Just this note** changes one. **Reset timing** restores the original times.
+5. Use **Mark fixed** or **Reopen** for each comment. A comment outside a shorter cut needs a new time or a fix before you can add the list. **Add open to chat** appends just the outstanding edits as text, with positions and revised times. Check the draft before sending. **Copy open** also works without a composer.
+
+Each revision keeps decisions for its 12 most recent comparisons. Changing saved comments on the original starts a fresh comparison. Edits in one revision leave the original comments intact.
+
+## Pinned outputs
+
+Choose **Pin output** from a finished message’s menu. For a file, open **Chat tools → Files** and select the pin beside its name. In a review, **Compare → Pin file** also works when BB identifies a specific workspace or chat file.
+
+Open **Thread context → Pinned outputs** for the three newest pins and **Show more** for the rest. The section appears after the first pin. On a phone, use **Chat tools → Tools → Pinned outputs**. Choose a pin to open the file or go to the message. Hover or focus a desktop row to rename or unpin it. On touchscreens those actions stay visible.
+
+A chat can have 32 pins. Renaming a pin changes only its label. Pins point to messages and files in BB, so a moved or deleted file may become unavailable. Workspace pins require the same checkout. Pin the message containing a release link to keep the link with its context.
 
 ## Inline briefs
 
@@ -323,6 +343,8 @@ Open **Thread context → Child threads** and hover over a row or use Tab. The a
 
 **Shared** means the child uses the parent’s checkout. For separate branches, **Merged** means BB Git found the tip or equivalent changes in the comparison branch. **Unmerged** means there are commits ahead. **Edits** flags uncommitted or untracked files. **Base** means the checkout is already on the comparison branch. If BB lacks evidence, the row says **Unknown**. Hover over the status for the comparison target. BB uses local Git references, which may lag a remote. A badge does not verify a GitHub PR or a deployment.
 
+For a separate checkout with a verified branch, expand the change count or PR number. Local file totals appear with line counts when complete. A matching BB GitHub PR Status result adds the PR link, target, checks, review and merge status. These describe the remote branch and can differ from unpushed work. **No pull request** means BB reported none. **PR status unavailable** means the result was missing or could not be matched. This feed does not verify deployments. Only the existing local archive checks determine eligibility.
+
 ![The archive checklist leaves a running payment test and a queued email task open while receipt copy is eligible for review](../screenshots/archive.png)
 
 Open **Archive child threads** beneath a parent title or in its sidebar menu. On a phone, tap the count and choose **Review for archive**. For one eligible leaf, select its archive icon in the expanded sidebar.
@@ -351,6 +373,8 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Device switches and recent visits | Local browser storage. **Since your last visit** remembers up to 100 chat IDs and visit times. It stores no message bodies. |
+| Media reviews | This device’s browser stores the chat and item identifiers, filenames, comment text, coordinates, timing and fix decisions. Preview links and media bytes stay out of those records. Clearing site data removes the reviews. |
+| Pinned outputs | BB thread metadata stores the message number and role or file address, pin time and optional label. Opening the list can read BB’s message previews. Unpinning leaves the original intact. |
 | [MCP apps](mcp-apps.md) | Temporary sessions on the BB server. Requests run after review. An agent-written result remains in the reply like other conversation text. |
 
 The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.

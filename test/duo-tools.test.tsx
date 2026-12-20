@@ -270,13 +270,14 @@ it("honours BB's CSS-only collapsed state and lets a blurred editor collapse", a
   expect(form.querySelectorAll(controls)).toHaveLength(1);
 });
 
-it("presents seven on-demand tools without requesting files, tasks, history or connections on open", async () => {
+it("presents eight on-demand tools without requesting files, tasks, history or connections on open", async () => {
   pointer();
   const rpc = vi.fn(), paths = vi.fn();
   const { click,view } = await setup({ extras:true, paths, rpc });
   expect(view.container.querySelectorAll("[data-tool]")).toHaveLength(1);
   click();
-  expect(document.querySelectorAll("button[data-action]")).toHaveLength(7);
+  expect(document.querySelectorAll("button[data-action]")).toHaveLength(8);
+  expect(document.querySelector('[data-action="outputs"]')?.textContent).toContain("Pinned outputs");
   expect(document.querySelector('[data-action="tasks"]')?.textContent).toContain("Tasks");
   expect(view.sdkCalls).toEqual([]);
   expect(paths).not.toHaveBeenCalled();
@@ -309,11 +310,13 @@ it("uses BB file preview on the current environment only and rejects unsafe path
   click(/^Files/);
   expect(await screen.findByText("home.png")).toBeTruthy();
   expect(paths.mock.calls[0]?.[0]).toMatchObject({threadId:"current",limit:30,includeDirectories:false});
+  expect(paths.mock.calls[0]?.[0]).not.toHaveProperty("query");
   expect(screen.queryByText("private")).toBeNull();
   fireEvent.click(screen.getByText("Workspace"));
   expect(screen.queryByText("home.png")).toBeNull();
   fireEvent.click(await screen.findByRole("button",{name:"Preview src/app.tsx"}));
   expect(paths.mock.calls[1]?.[0]).toMatchObject({environmentId:"worktree",folders:"main",includeFiles:true});
+  expect(paths.mock.calls[1]?.[0]).not.toHaveProperty("query");
   expect(preview).toHaveBeenCalledWith({target:{kind:"workspace",path:"src/app.tsx",environmentId:"worktree"},location:null});
   expect(view.composer.text).toBe(draft);
   expect(view.composer.submits).toEqual([]);

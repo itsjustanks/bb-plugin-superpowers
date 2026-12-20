@@ -5,6 +5,7 @@ import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
 import { archiveNotice, archiveReviewed, reviewChild } from "../lib/child-archive";
 import { childCheckout, gitContract, gitStatus } from "../lib/child-checkout";
+import { branchPullRequest, checkoutBranch, checkoutChanges } from "../lib/child-pull-request";
 import { thread, project } from "./fixtures";
 import type { ExperimentalThreadContextCardProps } from "@get-bb/plugin-sdk/app";
 
@@ -16,6 +17,63 @@ const env = { id: "editor", name: "Editor", providerId: "git-worktree", branchNa
 const row = thread("first", { environment: env, title: "Toolbar", parentThreadId: parent.id });
 const sibling = thread("second", { environment: { ...env, id: "base" }, title: "Toolbar", parentThreadId: parent.id });
 const head = "a".repeat(40);
+function pull() {
+  return { outcome: "available", pullRequest: {
+    number: 17, state: "open", headRefName: branch, baseRefName: "main",
+    title: "Compact toolbar", url: "https://github.com/example/example/pull/17",
+    checks: { state: "passing", totalCount: 2, passedCount: 2, pendingCount: 0, failedCount: 0 },
+    review: { state: "review_required", reviewRequestCount: 1 },
+    mergeability: { state: "blocked" }, inMergeQueue: false,
+  } };
+}
+
+describe("Pull request evidence", () => {
+  it("reports BB’s combined file count and omits incomplete line totals", () => {
+    const allChanges = { fileCount: 3, insertions: 6, deletions: 2, lineStatsComplete: true };
+    const git = { outcome: "available", workspace: { ...comparison().workspace, allChanges } };
+    expect(checkoutChanges(git)).toMatchObject({ summary: "3 files changed · +6 −2", active: true });
+    allChanges.lineStatsComplete = false;
+    allChanges.fileCount = 1;
+    expect(checkoutChanges(git)?.summary).toBe("1 file changed");
+    expect(checkoutChanges({ ...git, outcome: "unavailable" })).toBeUndefined();
+    git.workspace.checkout.headSha = "";
+    expect(checkoutBranch(git)).toBeUndefined();
+  });
+  it("ignores stale or missing GitHub data and checkout mismatches", () => {
+    const git = comparison();
+    expect(checkoutBranch(git, branch)).toBe(branch);
+    expect(checkoutBranch(git, "different")).toBeUndefined();
+    git.workspace.checkout.kind = "detached";
+    expect(checkoutBranch(git, branch)).toBeUndefined();
+    expect(branchPullRequest(pull(), "different")).toBeUndefined();
+    for (const bad of [undefined, {}, { outcome: "absent" }, { outcome: "unavailable" }])
+      expect(branchPullRequest(bad, branch)).toBeUndefined();
+  });
+
+  it("keeps CI, review and merge states distinct and rejects suspicious links", () => {
+    const data = pull(), pr = data.pullRequest;
+    const current = () => branchPullRequest(data, branch)!;
+    expect(current()).toMatchObject({ summary: "CI passed", review: "Review required", state: "Open" });
+    pr.review.state = "changes_requested";
+    expect(current().summary).toBe("Changes requested");
+    pr.checks.failedCount++;
+    expect(current().summary).toBe("CI failed");
+    pr.state = "merged";
+    expect(current().state).toBe("Merged");
+    expect(current().attention).toBe(true);
+    pr.checks.failedCount = 0;
+    pr.checks.pendingCount++;
+    expect(current().summary).toBe("CI running");
+    pr.checks.pendingCount = 0;
+    pr.checks.passedCount = 0;
+    expect(current().summary).toBe("CI unknown");
+    for (const url of ["javascript:test", "https://user@github.com/org/project/pull/17",
+      "https://github.com/org/project/pull/18", "https://github.com/org/project/issues/17"]) {
+      pr.url = url;
+      expect(current().href).toBeUndefined();
+    }
+  });
+});
 function comparison() {
   return {
     outcome: "available",
@@ -186,13 +244,15 @@ function Native({ second = false }: { second?: boolean }) {
   </section>;
 }
 
-async function card({ duplicate = false, enabled = true, draft = false } = {}) {
+async function card({ duplicate = false, enabled = true, draft = false, pr = "available", files = 0 } = {}) {
   const loaded = await loadPluginApp(app);
   const slot = loaded.threadContextItems.find(item => item.id === "child-work");
   if (slot?.card?.kind !== "section") throw Error("Missing section");
   const Section = slot.card.component;
   const h = setup();
-  const status = vi.fn(() => ({ [env.id]: h.git }));
+  const allChanges = { fileCount: files, insertions: 5, deletions: 1, lineStatsComplete: true };
+  const status = vi.fn(() => ({ [env.id]: { ...h.git, workspace: { ...h.git.workspace, allChanges } } }));
+  const pullRequests = vi.fn(() => ({ [env.id]: pr === "available" ? pull() : { outcome: pr } }));
   function Pane(props: ExperimentalThreadContextCardProps) {
     return <>
       <div data-testid="other-pane"><Native second /></div>
@@ -216,12 +276,40 @@ async function card({ duplicate = false, enabled = true, draft = false } = {}) {
       thread("other", { parentThreadId: "another" })],
       projects: [project(parent.projectId, "Example")], sections: [] },
     sidebarDraftThreadIds: draft ? [row.id] : [],
-    rpc: { status }, sdk: h.sdk,
+    rpc: { status, pullRequests }, sdk: h.sdk,
   });
-  return { ...h, view, status, pane: within(screen.getByTestId("pane")) };
+  return { ...h, view, status, pullRequests, pane: within(screen.getByTestId("pane")) };
 }
 
 describe("BB child context list", () => {
+  it.each([["absent", "No pull request"], ["unavailable", "PR status unavailable"]])(
+    "retains local changes without claiming GitHub evidence for %s", async (pr, label) => {
+      const h = await card({ pr, files: 2 });
+      const summary = await h.pane.findByText("2 files changed · +5 −1");
+      fireEvent.click(summary);
+      expect(h.pane.getByText(label)).toBeTruthy();
+      expect(h.pane.queryByText(/CI passed|Live|Approved/)).toBeNull();
+      expect(h.view.inspection.navigateCalls).toHaveLength(0);
+      expect(h.archive).not.toHaveBeenCalled();
+    });
+  it("keeps the extra disclosure off a clean checkout without a pull request", async () => {
+    const h = await card({ pr: "absent" });
+    await waitFor(() => expect(h.pullRequests).toHaveBeenCalled());
+    expect(h.view.container.querySelector(".sp-child-pr")).toBeNull();
+  });
+
+  it("opens separate PR evidence without navigating, archiving or treating a merge as a deployment", async () => {
+    const h = await card();
+    const summary = await h.pane.findByText("#17 · Open");
+    expect(h.pullRequests).toHaveBeenCalledWith({ keys: ["editor"] });
+    expect(summary.closest("button,a")).toBeNull();
+    fireEvent.click(summary);
+    expect(h.pane.getByText("Review required · Merge blocked")).toBeTruthy();
+    expect(h.pane.getByText("Deployment unverified")).toBeTruthy();
+    expect(h.pane.getByText(/Compact toolbar/).closest("a")?.getAttribute("href")).toBe(pull().pullRequest.url);
+    expect(h.view.inspection.navigateCalls).toHaveLength(0);
+    expect(h.archive).not.toHaveBeenCalled();
+  });
   it("retains one native heading and four-row limit, resolves only separate checkouts and navigates by ID", async () => {
     const h = await card();
     await h.pane.findByText("Merged");

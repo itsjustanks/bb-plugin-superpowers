@@ -3,7 +3,9 @@ import { useComposer, type ComposerAttachment, type PluginMessageActionRegistrat
 import { toast } from "sonner";
 import { appendToDraft, ownsDraft, type DraftOwner } from "@/lib/composer-action";
 import { localPreviewUrl } from "@/lib/media-preview";
-import { appendMarkedReview, currentNotes, emptyNotes, formatNotes, remember, type Notes } from "@/lib/media-review";
+import { appendMarkedReview, formatNotes, type Notes } from "@/lib/media-review";
+import { imageAsset, registerPreview } from "@/lib/review-book";
+import { useReviewBook } from "@/hooks/use-review-book";
 import { ReviewDialog } from "./media-review";
 
 type Image = { index: number; url: string };
@@ -57,27 +59,32 @@ export function MessageImages({ threadId }: { threadId: string }) {
     };
   }, [threadId]);
   if (!request) return null;
-  return <ImagePicker key={request.seq} request={request} onClose={() => open(undefined)} />;
+  return <ImagePicker key={JSON.stringify([request.seq, request.owner.key])} request={request} onClose={() => open(undefined)} />;
 }
 
-function ImagePicker({ request: { seq, images, owner }, onClose }: { request: Request; onClose: () => void }) {
+function ImagePicker({ request, onClose }: { request: Request; onClose: () => void }) {
+  const [image, choose] = useState(request.images[0]!);
+  return <MessageReview key={image.index} request={request} image={image} choose={choose} onClose={onClose} />;
+}
+
+function MessageReview({ request: { seq, images, owner }, image, choose, onClose }: {
+  request: Request; image: Image; choose: (image: Image) => void; onClose: () => void;
+}) {
   const composer = useComposer();
-  const [image, choose] = useState(images[0]!);
   const [stale, setStale] = useState(false);
-  const key = (value: Image) => JSON.stringify(["message", owner.threadId, owner.key, seq, value.index]);
-  const [notes, update] = useState(() => currentNotes(key(image)));
+  const asset = imageAsset(owner, seq, image.index);
+  const { notes, change, book } = useReviewBook(asset, asset.id);
+  useLayoutEffect(() => {
+    for (const entry of images) registerPreview(imageAsset(owner, seq, entry.index), entry.url);
+  }, [owner, seq, images]);
   const title = "Image " + (image.index + 1);
   const path = title + " in @thread:" + owner.threadId + "#msg=" + seq;
-  function change(next: Notes) {
-    remember(key(image), next);
-    update(next);
-  }
-  function append(_at: number, next: Notes, attachment?: ComposerAttachment) {
+  function append(_at: number, next: Notes, attachment?: ComposerAttachment, comparing?: boolean) {
     try {
       const text = "Media review — " + path + "\n" + formatNotes(next.saved);
       if (next.saved.length && (attachment ? appendMarkedReview(composer, owner, text, attachment) :
           appendToDraft(composer, owner, text))) {
-        remember(key(image), emptyNotes());
+        if (!comparing) change(next);
         onClose();
         return;
       }
@@ -85,12 +92,11 @@ function ImagePicker({ request: { seq, images, owner }, onClose }: { request: Re
     setStale(true);
   }
   return <ReviewDialog key={image.index} target={{ kind: "image", path }} title={images.length > 1 ? "Annotate image" : title}
-    url={image.url} start={0} notes={notes} stale={stale} onChange={change} onAdd={append} onClose={onClose}
+    url={image.url} start={0} notes={notes} stale={stale} book={book} onChange={change} onAdd={append} onClose={onClose}
     attachmentOwner={() => owner}
     picker={images.length > 1 && <select aria-label="Choose image" value={image.index} onChange={e => {
       const next = images.find(item => item.index === Number(e.currentTarget.value));
       if (!next) return;
-      update(currentNotes(key(next)));
       choose(next);
     }}>
       {images.map(item => <option key={item.index} value={item.index}>Image {item.index + 1}</option>)}

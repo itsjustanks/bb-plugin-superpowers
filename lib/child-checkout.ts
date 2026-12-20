@@ -76,7 +76,7 @@ export function childCheckout(row: Source, parentEnvironment: string | null, sta
   if (status.outcome !== "available" || !w) return unknown(kind + " · Git unavailable", branch);
   const name = w.checkout.branchName;
   if (w.checkout.kind !== "branch" || !name || w.branch.currentBranch !== name ||
-      (branch && name !== branch) || !commit(w.checkout.headSha))
+      (branch && name !== branch) || !isCommitId(w.checkout.headSha))
     return unknown(kind + " · No verified branch tip", branch);
   const dirty = hasEdits(w.workingTree);
   const base = w.mergeBase;
@@ -89,7 +89,7 @@ export function childCheckout(row: Source, parentEnvironment: string | null, sta
       " Based on local Git refs." + (dirty ? " Uncommitted or untracked files." : ""),
   });
   if (sameBranch(name, target ?? w.branch.defaultBranch)) return summary("Base", "neutral", "On the comparison branch.");
-  if (!base || !target || !commit(base.baseRef) || !base.squashMergeCheckComplete ||
+  if (!base || !target || !isCommitId(base.baseRef) || !base.squashMergeCheckComplete ||
     base.hasCommittedUnmergedChanges !== (base.aheadCount > 0))
     return summary("Unknown", "unknown", "Merge check incomplete.");
   if (base.aheadCount > 0) return summary("Unmerged", "changes",
@@ -103,7 +103,7 @@ function sameBranch(name: string, ref: string) {
     ref === "refs/remotes/origin/" + name;
 }
 
-function commit(value: string | null | undefined): value is string {
+export function isCommitId(value: string | null | undefined): value is string {
   return !!value && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value);
 }
 
@@ -155,7 +155,7 @@ export async function checkWorktree(
   });
   const w = status.workspace;
   if (status.outcome !== "available" || !w || w.checkout.branchName !== env.branchName ||
-      !commit(w.checkout.headSha) || !w.mergeBase || w.mergeBase.mergeBaseBranch !== target || !commit(w.mergeBase.baseRef))
+      !isCommitId(w.checkout.headSha) || !w.mergeBase || w.mergeBase.mergeBaseBranch !== target || !isCommitId(w.mergeBase.baseRef))
     return { reason: "Couldn’t verify the branch" };
   if (hasEdits(w.workingTree)) return { reason: "Uncommitted or untracked files" };
   const result = childCheckout(row, null, status);

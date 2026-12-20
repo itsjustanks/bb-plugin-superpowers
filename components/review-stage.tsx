@@ -28,7 +28,7 @@ type StageProps = {
   children: (viewport: ReturnType<typeof useReviewZoom>["controls"]) => ReactNode;
 };
 
-function Marker({ mark, label, active }: { mark: Mark; label: string; active: boolean }) {
+export function Marker({ mark, label, active }: { mark: Mark; label: string; active: boolean }) {
   const percent = (value: number) => value * 100 + "%";
   return <span className="sp-review-region" aria-hidden data-active={active} data-point={!mark.width}
     style={{ left: percent(mark.x), top: percent(mark.y), width: percent(mark.width), height: percent(mark.height) }}>

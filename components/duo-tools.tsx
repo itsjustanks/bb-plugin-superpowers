@@ -196,7 +196,7 @@ function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop }: 
       onEscapeKeyDown={e => {
         if (e.isComposing) { e.preventDefault(); return; }
         // Let the focused task review close first, keeping Chat tools open.
-        if (e.target instanceof Element && e.target.closest(".sp-step-title[data-review]")) {
+        if (e.target instanceof Element && e.target.closest(".sp-step-title[data-review], .sp-output-edit")) {
           e.preventDefault(); return;
         }
         if (query) { e.preventDefault(); setQuery(""); }

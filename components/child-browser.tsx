@@ -91,7 +91,7 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
     const name = providers.find(p => p.id === row.providerId)?.displayName;
     return titleSearchScore([row.displayTitle, row.providerId, name, activity(row), isMain(row) ? "Main" : ""].join(" "), find) > 0;
   }).sort((a, b) => Number(isMain(b)) - Number(isMain(a)) || priority(a) - priority(b));
-  const picker = usePickerNavigation<HTMLElement>("a", query, setQuery, split => {
+  const picker = usePickerNavigation<HTMLElement>("a.sp-child-link", query, setQuery, split => {
     if (ordered[0]) go(ordered[0], split);
   });
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
@@ -117,7 +117,8 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
           const provider = providers.find(p => p.id === row.providerId);
           const state = activity(row);
           const canReview = onArchive && !isMain(row) && row.parentThreadId === rootId && !sessionOf(row);
-          return <div className="sp-child-entry" key={row.id}>
+          return <ChildCheckout key={row.id} row={row} parentEnvironment={parentEnvironment}>{badge =>
+          <div className="sp-child-entry">
           <a href={row.href} aria-current={current === row.id ? "page" : undefined}
             className="sp-child-link" data-lane={isDecision(reasonFor(row)) ? "attention" : laneOf(row) ?? undefined}
             onClick={e => {
@@ -136,13 +137,13 @@ export function ChildBrowser({ anchor, rootId, rootTitle, rows, current, close, 
                 {state === "Working" ? <span className="chat-spinner size-2.5 rounded-full" aria-hidden /> :
                   <span className="chat-lane-dot size-1.5 rounded-full" aria-hidden />}
                 <span className="sp-child-state">{state}</span>
-                <ChildCheckout row={row} parentEnvironment={parentEnvironment} />
+                {badge}
               </span>
             </span>
             <Icon name={current === row.id ? "Check" : "ChevronRight"} className="size-4 shrink-0 text-muted-foreground" />
           </a>
           {canReview && <ChildArchiveAction row={row} onClick={() => onArchive(row.id)} />}
-          </div>;
+          </div>}</ChildCheckout>;
         })}
       </nav>
       <div className="sp-browser-foot">

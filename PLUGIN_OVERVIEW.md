@@ -1,50 +1,38 @@
 ## Know which chat needs you
 
-While a payment test runs, open **Needs you** to answer a question about the receipt. **Activity** tracks the rest. Use the header count to switch child chats and **Main chats** to keep a favourite first.
+While a payment test runs, open **Needs you** to answer a question about the receipt. **Activity** tracks the rest. **Since your last visit** shows the latest reply, evidence and any saved recap.
 
-**Since your last visit** shows a recent reply, evidence and any saved recap. Set row sizes and sidebar tabs under **This device**.
+Open **Thread context → Child threads** or tap the child count on a phone. Expand a branch to check changed files, local merge status and the matching GitHub PR’s checks and review.
 
-Follow the parent’s plan under **Thread context → Tasks** or in **Chat tools**. Switch to **This chat** for a child’s progress. Select a linked title to open the ticket in BB Tasks, or use **+** to review and save a step. A live dot marks work in progress.
+Under **Tasks**, follow the parent’s plan or switch to **This chat** for a child’s progress. Open a linked ticket in BB Tasks or choose **+** to review and save a step.
 
-BB’s **UI Scale** controls text size on each device.
+## Review the next cut
 
-## Ask for a brief in chat
+Pause a video or open a screenshot. Circle a detail with the red **Pen**. **Add to chat** puts timestamps and positions in your draft. Choose **Attach drawing** to include the marked frames.
 
-Use **+ → Inline brief** to draft a catch-up, compare choices or review evidence. Choose an inline card or plain text, then send when ready.
+Open a second version in the same chat and choose **Compare**. Drag the divider, adjust the timing and mark fixes. **Add open to chat** drafts just the remaining edits. Saved comments stay on this device.
+
+Use **Pin output** to keep an approved file or a decision handy. Open **Pinned outputs** in Thread context or Chat tools to rename the pin or jump back to the original.
 
 ## Give a pinned chat a purpose
 
-Choose **Pin as bot** on the chats you use most. Open **Bots and inbox** for their settings and pending items. **Memory** shows notes written from that chat and **Schedules** shows its automations. Each chat starts with rules off.
+Choose **Pin as bot** and open **Bots and inbox**. Review its memory and schedules, set a purpose and enable rules when ready. **Focus mode** keeps replies short. **Visual replies** works with BB’s optional Generative UI plugin. A signed inbox can receive ticket IDs without starting a turn.
 
-Tap the phone to talk to a bot in its existing chat. BB transcribes your voice. Review each message before sending, or turn on **Hands-free** to send after a pause and hear replies through a local device voice.
+Tap the phone to talk in the existing chat. Review BB’s transcription or choose **Hands-free** to send after a pause and hear replies in a local voice.
 
-Choose **Call me when done** to leave a bot working. Answer in BB, read a missed reply in **Voicemail**, or jump straight to the original message.
+Choose **Call me when done** to leave a bot working. Answer in BB or read the reply in **Voicemail**. Test phone notifications under **Settings → Plugins → Superpowers → Bot callbacks**.
 
-Pinned bots have call and brief shortcuts above the composer. Check phone registration under **Settings → Plugins → Superpowers → Bot callbacks** and send a test to your enabled devices.
+## Keep working in the same chat
 
-Turn on **Focus mode** for short, actionable replies. **Visual replies** works with BB’s optional **Generative UI** plugin. Connect an optional signed **Inbox** to receive ticket IDs without starting a turn. Check **User servers** in MCP connections to see how each provider is configured.
-
-## Make a result useful
-
-**Chat tools** includes files, mentions, dictation, briefs, activity and MCP connections. Choose **Draft interactive view** from a reply or filter results in chat. Open supported MCP apps from public BB connections or self-contained replies. Review each tool request. Private connections stay in the original client.
-
-## Review media and browse full width
-
-Circle a detail with the red **Pen** on a screenshot or paused video. **Add to chat** adds timestamps and positions to your draft. Choose **Attach drawing** to include the marked frames. On desktop, BB Browser opens across the chat area. **Back to chat** keeps the page ready for another look.
-
-## Tell similar threads apart
-
-Type `@` in BB’s composer. Provider and pin badges distinguish two chats with the same title. Existing references show when a chat is archived. Badge text stays out of your prompt.
-
-On a phone, use the header count to switch children or the composer to search messages and reopen panel tabs. Scroll up to load older messages while following a live reply.
-
-## Keep both histories
-
-When BB starts a thread with another provider, Superpowers groups a recognized handoff into one sidebar row. Open **Sessions** to visit either history. By default, names and pins stay put. **Replace** lets the new chat take the earlier title and pin position.
+- Use **+ → Inline brief** for a catch-up, a comparison or an evidence review. Check the draft before sending.
+- Open **Chat tools** for files, message search, mentions, dictation and MCP connections. Review each request from a supported MCP app. Private connections stay in the original client.
+- In BB Browser, use **Back to chat** to leave a full-width page ready for another look.
+- Type `@` to distinguish chats by provider and pin. Existing mentions flag archived chats.
+- Open **Sessions** to visit either history after a provider handoff. Names and pins stay put by default. **Replace** gives the new chat the earlier title and pin position.
 
 ## Get started
 
-Use BB 0.52.0 or later. In **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**. In the plugin settings, enable **Expandable sub-agents**.
+Use BB 0.52.0 or later. In **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**. Enable **Expandable sub-agents** in plugin settings. Set row sizes under **This device** and text size with BB’s **UI Scale**.
 
 Archive review requires BB’s **Automations** plugin to check schedules. Confirm you saved the work before archiving. BB’s retention rules apply. Superpowers needs no additional account, API key or paid service.
 

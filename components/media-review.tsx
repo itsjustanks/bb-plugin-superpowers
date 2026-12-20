@@ -13,6 +13,8 @@ import {
 } from "@/lib/media-review";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { ReviewStage } from "./review-stage";
+import { ReviewComparison } from "./review-comparison";
+import type { ReviewBook } from "@/hooks/use-review-book";
 import { useDrawerKeyboardInset } from "./ui/responsive-overlay";
 import { Icon } from "./ui/icon";
 
@@ -23,14 +25,16 @@ type Props = {
   url: string;
   start: number;
   notes: Notes;
+  book?: ReviewBook;
+  onPin?: () => Promise<string>;
   stale: boolean;
   onChange: (notes: Notes) => void;
-  onAdd?: (at: number, notes: Notes, attachment?: ComposerAttachment) => void;
+  onAdd?: (at: number, notes: Notes, attachment?: ComposerAttachment, comparing?: boolean) => void;
   attachmentOwner?: () => DraftOwner | undefined;
   onClose: (at: number) => void;
 };
 
-export function ReviewDialog({ target, title, picker, url, start, notes, stale, onChange, onClose, onAdd, attachmentOwner }: Props) {
+export function ReviewDialog({ target, title, picker, url, start, notes, book, stale, onChange, onClose, onAdd, onPin, attachmentOwner }: Props) {
   const scope = usePortalScopeProps();
   const { draft, saved } = notes;
   const video = target.kind === "video";
@@ -42,6 +46,8 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
   const [pen, choosePen] = useState(hasInk(draft));
   const [expanded, expand] = useState(false);
   const [showNotes, show] = useState(false);
+  const [comparing, compare] = useState(false);
+  const mode = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const attachmentHint = useId();
   const [undone, setUndone] = useState<{ stroke: Stroke; at: number | null }[]>([]);
@@ -72,6 +78,23 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
   });
   const currentTime = () => player.current?.readyState ? Math.round(player.current.currentTime * 1000) : at;
   const pause = () => { player.current?.pause(); return currentTime(); };
+  function switchMode(next: boolean) {
+    pause();
+    book?.flush();
+    compare(next);
+    mode.current?.focus({ preventScroll: true });
+  }
+  function clearReview() {
+    if (!book?.clear()) return;
+    select(0);
+    setUndone([]);
+    show(false);
+    choosePen(false);
+    setInclude(false);
+    copied("");
+    share.clear();
+    switchMode(false);
+  }
   const seek = (ms: number) => {
     const v = player.current;
     if (!v || !Number.isFinite(v.duration)) return;
@@ -152,14 +175,15 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
     <Dialog.Portal>
       <Dialog.Overlay {...scope} className="sp-review-shade" />
       <Dialog.Content ref={dialog} {...scope} className="sp-review" onCloseAutoFocus={e => e.preventDefault()}
-        data-expanded={expanded} data-comments={showNotes && !!saved.length}
+        data-expanded={!comparing && expanded} data-comments={showNotes && !!saved.length}
         onEscapeKeyDown={e => {
-          if (e.target instanceof Element && e.target.matches(".sp-review-time input")) e.preventDefault();
+          if (comparing) { e.preventDefault(); switchMode(false); }
+          else if (e.target instanceof Element && e.target.matches(".sp-review-time input")) e.preventDefault();
           else if (expanded) { e.preventDefault(); expand(false); }
         }}
         onKeyDown={e => {
           e.stopPropagation();
-          if (share.pending || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" ||
+          if (comparing || share.pending || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" ||
               (e.target instanceof Element && e.target.matches("textarea, input, select"))) return;
           e.preventDefault();
           if (!away) e.shiftKey ? redo() : undo();
@@ -167,18 +191,33 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
         <header className="sp-review-head">
           <Icon name="Edit" className="size-4" />
           <Dialog.Title title={target.path}>{filename}</Dialog.Title>
-          {picker && <div inert={share.pending}>{picker}</div>}
-          <Dialog.Description>{pen ? "Draw on the frame · Undo one stroke at a time" :
+          {!comparing && picker && <div inert={share.pending}>{picker}</div>}
+          <Dialog.Description>{comparing ? "Review the open edits against this revision" : pen ? "Draw on the frame · Undo one stroke at a time" :
             "Tap to pin · Drag to mark an area"}</Dialog.Description>
-          {!!saved.length && <button type="button" className="sp-review-comments-toggle" aria-expanded={showNotes} aria-label={"Notes (" + saved.length + ")"}
+          {book && <button type="button" ref={mode} className="sp-review-mode" disabled={share.pending}
+            onClick={() => switchMode(!comparing)}>{comparing ? "Annotate" : "Compare"}</button>}
+          {!comparing && !!saved.length && <button type="button" className="sp-review-comments-toggle" aria-expanded={showNotes} aria-label={"Notes (" + saved.length + ")"}
             aria-controls={listId} disabled={share.pending} onClick={() => show(!showNotes)}>
             <Icon name="MessageSquare" className="size-4" /><span>Notes</span>{saved.length}
           </button>}
-          <Dialog.Close type="button" aria-label="Close review" title="Close review · Keep notes in this tab">
+          <Dialog.Close type="button" aria-label="Close review" title={book ? "Close review · Keep notes on this device" : "Close review · Keep notes in this tab"}>
             <Icon name="X" className="size-4" />
           </Dialog.Close>
         </header>
-        <div className="sp-review-body" inert={share.pending} aria-busy={share.pending}>
+        {book && book.status !== "saved" && <p role="alert" className="sp-review-failure">{book.status === "conflict"
+          ? "Saved notes changed elsewhere. Copy these edits before reopening."
+          : "Device storage unavailable. Copy your edits before leaving."}</p>}
+        {stale && comparing && <p className="sp-review-failure" role="alert">
+          The preview or chat changed. Copy your edits or reopen the revision.
+        </p>}
+        {book && comparing && <ReviewComparison book={book} url={url} target={target} onPin={stale ? undefined : onPin}
+          onClear={saved.length || modified || book.pairs.length ? clearReview : undefined}
+          onAdd={!stale && onAdd ? edits => {
+            if (sending.current) return;
+            sending.current = true;
+            onAdd(pause(), { ...emptyNotes(), saved: edits }, undefined, true);
+          } : undefined} />}
+        <div className="sp-review-body" hidden={comparing} inert={share.pending || comparing} aria-busy={share.pending}>
           <ReviewStage {...{ video, player, filename, url, at, draft, saved, highlight }} start={initial}
             pen={pen} onStroke={draw} blocked={full || away || atLimit || share.pending}
             onTick={tick} onSeek={seek} onMark={mark => {
@@ -240,7 +279,7 @@ export function ReviewDialog({ target, title, picker, url, start, notes, stale, 
                 </li>)}
               </ol>}
             <div className="sp-review-edit">
-              {full ? <p>Up to {maxNotes} comments per review. Add these to chat to start another.</p> : <>
+              {full ? <p>Up to {maxNotes} comments per review. Delete a comment to add another.</p> : <>
                 <div className="sp-review-caption" data-modified={modified || pen}>
                   {video && <button type="button" className="sp-review-stamp" title="Jump to comment time"
                     onClick={() => seek(draftTime)}>{timecode(draftTime)}</button>}

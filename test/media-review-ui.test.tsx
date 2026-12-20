@@ -359,3 +359,162 @@ it("does not add a late image upload after closing a chat image review", async (
   act(() => { void view.action()!.run({} as never); });
   expect((screen.getByRole("checkbox", { name: "Attach drawing" }) as HTMLInputElement).checked).toBe(false);
 });
+
+it("wipes chat images, retains fixed decisions and appends only the open comments to the revision", () => {
+  const view = mount("thr_revisions");
+  const menu = view.action()!;
+  const open = () => act(() => { void menu.run({} as never); });
+  const choose = (index: string) => fireEvent.change(screen.getByLabelText("Choose image"), { target: { value: index } });
+  open();
+  click("Compare");
+  expect(screen.getByText("Compare two versions")).toBeTruthy();
+  click("Annotate");
+  edit("Move the badge");
+  click("Add comment");
+  edit("Tighten spacing");
+  click("Add comment");
+  choose("1");
+  edit("Separate unsaved revision note");
+  click("Compare");
+  const slider = screen.getByRole("slider", { name: "Compare original and revision" });
+  expect(slider.getAttribute("aria-valuetext")).toBe("50% original");
+  click("Original");
+  expect(slider.getAttribute("aria-valuetext")).toBe("100% original");
+  fireEvent.change(slider, { target: { value: "36" } });
+  expect(document.querySelector<HTMLElement>(".sp-cut-origin")?.style.clipPath).toContain("64%");
+  click("Mark fixed 1");
+  expect(screen.getByText("1 open · 1 fixed")).toBeTruthy();
+  click("Close review");
+  open();
+  choose("1");
+  expect((screen.getByLabelText("Edit request") as HTMLTextAreaElement).value).toBe("Separate unsaved revision note");
+  click("Compare");
+  click("Reopen comment 1");
+  click("Mark fixed 2");
+  click("Add open to chat");
+  expect(view.composer.text).toContain("Image 2 in @thread:thr_revisions#msg=25");
+  expect(view.composer.text).toContain("Move the badge");
+  expect(view.composer.text).not.toMatch(/Tighten|Separate|signature/);
+  expect(view.composer.attachmentCount).toBe(1);
+  expect(view.composer.submits).toEqual([]);
+  open();
+  expect(screen.getByRole("list", { name: "Saved comments" }).children).toHaveLength(2);
+  choose("1");
+  expect((screen.getByLabelText("Edit request") as HTMLTextAreaElement).value).toBe("Separate unsaved revision note");
+  click("Compare");
+  click("Clear review…");
+  click("Clear this review");
+  expect((screen.getByLabelText("Edit request") as HTMLTextAreaElement).value).toBe("");
+  choose("0");
+  expect(screen.getByRole("list", { name: "Saved comments" }).children).toHaveLength(2);
+});
+
+it("shifts an entire cut, flags a trim and accepts one replacement time without changing original notes", async () => {
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  function metadata(el: HTMLVideoElement, duration: number) {
+    Object.defineProperties(el, { videoHeight: { value: 540 }, videoWidth: { value: 960 },
+      duration: { value: duration }, readyState: { value: 4 } });
+    fireEvent.loadedMetadata(el);
+  }
+  const original = mount("thr_clips", "cuts/rough.mp4");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const player = screen.getByRole("dialog").querySelector("video")!;
+  metadata(player, 24);
+  player.currentTime = 3;
+  edit("Fix type");
+  click("Add comment");
+  player.currentTime = 8;
+  edit("Move title");
+  click("Add comment");
+  click("Close review");
+  original.unmount();
+  const view = mount("thr_clips", "cuts/second.mp4");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  click("Compare");
+  const current = screen.getByLabelText("Revision", { selector: "video" }) as HTMLVideoElement;
+  const prior = screen.getByLabelText("Original", { selector: "video" }) as HTMLVideoElement;
+  metadata(current, 6);
+  metadata(prior, 24);
+  expect(prior.currentTime).toBe(3);
+  const field = screen.getByLabelText("Revision time");
+  fireEvent.change(field, { target: { value: "2" } });
+  expect(current.currentTime).toBe(2);
+  click("Align all");
+  expect(screen.queryByRole("button", { name: "Add open to chat" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Move title/ }));
+  expect(prior.currentTime).toBe(8);
+  fireEvent.change(field, { target: { value: "15.1" } });
+  expect((screen.getByRole("button", { name: "Just this note" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(field, { target: { value: "5.65" } });
+  click("Just this note");
+  click("Add open to chat");
+  expect(view.composer.text).toContain("cuts/second.mp4");
+  expect(view.composer.text).toContain("[00:02.000] Fix type");
+  expect(view.composer.text).toContain("[00:05.650] Move title");
+  expect(view.composer.text).not.toMatch(/rough|signature/);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("restores a saved review after remount and blocks comparison if its source changed elsewhere", async () => {
+  const original = mount("thr_remount", "a.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  edit("Use the new logo");
+  click("Add comment");
+  click("Close review");
+  original.unmount();
+  const again = mount("thr_remount", "a.png");
+  expect(await screen.findByRole("button", { name: "Review (1)" })).toBeTruthy();
+  again.unmount();
+  const view = mount("thr_remount", "b.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  click("Compare");
+  const old = Object.keys(localStorage).find(k => k.includes("thr_remount") && k.includes("a.png"))!;
+  localStorage.removeItem(old);
+  click("Add open to chat");
+  expect(screen.getByRole("alert").textContent).toContain("original changed");
+  expect(view.composer.text).toBe("Preserve me");
+});
+
+it("refuses to append stale open edits after the revision was fixed in another tab", async () => {
+  const source = mount("thr_fixes", "original.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  edit("Remove the border");
+  click("Add comment");
+  click("Close review");
+  source.unmount();
+  const revised = mount("thr_fixes", "revised.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  click("Compare");
+  click("Mark fixed 1");
+  const key = Object.keys(localStorage).find(k => k.includes("thr_fixes") && k.includes("revised.png"))!;
+  const fixed = localStorage.getItem(key)!;
+  click("Reopen comment 1");
+  localStorage.setItem(key, fixed);
+  click("Add open to chat");
+  expect(screen.getByRole("alert").textContent).toContain("changed elsewhere");
+  expect(localStorage.getItem(key)).toBe(fixed);
+  expect(revised.composer.text).toBe("Preserve me");
+  expect(revised.close).not.toHaveBeenCalled();
+});
+
+it.each([true,false])("checks the exact preview capability after BB remounts the folded pane (same URL %s)", async same => {
+  const view = mount(same ? "thr_fold" : "thr_replaced", "a.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  edit("Keep the note");
+  click("Add comment");
+  const old = view.container.querySelector("img")!;
+  const replacement = old.cloneNode() as HTMLImageElement;
+  if (!same) replacement.src = "/different.png";
+  old.replaceWith(replacement);
+  click("Add to chat");
+  if (same) {
+    expect(view.composer.text).toContain("Keep the note");
+    expect(view.close).toHaveBeenCalledOnce();
+  } else {
+    expect(view.composer.text).toBe("Preserve me");
+    expect(view.close).not.toHaveBeenCalled();
+    click("Compare");
+    expect(screen.getByRole("alert").textContent).toContain("preview or chat changed");
+  }
+  expect(view.composer.submits).toEqual([]);
+});

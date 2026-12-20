@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- Reopen a saved media review, wipe between two images or video cuts, and adjust timing for one comment or the whole cut. Mark fixes for each revision and add only open edits to your draft. Reviews stay on the current device.
+- Expand a child’s branch details in Thread context or the header’s child picker. See local changes alongside the matching GitHub pull request, checks and review. Archive rules stay the same.
+- Pin a settled message or a file to its chat. Open, rename or unpin it in Thread context or Chat tools. Pins store references, so the sidebar stays clear and files stay in place.
+- Fix browsing files before entering a search term in Chat tools.
+
 ## 0.15.0
 
 - Draw in red on images and paused video frames. Undo or redo individual strokes, pinch to zoom and pan, or expand the media for precision. Saved drawings stay with their original frame.

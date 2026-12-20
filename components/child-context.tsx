@@ -116,16 +116,16 @@ function ChildRow({ row, parentEnvironment, i18n, now, open }: {
   const { hasUnsubmittedDraft } = useSidebarThreadDraft(row.id);
   const rowStatus = useSidebarThreadRowStatus(row.id);
   const { indicator } = resolveStatus({ thread: row, hiddenThreads: [], hasUnsubmittedDraft, rowStatus });
-  return <CardRow
+  return <ChildCheckout row={row} parentEnvironment={parentEnvironment}>{badge => <CardRow
     leading={indicator === "none" && !rowStatus ? <Icon name="ChildThread" aria-hidden />
       : <StatusGlyph indicator={indicator} rowStatus={rowStatus} size="compact" />}
     label={<span className="sp-context-child">
       <span className="truncate"><Title title={row.displayTitle} /></span>
-      <ChildCheckout row={row} parentEnvironment={parentEnvironment} />
+      {badge}
     </span>}
     title={row.displayTitle}
     trailing={<time title={new Date(row.updatedAt).toLocaleString()}>{shortChatTime(row.updatedAt, now, i18n)}</time>}
     onClick={() => { beforeOpen(row); navigate.toThread(row.id); }}
     action={<ChildArchiveAction row={row} onClick={event => open(event.currentTarget)} />}
-  />;
+  />}</ChildCheckout>;
 }

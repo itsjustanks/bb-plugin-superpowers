@@ -84,7 +84,7 @@ describe("Preview scope", () => {
     }
     expect(matchesOwner({ ...target, source: { ...source, kind: "thread-storage", threadId: null } }, owner)).toBe(false);
     const key = mediaKey(target, owner);
-    expect(mediaKey({ ...target, tab: "tab-2" }, owner)).not.toBe(key);
+    expect(mediaKey({ ...target, tab: "another-preview" }, owner)).not.toBe(key);
     expect(mediaKey({ ...target, path: "assets/test.mp4" }, owner)).not.toBe(key);
     expect(mediaKey(target, { ...owner, key: "another draft" })).not.toBe(key);
   });

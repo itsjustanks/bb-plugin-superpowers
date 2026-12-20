@@ -10,6 +10,7 @@ import "./review.css";
 import { BrowserTools } from "./components/browser-tools";
 import { MediaInPanel, MediaOpener } from "./components/media-opener";
 import { imageReview } from "./components/message-images";
+import { OutputSection, pinOutput } from "./components/pinned-outputs";
 import { reviewExtensions } from "./lib/media-review";
 import { interactiveReply } from "./lib/interactive-reply";
 import { ResultFence } from "./components/mcp-results";
@@ -47,6 +48,7 @@ export default definePluginApp((app) => {
   });
   app.slots.messageAction?.(interactiveReply);
   app.slots.messageAction?.(imageReview);
+  app.slots.messageAction?.(pinOutput);
   app.slots.messageDirective?.({ id:"mcp-app", component:AppDirective });
   app.slots.experimental_codeFenceRenderer?.({
     id:"mcp-apps", languages:["mcp-app","mcp-ui"], component:AppFence,
@@ -116,6 +118,11 @@ export default definePluginApp((app) => {
     id: "tasks", title: "Tasks",
     group: sectionGroups.related, order: 20,
     card: { section: ChatTasksSection },
+  });
+  app.slots.experimental_threadContextItem?.({
+    id: "pinned-outputs", title: "Pinned outputs",
+    group: sectionGroups.related, order: 30,
+    card: { section: OutputSection },
   });
   app.slots.experimental_threadHeaderRow({
     id: "since-visit",

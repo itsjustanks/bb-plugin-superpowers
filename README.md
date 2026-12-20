@@ -98,7 +98,13 @@ Open an MP4 from chat and select **Annotate**. Pause on a frame, circle a captio
 
 **Add to chat** puts the timecodes, positions and comments in your existing draft. Select **Attach drawing** to include a JPEG of the marked frames. You decide when to send it.
 
+**Got another cut?** Keep both files. Open the new one in the same chat, choose **Compare** and drag the divider. If the editor trimmed the intro, line up one comment and choose **Align all**. Mark the changes you like **Fixed**, then choose **Add open to chat**. Only the remaining edits go into the draft, with their new times. [Compare revisions](docs/guide.md#compare-revisions)
+
 For a screenshot, use **Annotate** in the file preview or **Annotate image** in a message’s menu. [Supported previews and shortcuts](docs/guide.md#media-review)
+
+## Keep the final cut handy
+
+Choose **Pin output** on the reply that records a decision, or pin the file in **Chat tools → Files**. Open **Pinned outputs** in Thread context or Chat tools to jump back to the exact message or preview the file. Rename it “Approved cut” without changing the filename. [What a pin saves](docs/guide.md#pinned-outputs)
 
 ## Give Browser the chat area
 
@@ -136,6 +142,8 @@ Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or
 
 **Check the branch before archiving.** Open **Thread context → Child threads** to see which children share the parent’s checkout, which branches are merged, and which still have edits. Hover over a row or focus it with the keyboard to reveal **Review for archive**. On a phone, tap the child count in the header.
 
+Expand a child’s change count or PR number to see the branch, file totals, CI checks and review. The local merge check and GitHub status can differ. Neither confirms a deployment.
+
 The review checks the selected chat again before you archive it. If BB could remove a worktree, it shows the branch, target and local commit. The plugin never merges code or removes files itself. Review requires BB’s **Automations** plugin to check schedules. [See the checklist and retention rules](docs/guide.md#archive-review)
 
 ## Talk to your bot
@@ -152,7 +160,7 @@ For a conversation without tapping Send, turn on **Hands-free** for that call. A
 
 ## What stays in BB
 
-Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches. BB owns the histories, pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
+Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches and media review notes. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
 The screenshots use fictional chats and services in a BB test window. The MCP app example uses the official MCP Apps client.
 
