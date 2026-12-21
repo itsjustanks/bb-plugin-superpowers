@@ -35,6 +35,12 @@ export const SETTINGS = {
     description: "Ask ordinary top-level chats to share a checklist for multi-step work, including when the provider has no plan tool. Takes effect on a fresh session.",
     default: false,
   },
+  mediaStudioSkill: {
+    type: "boolean",
+    label: "Media Studio skill",
+    description: "Offer editing, annotation and rendering guidance in top-level chats and bots. Agents can read it when needed. Changes apply on the next provider session.",
+    default: true,
+  },
   groupProviderSwitches: {
     type: "boolean",
     label: "Keep provider switches together",

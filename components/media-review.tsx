@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { ComposerAttachment } from "@get-bb/plugin-sdk/app";
 import type { DraftOwner } from "@/lib/composer-action";
@@ -23,6 +23,7 @@ import { useDrawerKeyboardInset } from "./ui/responsive-overlay";
 import { Icon } from "./ui/icon";
 
 type Props = {
+  dialogRef?: RefObject<HTMLDivElement | null>;
   target: Pick<ReviewTarget, "path" | "kind">;
   title?: string;
   picker?: ReactNode;
@@ -38,7 +39,7 @@ type Props = {
   onClose: (at: number) => void;
 };
 
-export function ReviewDialog({ target, title, picker, url, start, notes, book, stale, onChange, onClose, onAdd, onPin, attachmentOwner }: Props) {
+export function ReviewDialog({ target, title, picker, url, start, notes, book, stale, onChange, onClose, onAdd, onPin, attachmentOwner, dialogRef }: Props) {
   const scope = usePortalScopeProps();
   const { draft, saved } = notes;
   const video = target.kind === "video";
@@ -71,7 +72,8 @@ export function ReviewDialog({ target, title, picker, url, start, notes, book, s
   const player = useRef<HTMLVideoElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const focusEditor = useRef(false);
-  const dialog = useRef<HTMLDivElement>(null);
+  const localDialog = useRef<HTMLDivElement>(null);
+  const dialog = dialogRef ?? localDialog;
   useDrawerKeyboardInset(dialog, true);
   const list = useRef<HTMLOListElement>(null);
   const sending = useRef(false);

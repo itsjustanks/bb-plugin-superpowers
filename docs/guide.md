@@ -233,6 +233,8 @@ Playback depends on BB and your browser’s codec support. MP4, WebM, MOV, M4V, 
 
 Choose **Annotate → Studio** on a video or image. **Comments** brings the editor back with your unfinished note intact. Escape also returns to comments.
 
+You can switch between desktop and phone widths during a chat review. The same player, playhead, unfinished note and Studio controls stay open as BB changes the panel into a drawer. If the selected file, preview or draft changes, use **Copy review** to keep the feedback.
+
 - **Caption** previews one title of up to 240 characters. Pick a local font, a palette or custom colour, and a backdrop. Choose one of nine anchors, drag on the preview or focus the frame and use the arrow keys. Shift moves farther. **Add as comment** records the text, centre, size, opacity and styling at the playhead. It takes a snapshot of the suggestion. You can keep experimenting without changing the note.
 - **Motion** is available on video. Set a first keyframe, seek and move the title. After the first key, changes to position, size and opacity set or update a key at the playhead. Choose **Linear**, **Ease in & out** or **Hold** and press Play. The timeline switches to mint diamonds in Motion. Tap one to revisit a key or use the list to edit or remove it. A caption supports up to 64 keys.
 - **Layers** shows and hides the caption, red pen, comment markers and a safe area inset 10% from each edge. Use **All markup** to check the underlying frame and restore your choices. Layer visibility affects the preview and marked PNG. The draft attachment option always uses the open pen drawings.
@@ -241,6 +243,14 @@ Choose **Annotate → Studio** on a video or image. **Comments** brings the edit
 **Frame rate** starts at 30 fps until playback provides an estimate. Select a known rate in **Motion** for more precise steps. Variable-rate footage and browser seeking can affect which frame appears.
 
 In **Export → My presets**, save up to eight named looks on this device. Each stores styling, size, opacity, layer switches and PNG options. Applying a preset keeps the current caption text, position and keyframes. Animated size and opacity keep their keyed values. Delete presets individually in **My presets**. They are shared across reviews on the same BB site and browser profile.
+
+### Ask an agent to make the edit
+
+Send the review with the source and the outcome you want. For example, “Keep the opening reaction. Bring in the chapter label after the speaker pauses, then export a new MP4 and check the marked frames.” The [Media Studio skill](../skills/media-studio/SKILL.md) gives the agent a workflow for reading sent notes, preserving the original and checking the new cut. The agent cannot read unsent notes or drawings on your device.
+
+**Settings → Plugins → Superpowers → Media Studio skill** is on by default. Superpowers offers one skill description to eligible top-level chats and bots, including untitled chats. A clear media title such as “Video editing” also gets a short reminder. The agent decides when to read the skill. You can request it by name. Child chats and forks do not inherit it from Superpowers. An existing provider session may need to start again to pick up a change.
+
+The skill points to [shot and motion direction](../skills/media-studio/references/direction.md) and [rendering and cleanup](../skills/media-studio/references/production.md) as needed. It adds no renderer, downloads no tools and starts no workers. Movie exports use the tools available in your environment. Temporary workers require authorization and verified cleanup. The viewer's own **Export** still saves PNG frames.
 
 ### Compare revisions
 

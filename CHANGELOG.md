@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Keep a chat's media review open across desktop and mobile layouts. Preserve the player, playhead, annotations and unsent caption. Check the selected tab and original preview before adding feedback to a draft.
+- Offer a contextual Media Studio skill for shot direction, editing, annotations, HyperFrames, FFmpeg, render checks and temporary worker cleanup. Turn it off in Superpowers settings.
+
 ## 0.17.0
 
 - Step through a video one frame at a time, jump to a comment marker or loop a short section around an edit. Auto estimates the frame rate during playback. Choose a rate in **Studio → Motion** to override it.

@@ -2,6 +2,7 @@ import type {
   ComposerAttachment, ExperimentalPanelTabs, PluginComposerApi, PluginFileOpenerSource,
 } from "@get-bb/plugin-sdk/app";
 import { ownsDraft, type DraftOwner } from "./composer-action";
+import { retainedPreviewMatches, type RetainedPreview } from "./media-preview";
 import { hasInk, inkBounds, type Stroke } from "./review-ink";
 import type { Studio } from "./review-studio";
 
@@ -39,8 +40,9 @@ function validSource(source: unknown): source is PluginFileOpenerSource {
     (s.experimental_hostId === undefined || typeof s.experimental_hostId === "string");
 }
 
-export function selectedMedia(state: ExperimentalPanelTabs): ReviewTarget | undefined {
-  const tab = state.open && state.tabs.find(t => t.key === state.selectedKey);
+export function selectedMedia(state: ExperimentalPanelTabs, held?: RetainedPreview): ReviewTarget | undefined {
+  if (!state.open && (!held || !retainedPreviewMatches(held))) return;
+  const tab = state.tabs.find(t => t.key === state.selectedKey);
   if (!tab) return;
   const detail = tab.detail;
   if (detail.kind === "file") {
@@ -194,8 +196,8 @@ export function appendMarkedReview(composer: PluginComposerApi, owner: DraftOwne
 }
 
 export function addReview(composer: PluginComposerApi, owner: DraftOwner,
-  target: ReviewTarget, tabs: ExperimentalPanelTabs, notes: Note[], attachment?: ComposerAttachment) {
-  const current = selectedMedia(tabs);
+  target: ReviewTarget, tabs: ExperimentalPanelTabs, notes: Note[], attachment?: ComposerAttachment, held?: RetainedPreview) {
+  const current = selectedMedia(tabs, held);
   if (!current || !notes.length || mediaKey(current) !== mediaKey(target) ||
       !matchesOwner(target, owner) || !ownsDraft(composer, owner) || composer.isSubmitting) return false;
   const gap = !composer.text || composer.text.endsWith("\n\n") ? "" : composer.text.endsWith("\n") ? "\n" : "\n\n";

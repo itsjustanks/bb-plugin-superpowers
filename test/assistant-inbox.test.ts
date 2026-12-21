@@ -32,7 +32,7 @@ async function boot(reuse?: { dir: string; rows: [string, unknown][] }, pins=[pr
   const rows = [primary,second].map(id => thread({id, projectId:project, providerId:"codex",
     visibility:"visible", parentThreadId:null, lifecycleOwnerThreadId:null, sourceThreadId:null, originKind:null}));
   const { bb, harness: h } = createFakePluginHost({
-    pluginId:"superpowers", settings:{assistantThreadId:pins},
+    pluginId:"superpowers", agentSkillIds:["media-studio"], settings:{assistantThreadId:pins},
     sdk:{ threads: { list: (async () => rows) as never } },
   });
   finish.push(async () => { await h.dispose(); });

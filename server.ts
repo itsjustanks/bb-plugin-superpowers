@@ -183,10 +183,12 @@ export default function plugin(bb: BbPluginApi) {
   }
   let suggestViews: boolean | undefined;
   let suggestPlans: boolean | undefined;
+  let offerMediaStudio: boolean | undefined;
   const currentPins = async () => inboxIds((await settings.get()).assistantThreadId);
   const assistants = createAssistantStore(
     bb, currentPins, () => suggestViews === true,
     () => suggestPlans === true,
+    () => offerMediaStudio === true,
   );
   const loadProfile = async (threadId: string): Promise<AssistantState> => {
     const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
@@ -200,6 +202,7 @@ export default function plugin(bb: BbPluginApi) {
   settings.onChange((next, prev) => {
     suggestViews = next.preferMcpViews === true;
     suggestPlans = next.suggestTaskPlans === true;
+    offerMediaStudio = next.mediaStudioSkill === true;
     if (next.assistantThreadId !== prev.assistantThreadId) {
       const ids = inboxIds(next.assistantThreadId);
       assistants.syncInboxPins(ids);
@@ -314,6 +317,7 @@ export default function plugin(bb: BbPluginApi) {
   const preferences = bb.agents && settings.get().then(values => {
     suggestViews ??= values.preferMcpViews === true;
     suggestPlans ??= values.suggestTaskPlans === true;
-  }).catch(() => { suggestViews ??= false; suggestPlans ??= false; });
+    offerMediaStudio ??= values.mediaStudioSkill === true;
+  }).catch(() => { suggestViews ??= false; suggestPlans ??= false; offerMediaStudio ??= false; });
   return Promise.all([assistants.ready, callbacks.ready, preferences]).then(() => undefined);
 }

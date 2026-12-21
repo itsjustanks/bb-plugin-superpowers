@@ -100,6 +100,8 @@ Open an MP4 from chat and select **Annotate**. Step to the frame, circle a capti
 
 **Add to chat** puts open comments, timecodes and positions in your existing draft. Select **Attach drawing** to include a JPEG of the pen marks. You decide when to send it.
 
+**Hand the cut to your agent.** Send the review with a request like “Apply these notes to a new cut. Keep the original and show me where each change landed.” The bundled [Media Studio skill](skills/media-studio/SKILL.md) guides the agent through shot selection, typography, motion, audio and render checks. It works with your existing production tools, including HyperFrames and FFmpeg when available.
+
 **Got another cut?** Keep both files. Open the new one in the same chat, choose **Compare** and drag the divider. If the editor trimmed the intro, line up one comment and choose **Align all**. Mark the changes you like **Fixed**, then choose **Add open to chat**. Only the remaining edits go into the draft, with their new times. [Compare revisions](docs/guide.md#compare-revisions)
 
 For a screenshot, use **Annotate** in the file preview or **Annotate image** in a message’s menu. [Supported previews and shortcuts](docs/guide.md#media-review)

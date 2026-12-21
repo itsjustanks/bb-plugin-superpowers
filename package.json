@@ -80,7 +80,7 @@
     },
     "server": "./server.ts",
     "app": "./app.tsx",
-    "skills": []
+    "skills": ["skills"]
   },
   "files": [
     "dist/server.js",
@@ -89,6 +89,7 @@
     "dist/app.meta.json",
     "dist/app.css",
     "assets/",
+    "skills/",
     "README.md",
     "docs/guide.md",
     "PLUGIN_OVERVIEW.md",
