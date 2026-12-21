@@ -5,7 +5,7 @@ import {
   useComposer, useSdk, type ComposerAttachment, type PluginFileOpenerProps,
 } from "@get-bb/plugin-sdk/app";
 import {
-  addReview, emptyNotes, matchesOwner, mediaKey, mediaKind, selectedMedia, sourceKey,
+  addReview, emptyNotes, matchesOwner, mediaKey, mediaKind, openComments, selectedMedia, sourceKey,
   type Notes, type ReviewTarget,
 } from "@/lib/media-review";
 import { findPreview, observePreview, previewUrl, type Preview } from "@/lib/media-preview";
@@ -121,7 +121,7 @@ function ReviewEntry({ target, owner, Original, reviewKey }: Omit<BoundProps, "t
   function append(at: number, pending: Notes, attachment?: ComposerAttachment, comparing?: boolean) {
     try {
       if (owner && currentPreview() &&
-          addReview(composer, owner, target, panel.getTabs(), pending.saved, attachment)) {
+          addReview(composer, owner, target, panel.getTabs(), openComments(pending), attachment)) {
         if (!comparing && book) change(pending);
         finish(at, true);
         return;

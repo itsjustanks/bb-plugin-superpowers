@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.17.0
+
+- Step through a video one frame at a time, jump to a comment marker or loop a short section around an edit. Auto estimates the frame rate during playback. Choose a rate in **Studio → Motion** to override it.
+- Try a caption on an image or video. Choose a palette, typeface and position, then drag it into place. Keyframes can animate position, size and opacity. **Add as comment** captures the suggestion at the current time.
+- Toggle the red pen, markers, caption and 10% safe area independently. Download a clean or marked PNG and reuse a look with a local preset. All the new controls live inside **Annotate**.
+- Mark comments fixed on the current cut and reopen them later. Copying notes and adding feedback to chat now include only open edits. Revision comparisons keep their own decisions.
+
 ## 0.16.0
 
 - Reopen a saved media review, wipe between two images or video cuts, and adjust timing for one comment or the whole cut. Mark fixes for each revision and add only open edits to your draft. Reviews stay on the current device.

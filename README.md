@@ -94,9 +94,11 @@ BB can keep authenticated results and native tool events inside a provider. Supe
 
 ## Review a cut or a screenshot
 
-Open an MP4 from chat and select **Annotate**. Pause on a frame, circle a caption with the red **Pen** and write “Move this above the controls.” On a phone, expand the frame and pinch to zoom. Tap **Notes** to revisit an edit.
+Open an MP4 from chat and select **Annotate**. Step to the frame, circle a caption with the red **Pen** and write “Move this above the controls.” Select a comment marker and press **Loop** to replay the edit. On a phone, expand the frame and pinch to zoom.
 
-**Add to chat** puts the timecodes, positions and comments in your existing draft. Select **Attach drawing** to include a JPEG of the marked frames. You decide when to send it.
+**Show exactly where the caption should go.** Open **Studio** in the viewer, choose a colour and font, then drag the caption inside the safe area. Set two keyframes to preview a move. **Add as comment** records the position and style at the playhead. **Export** downloads a clean or marked PNG. Save a preset to reuse the look on the next cut. [Media Studio guide](docs/guide.md#media-studio)
+
+**Add to chat** puts open comments, timecodes and positions in your existing draft. Select **Attach drawing** to include a JPEG of the pen marks. You decide when to send it.
 
 **Got another cut?** Keep both files. Open the new one in the same chat, choose **Compare** and drag the divider. If the editor trimmed the intro, line up one comment and choose **Align all**. Mark the changes you like **Fixed**, then choose **Add open to chat**. Only the remaining edits go into the draft, with their new times. [Compare revisions](docs/guide.md#compare-revisions)
 
@@ -160,7 +162,7 @@ For a conversation without tapping Send, turn on **Hands-free** for that call. A
 
 ## What stays in BB
 
-Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches and media review notes. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
+Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches, media reviews and Studio presets. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
 The screenshots use fictional chats and services in a BB test window. The MCP app example uses the official MCP Apps client.
 
@@ -181,3 +183,5 @@ The last command validates the Marketplace listing locally. [Testing and contrib
 ## Credits
 
 Superpowers is an independent adaptation of [Chat Sidebar v0.2.16](https://github.com/seoperin/bb-plugin-chat-sidebar/tree/8a353e8da05c65cb1525510501b94f8c2517375a) by **Evgeniy Perin**. The original MIT copyright and license remain in [LICENSE](LICENSE). See the [third-party notices](THIRD_PARTY_NOTICES.md) for additional credits.
+
+Media Studio uses timeline, layer and motion code from [Pixel Point’s Toolcraft](https://github.com/pixel-point/toolcraft). Its [component library](https://toolcraft.sh/components) inspired the editing controls.

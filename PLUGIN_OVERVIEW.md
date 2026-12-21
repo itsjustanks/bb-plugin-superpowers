@@ -8,7 +8,9 @@ Under **Tasks**, follow the parent’s plan or switch to **This chat** for a chi
 
 ## Review the next cut
 
-Pause a video or open a screenshot. Circle a detail with the red **Pen**. **Add to chat** puts timestamps and positions in your draft. Choose **Attach drawing** to include the marked frames.
+Open **Annotate** on a video or screenshot. Step through frames, circle a detail with the red **Pen** and loop around a comment. **Add to chat** puts open edits, timestamps and positions in your draft. Choose **Attach drawing** to include the pen marks.
+
+Open **Studio** inside the viewer to try a caption. Pick a palette and font, drag the text into place and set keyframes for motion. Check the safe area, hide layers or save a clean or marked PNG. Reuse your style and export settings with a device preset.
 
 Open a second version in the same chat and choose **Compare**. Drag the divider, adjust the timing and mark fixes. **Add open to chat** drafts just the remaining edits. Saved comments stay on this device.
 

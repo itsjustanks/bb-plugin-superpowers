@@ -3,6 +3,7 @@ import type {
 } from "@get-bb/plugin-sdk/app";
 import { ownsDraft, type DraftOwner } from "./composer-action";
 import { hasInk, inkBounds, type Stroke } from "./review-ink";
+import type { Studio } from "./review-studio";
 
 const video = ["mp4", "webm", "mov", "m4v", "ogv"];
 const image = ["png", "jpg", "jpeg", "webp", "gif", "avif", "bmp"];
@@ -18,7 +19,7 @@ export type ReviewTarget = {
 export type Point = { x: number; y: number };
 export type Mark = Point & { width: number; height: number };
 export type Note = { id: number; text: string; at: number | null; mark?: Mark; strokes?: readonly Stroke[] };
-export type Notes = { saved: Note[]; draft: Note; next: number };
+export type Notes = { saved: Note[]; draft: Note; next: number; studio?: Studio; fixed?: number[] };
 export const maxNotes = 40;
 export const emptyNotes = (): Notes => ({ saved: [], draft: { id: 0, text: "", at: null }, next: 1 });
 
@@ -125,10 +126,18 @@ export function saveNote(notes: Notes): Notes {
   if ((!text && !hasInk(draft)) || (!draft.id && saved.length >= maxNotes)) return notes;
   const value = { ...draft, id: draft.id || next, text };
   return {
+    ...notes,
+    ...(notes.fixed?.includes(value.id) ? { fixed: notes.fixed.filter(id => id !== value.id) } : {}),
     saved: draft.id ? saved.map(note => note.id === draft.id ? value : note) : [...saved, value],
     draft: emptyNotes().draft,
     next: draft.id ? next : next + 1,
   };
+}
+
+// Fixed is a decision on this cut. Keep all source notes available to
+// Compare, which tracks a separate set of decisions for each revision.
+export function openComments(notes: Notes) {
+  return notes.fixed?.length ? notes.saved.filter(n => !notes.fixed!.includes(n.id)) : notes.saved;
 }
 
 export function formatNotes(notes: Note[]) {
@@ -155,7 +164,7 @@ export function currentNotes(key: string) {
 }
 export function remember(key: string, notes: Notes) {
   drafts.delete(key);
-  if (!notes.saved.length && !notes.draft.text && !notes.draft.mark && !hasInk(notes.draft)) return;
+  if (!notes.saved.length && !notes.studio && !notes.draft.text && !notes.draft.mark && !hasInk(notes.draft)) return;
   drafts.set(key, notes);
   if (drafts.size > 12) drafts.delete(drafts.keys().next().value!);
 }

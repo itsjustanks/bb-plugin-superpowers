@@ -40,7 +40,7 @@ function seek(player: HTMLVideoElement, at: number, signal: AbortSignal) {
   });
 }
 
-function drawInk(context: CanvasRenderingContext2D, note: Note, w: number, h: number) {
+export function drawInk(context: CanvasRenderingContext2D, note: Note, w: number, h: number) {
   const weight = Math.max(2, Math.min(w, h) / 135);
   context.lineCap = "round";
   context.lineJoin = "round";

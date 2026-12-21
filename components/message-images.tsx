@@ -3,7 +3,7 @@ import { useComposer, type ComposerAttachment, type PluginMessageActionRegistrat
 import { toast } from "sonner";
 import { appendToDraft, ownsDraft, type DraftOwner } from "@/lib/composer-action";
 import { localPreviewUrl } from "@/lib/media-preview";
-import { appendMarkedReview, formatNotes, type Notes } from "@/lib/media-review";
+import { appendMarkedReview, formatNotes, openComments, type Notes } from "@/lib/media-review";
 import { imageAsset, registerPreview } from "@/lib/review-book";
 import { useReviewBook } from "@/hooks/use-review-book";
 import { ReviewDialog } from "./media-review";
@@ -81,8 +81,8 @@ function MessageReview({ request: { seq, images, owner }, image, choose, onClose
   const path = title + " in @thread:" + owner.threadId + "#msg=" + seq;
   function append(_at: number, next: Notes, attachment?: ComposerAttachment, comparing?: boolean) {
     try {
-      const text = "Media review — " + path + "\n" + formatNotes(next.saved);
-      if (next.saved.length && (attachment ? appendMarkedReview(composer, owner, text, attachment) :
+      const text = "Media review — " + path + "\n" + formatNotes(openComments(next));
+      if (openComments(next).length && (attachment ? appendMarkedReview(composer, owner, text, attachment) :
           appendToDraft(composer, owner, text))) {
         if (!comparing) change(next);
         onClose();

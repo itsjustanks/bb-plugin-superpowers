@@ -192,8 +192,6 @@
   accent-color: #64aeff;
   cursor: pointer;
 }
-.sp-review-ticks { position: absolute; inset: auto .5rem 0; height: .3125rem; pointer-events: none; }
-.sp-review-ticks i { position: absolute; height: 100%; width: .1875rem; background: #78c7ff; border-radius: 1rem; }
 .sp-review-transport { gap: .125rem; margin-top: .125rem; }
 .sp-review-time, .sp-review-stamp { font-variant-numeric: tabular-nums; }
 .sp-review-time { min-width: 0; font-size: .75rem; margin-inline: .25rem auto; white-space: nowrap; }

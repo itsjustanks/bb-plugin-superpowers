@@ -3,8 +3,9 @@ import type { DraftOwner } from "./composer-action";
 import { emptyNotes, matchesOwner, maxNotes, sourceKey, type MediaKind, type Notes, type ReviewTarget } from "./media-review";
 import { maxPoints, maxStrokes } from "./review-ink";
 import { localPreviewUrl } from "./media-preview";
+import { studioSchema } from "./review-studio";
 
-// The browser keeps comments and alignment only. A preview URL is a temporary
+// The browser keeps review data only. A preview URL is a temporary
 // capability. Only BB's live viewer can supply one, never a saved record.
 export type Asset = { group: string; id: string; label: string; kind: MediaKind };
 const prefix = "superpowers:review:1:";
@@ -34,9 +35,12 @@ const note = z.object({
 });
 const notes = z.object({
   saved: z.array(note).max(maxNotes), draft: note, next: z.number().int().positive(),
+  fixed: z.array(z.number().int().positive()).max(maxNotes).optional(),
+  studio: studioSchema.optional(),
 }).refine(n => {
   const ids = new Set(n.saved.map(v => v.id));
   return ids.size === n.saved.length && n.saved.every(v => v.id > 0 && v.id < n.next) &&
+    (!n.fixed || n.fixed.length === new Set(n.fixed).size && n.fixed.every(id => ids.has(id))) &&
     (!n.draft.id || ids.has(n.draft.id));
 });
 
@@ -79,7 +83,7 @@ export function decodeReview(raw: string | null, kind: MediaKind): ReviewRecord 
   try {
     const value = record.parse(JSON.parse(raw));
     if (value.notes.saved.some(n => (n.at === null) !== (kind === "image"))) return;
-    if (kind === "image" && value.notes.draft.at !== null) return;
+    if (kind === "image" && (value.notes.draft.at !== null || value.notes.studio?.keys.length)) return;
     return value;
   } catch { return; }
 }

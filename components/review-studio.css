@@ -1,0 +1,350 @@
+/* All Studio surfaces are scoped to Annotate. The dark stage works both
+   with BB's light theme and with a dark comments rail. */
+.sp-review {
+  --sp-mint: #9df0d2;
+  --sp-ink: color-mix(in srgb, #13a477 52%, var(--foreground));
+  --sp-wash: color-mix(in srgb, #22be8f 13%, transparent);
+  --sp-soft: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.sp-review button.sp-studio-toggle {
+  font-size: .75rem;
+  color: var(--foreground);
+  background-color: var(--sp-soft);
+}
+.sp-review button.sp-studio-toggle[aria-pressed=true],
+.sp-review .sp-review-notes li[data-fixed=true] .sp-note-check {
+  background: var(--sp-wash);
+  color: var(--sp-ink);
+}
+.sp-review .sp-review-notes li[data-fixed=true] .sp-review-comment {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+.sp-review .sp-review-notes .sp-note-check:enabled:hover { color: var(--sp-ink); }
+.sp-review .sp-review-notes li[data-active=true] {
+  background: var(--sp-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-ink) 24%, transparent);
+}
+.sp-review .sp-review-notes .sp-review-stamp { color: var(--sp-ink); font-variant-numeric: tabular-nums; }
+.sp-review .sp-review-notes .sp-review-number { color: var(--sp-ink); background: var(--sp-wash); }
+
+.sp-review .sp-studio-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.sp-review button.sp-review-surface[data-positioning=true] { cursor: move; }
+.sp-review button.sp-review-surface[data-studio=true]:disabled { cursor: default; }
+
+/* A separate hit lane lets the thumb scrub through dense markers. The loop
+   range and the comments align to the track inside the thumb's radius. */
+.sp-review .sp-review-scrub { margin-inline: .25rem; }
+.sp-review .sp-review-scrub input {
+  height: 1.625rem;
+  position: relative;
+  accent-color: var(--sp-mint);
+}
+.sp-review .sp-review-scrub[data-markers=true] { padding-top: 1.375rem; }
+.sp-review .sp-review-markers, .sp-review .sp-loop-window {
+  position: absolute;
+  inset: 0 .5rem auto;
+  height: 1.375rem;
+  pointer-events: none;
+}
+.sp-review .sp-review-markers {
+  background: repeating-linear-gradient(90deg, #fff2 0 1px, transparent 1px 1.375rem) 0 50% / 100% .5rem no-repeat;
+}
+.sp-review .sp-loop-window { height: auto; bottom: 0; }
+.sp-review .sp-loop-window i {
+  position: absolute;
+  top: .125rem;
+  bottom: .125rem;
+  background: #97edcd19;
+  border-inline: 1px solid #97edcd94;
+}
+.sp-review .sp-review-markers button {
+  pointer-events: auto;
+  position: absolute;
+  height: 100%;
+  width: 1.5rem;
+  transform: translateX(-50%);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+.sp-review .sp-review-markers i {
+  border-radius: .15rem;
+  width: .5625rem;
+  height: .5625rem;
+  transform: rotate(45deg);
+  background: #ff7367;
+  box-shadow: 0 0 0 2px #18191d;
+}
+.sp-review .sp-review-markers [data-fixed=true] i { background: #8a9395; }
+.sp-review .sp-review-markers[data-motion] i { background: var(--sp-mint); }
+.sp-review .sp-review-markers [aria-current=true] i { box-shadow: 0 0 0 2px #18191d, 0 0 0 3px var(--sp-mint); }
+.sp-review .sp-review-markers button:is(:focus-visible,:hover) { z-index: 1; outline-color: white; }
+.sp-review .sp-review-transport button:first-child { color: #18191d; background: #f0f1f3; margin-right: .25rem; }
+.sp-review .sp-review-transport button:first-child:enabled:hover { background-color: var(--sp-mint); }
+.sp-review .sp-review-transport .sp-frame-rate,
+.sp-review .sp-review-transport .sp-loop { color: #c8cbcf; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.sp-review .sp-review-transport .sp-loop[aria-pressed=true] {
+  background: #8de6bb1c;
+  color: var(--sp-mint);
+  box-shadow: inset 0 0 0 1px #9df0d24f;
+}
+.sp-review .sp-review-transport button:focus-visible { outline-color: var(--sp-mint); }
+@container review-stage (max-width: 40rem) {
+  .sp-review .sp-review-transport .sp-frame-rate { display: none; }
+}
+@container review-stage (max-width: 33rem) {
+  .sp-review .sp-review-transport .sp-loop span { display: none; }
+}
+@container review-stage (max-width: 23rem) {
+  .sp-review .sp-review-transport { gap: 0; }
+  .sp-review .sp-review-transport button { padding-inline: .25rem; min-width: min(44px, 13cqw); }
+  .sp-review .sp-review-time { margin-inline: 2px auto; }
+}
+@container review-dialog (max-width: 24rem) {
+  .sp-review-head .sp-studio-toggle[aria-pressed=false] span { display: none; }
+  .sp-review-head:has(select) .sp-review-comments-toggle span { display: none; }
+}
+@container review-dialog (max-width: 20rem) {
+  .sp-review .sp-review-head { gap: 2px; padding-inline: .375rem; }
+  .sp-review .sp-review-head button { padding-inline: .25rem; }
+  .sp-review .sp-review-head .sp-review-mode { font-size: min(.75rem, 14px); }
+}
+
+/* The tools replace the comments rail. Keep the preview in place when
+   changing tools and give only the controls their own vertical scroller. */
+.sp-review .sp-studio {
+  container: studio / inline-size;
+  overflow: hidden;
+  font-size: .8125rem;
+  --sp-gap: clamp(.625rem, 4cqw, 1rem);
+}
+.sp-review .sp-studio-tabs {
+  display: flex;
+  padding: .5rem .5rem 0;
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.sp-review .sp-studio-tabs button {
+  position: relative;
+  flex: 1;
+  color: var(--muted-foreground);
+  min-width: 0;
+  min-height: 2.375rem;
+  padding: .375rem 0;
+  font-size: .78125rem;
+  border-radius: .5rem .5rem 0 0;
+}
+.sp-review .sp-studio-tabs button[aria-selected=true] { color: var(--foreground); font-weight: 650; }
+.sp-review .sp-studio-tabs button[aria-selected=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 12% -1px;
+  height: 2px;
+  background: var(--sp-ink);
+  border-radius: 2px;
+}
+.sp-review .sp-studio-body, .sp-review .sp-studio-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-gap);
+}
+.sp-review .sp-studio-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-gap);
+  scrollbar-width: thin;
+}
+.sp-review .sp-studio-body > * { flex: none; }
+.sp-review .sp-studio-body p {
+  color: var(--muted-foreground);
+  font-size: .78125rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sp-review .sp-studio-section { border-top: 1px solid var(--border); padding-top: var(--sp-gap); }
+.sp-review .sp-studio h3 { font-size: .875rem; font-weight: 620; }
+.sp-review .sp-studio-field, .sp-review .sp-studio-pair label {
+  display: grid;
+  gap: .375rem;
+  min-width: 0;
+  font-weight: 520;
+}
+.sp-review .sp-studio-line,
+.sp-review .sp-studio-field > span,
+.sp-review .sp-studio-actions, .sp-review .sp-studio-colours, .sp-review .sp-studio-colours label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.sp-review .sp-studio-field > span > span, .sp-review .sp-studio-clock {
+  color: var(--muted-foreground);
+  font-size: .75rem;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.sp-review .sp-studio-clock { color: var(--sp-ink); }
+.sp-review .sp-studio :is(input:not([type=range],[type=color]),select,textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.25rem;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: .8125rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  font-weight: 450;
+  padding: .5rem;
+}
+.sp-review .sp-studio select { cursor: pointer; }
+.sp-review .sp-studio :is(select,:is(div)[tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.sp-review .sp-studio textarea { width: 100%; line-height: 1.45; resize: vertical; max-height: 28dvh; }
+.sp-review .sp-studio-pair, .sp-review .sp-studio-placement {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--sp-gap);
+}
+.sp-review .sp-studio-colours { padding-block: .25rem; gap: .375rem; }
+.sp-review .sp-studio-colours .sp-studio-custom { position: relative; cursor: pointer; font-size: .75rem; gap: .25rem; }
+.sp-review .sp-studio-custom input {
+  cursor: pointer;
+  width: 2rem;
+  height: 2rem;
+  border-radius: .375rem;
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.sp-review .sp-studio-swatches { display: flex; flex: 1 0 100%; justify-content: space-between; }
+.sp-review .sp-studio-swatches button {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.625rem;
+  padding: .25rem;
+}
+.sp-review .sp-studio-swatches span {
+  width: 100%;
+  max-width: 2rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #80808044;
+}
+.sp-review .sp-studio-swatches [aria-pressed=true] span {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+.sp-review .sp-studio-placement { border-top: 1px solid var(--border); padding-top: var(--sp-gap); }
+.sp-review .sp-studio-placement > div:last-child { display: grid; align-content: space-between; gap: .25rem; }
+.sp-review .sp-studio-anchors {
+  gap: 2px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  padding: 3px;
+  background-color: var(--sp-soft);
+  border-radius: .625rem;
+}
+.sp-review .sp-studio-anchors button { border-radius: .4375rem; min-width: 0; padding: 0; }
+.sp-review .sp-studio-anchors i {
+  width: .4375rem;
+  height: .4375rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--foreground) 36%, transparent);
+}
+.sp-review .sp-studio-anchors [aria-pressed=true] { background: var(--sp-wash); box-shadow: inset 0 0 0 1px var(--sp-ink); }
+.sp-review .sp-studio-anchors [aria-pressed=true] i { background: var(--sp-ink); }
+.sp-review .sp-studio input[type=range] { width: 100%; height: 2rem; margin: 0; cursor: pointer; accent-color: var(--sp-ink); }
+.sp-review .sp-studio-actions input { flex: 1 1 6rem; width: 0; }
+.sp-review .sp-studio-actions button, .sp-review .sp-studio-body > button { background: var(--sp-soft); }
+.sp-review .sp-studio :is(.sp-studio-body,.sp-studio-actions) > .sp-review-primary {
+  background: var(--foreground);
+  color: var(--background);
+  min-height: 2.5rem;
+}
+.sp-review .sp-studio .sp-review-primary:enabled:hover { background: color-mix(in srgb, var(--foreground) 90%, var(--background)); }
+.sp-review .sp-studio-actions :only-child { width: 100%; }
+.sp-review .sp-studio-keys li, .sp-review .sp-preset {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+.sp-review .sp-studio-keys li button:first-child, .sp-review .sp-preset button:first-child {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sp-review .sp-studio-keys li i, .sp-review .sp-preset i { flex: none; width: .5rem; height: .5rem; }
+.sp-review .sp-studio-keys li i { transform: rotate(45deg); background: var(--muted-foreground); border-radius: .125rem; }
+.sp-review .sp-studio-keys [aria-current=true] { color: var(--sp-ink); background-color: var(--sp-wash); }
+.sp-review .sp-studio-keys [aria-current=true] i { background: var(--sp-ink); }
+.sp-review .sp-preset i { width: 1rem; height: 1rem; box-shadow: inset 0 0 0 1px #80808066; border-radius: 50%; }
+.sp-review .sp-preset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-review .sp-studio small { font-size: .75rem; margin-left: auto; color: var(--muted-foreground); }
+.sp-review .sp-studio-layers button {
+  width: 100%;
+  min-height: 3rem;
+  justify-content: space-between;
+  padding-inline: .25rem;
+}
+.sp-review .sp-studio-layers button:first-child {
+  font-weight: 650;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  margin-bottom: .25rem;
+}
+.sp-review .sp-studio-layers i {
+  flex: none;
+  width: 2.25rem;
+  height: 1.375rem;
+  background: color-mix(in srgb, var(--foreground) 21%, transparent);
+  border-radius: 1rem;
+  padding: .1875rem;
+}
+.sp-review .sp-studio-layers i::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  background: var(--background);
+  display: block;
+  border-radius: 50%;
+}
+.sp-review .sp-studio-layers [aria-checked=true] i { background: var(--sp-ink); }
+.sp-review .sp-studio-layers [aria-checked=true] i::before { margin-left: auto; }
+.sp-review .sp-studio-choices { display: flex; gap: 3px; padding: 3px; background: var(--sp-soft); border-radius: .625rem; }
+.sp-review .sp-studio-choices button { flex: 1; border-radius: .5rem; }
+.sp-review .sp-studio-choices [aria-pressed=true] { box-shadow: 0 1px 3px #0002; background: var(--background); }
+
+@media (pointer: coarse) {
+  .sp-review .sp-studio-tabs button, .sp-review .sp-studio button:not([role=switch]),
+  .sp-review .sp-studio input[type=range] { min-height: 44px; }
+  .sp-review .sp-studio :is(input:not([type=range],[type=color]),select,textarea) {
+    min-height: 44px;
+    font-size: max(16px, .875rem);
+  }
+  .sp-review .sp-review-scrub[data-markers=true] { padding-top: 30px; }
+  .sp-review .sp-review-markers { height: 30px; }
+  .sp-review .sp-review-markers button { width: 30px; }
+  .sp-review .sp-review-markers i { width: .6875rem; height: .6875rem; }
+}
+@media (max-width: 48rem) and (orientation: portrait), (max-width: 34rem) {
+  .sp-review[data-studio=true] .sp-review-body { grid-template-rows: minmax(0,1fr) minmax(0,48%); }
+  .sp-review[data-studio=true][style*="--bb-drawer-keyboard-inset"] .sp-review-body:has(.sp-studio :is(input,textarea):focus) {
+    grid-template-rows: minmax(0,1fr) minmax(0,60%);
+  }
+  .sp-review[data-studio=true][style*="--bb-drawer-keyboard-inset"] .sp-review-body:has(.sp-studio :is(input,textarea):focus) .sp-review-player { display: none; }
+}
+@container studio (max-width: 17.5rem) {
+  .sp-review .sp-studio-tabs { padding: 0; }
+  .sp-review .sp-studio-tabs button { font-size: min(.8125rem, 4.25cqw); }
+  .sp-review .sp-studio-clock, .sp-review .sp-studio small { font-size: .6875rem; }
+  .sp-review .sp-studio-keys small, .sp-review .sp-preset small { display: none; }
+  .sp-review .sp-studio-pair, .sp-review .sp-studio-placement { grid-template-columns: minmax(0,1fr); }
+}

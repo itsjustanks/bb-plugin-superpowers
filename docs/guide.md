@@ -214,19 +214,33 @@ In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat to
 
 Open a local video or image from a chat. Choose **Annotate** in BB’s preview or in File Manager’s preview strip. If another viewer handles the file, choose **Media review** from BB’s file opener choices. For a settled chat message with BB-hosted images, choose **Annotate image** or **Annotate images** from the message menu.
 
-1. Pause a video at the edit. Drag the timeline, step by 0.1 seconds, or type an exact time such as **1:12.450** in the elapsed time field and press Enter. Escape cancels a typed jump. The first mark or comment keystroke fixes the time. **Use playhead** moves the pending comment to another time.
+1. Pause a video at the edit. Drag the timeline or use **Previous frame** and **Next frame**. With the timeline focused, press ← or → to move 0.1 seconds, or add Shift for one second. Type a time such as **1:12.450** in the elapsed time field and press Enter to jump. Escape cancels a typed jump. The first mark or comment keystroke fixes the time. **Use playhead** moves the pending comment to another time.
 2. Choose **Mark** to tap a point or drag a box. Choose the red **Pen** to draw with a finger, stylus or mouse. A drawing can stand on its own. Undo a stroke with **Ctrl/⌘ + Z** and redo with **Ctrl/⌘ + Shift + Z** when focus is outside a text field.
 3. Use **Expand media** for more room. Pinch with two fingers or select **Zoom in**. Use the hand to pan, then select the pen to draw. **Fit media** restores the whole frame. The marks stay aligned as you zoom and rotate.
-4. Choose **Add comment** or press **Ctrl/⌘ + Enter**. On a phone, tap **Notes** to see saved comments. Pick a comment to jump to its frame, or use its edit or delete button. If you scrub away from an unfinished drawing, **Return to drawing** takes you back.
-5. Choose **Add to chat** to append the comments and the last unsaved edit to your draft. The text includes a file reference or message and image number, timecodes and positions as percentages from the top left. For a drawing, the position describes the area it covers. Existing text and attachments stay in place. Review and send when ready.
+4. Choose **Add comment** or press **Ctrl/⌘ + Enter**. Pick a diamond on the timeline or a comment in **Notes** to jump to its frame. **Loop** replays up to 1.5 seconds on each side of the selected comment, or the playhead if none is selected. Select another comment to move the loop. Seek outside the range or press **Stop looping** to leave it.
+5. Mark an edit **Fixed** to keep it in the review and omit it from feedback. **Reopen** brings it back. If you scrub away from an unfinished drawing, **Return to drawing** takes you back.
+6. Choose **Add to chat** to append the open comments and the last unsaved edit to your draft. The text includes a file reference or message and image number, timecodes and positions as percentages from the top left. For a drawing, the position describes the area it covers. Existing text and attachments stay in place. Review and send when ready.
 
 **Attach drawing** is off by default. Select it before **Add to chat** to upload one JPEG of the full marked frames to BB’s draft attachments. Check the whole frame for private details, including areas outside the zoomed view. A comment can have up to 24 strokes. The JPEG supports up to six distinct pen-marked frames and 4 MiB. For longer reviews you can add the text alone or split the review. If capture fails, uncheck the option to keep your text.
 
 **Copy notes** copies the edit list as text. If the source chat is unavailable, use **Copy review**. The original file stays unchanged and signed preview URLs stay out of the draft.
 
-For a preview tied to a chat, the browser saves up to 40 comments per item, your unfinished note and your drawings. They survive a reload on this device. Use **Compare → Clear review…** to remove that item's local notes and comparison settings. If you see a storage warning, copy anything important before leaving. Unbound previews keep recent notes in memory only.
+For a preview tied to a chat, the browser saves up to 40 comments per item, your unfinished note, drawings and Studio settings. They survive a reload on this device. Use **Compare → Clear review…** to remove that item's local notes, Studio settings and comparisons. If you see a storage warning, copy anything important before leaving. Unbound previews keep recent notes in memory only.
 
 Playback depends on BB and your browser’s codec support. MP4, WebM, MOV, M4V, OGV, PNG, JPEG, WebP, GIF, AVIF and BMP files are eligible when BB supplies a compatible preview. The message action only uses images served by this BB instance. If BB cannot identify one matching preview, Superpowers leaves the original viewer alone.
+
+### Media Studio
+
+Choose **Annotate → Studio** on a video or image. **Comments** brings the editor back with your unfinished note intact. Escape also returns to comments.
+
+- **Caption** previews one title of up to 240 characters. Pick a local font, a palette or custom colour, and a backdrop. Choose one of nine anchors, drag on the preview or focus the frame and use the arrow keys. Shift moves farther. **Add as comment** records the text, centre, size, opacity and styling at the playhead. It takes a snapshot of the suggestion. You can keep experimenting without changing the note.
+- **Motion** is available on video. Set a first keyframe, seek and move the title. After the first key, changes to position, size and opacity set or update a key at the playhead. Choose **Linear**, **Ease in & out** or **Hold** and press Play. The timeline switches to mint diamonds in Motion. Tap one to revisit a key or use the list to edit or remove it. A caption supports up to 64 keys.
+- **Layers** shows and hides the caption, red pen, comment markers and a safe area inset 10% from each edge. Use **All markup** to check the underlying frame and restore your choices. Layer visibility affects the preview and marked PNG. The draft attachment option always uses the open pen drawings.
+- **Export** saves the whole image or current video frame as a PNG. **Clean** uses only the source. **Marked** includes visible layers at that time, including the safe area if enabled. Check the whole frame for private details before sharing. Choose a long edge of 720, 1280 or 1920 pixels, or original size up to 4096 pixels. Smaller sources keep their dimensions. The browser creates the file locally. The video and original file stay unchanged.
+
+**Frame rate** starts at 30 fps until playback provides an estimate. Select a known rate in **Motion** for more precise steps. Variable-rate footage and browser seeking can affect which frame appears.
+
+In **Export → My presets**, save up to eight named looks on this device. Each stores styling, size, opacity, layer switches and PNG options. Applying a preset keeps the current caption text, position and keyframes. Animated size and opacity keep their keyed values. Delete presets individually in **My presets**. They are shared across reviews on the same BB site and browser profile.
 
 ### Compare revisions
 
@@ -373,7 +387,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Device switches and recent visits | Local browser storage. **Since your last visit** remembers up to 100 chat IDs and visit times. It stores no message bodies. |
-| Media reviews | This device’s browser stores the chat and item identifiers, filenames, comment text, coordinates, timing and fix decisions. Preview links and media bytes stay out of those records. Clearing site data removes the reviews. |
+| Media reviews | This device’s browser stores the chat and item identifiers, filenames, comments, markings, timing, fix decisions, captions, keyframes and styling. Named presets live separately. Preview links and media bytes stay out of those records. Clearing site data removes reviews and presets. Downloaded PNGs stay on your device. |
 | Pinned outputs | BB thread metadata stores the message number and role or file address, pin time and optional label. Opening the list can read BB’s message previews. Unpinning leaves the original intact. |
 | [MCP apps](mcp-apps.md) | Temporary sessions on the BB server. Requests run after review. An agent-written result remains in the reply like other conversation text. |
 

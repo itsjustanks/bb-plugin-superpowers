@@ -518,3 +518,179 @@ it.each([true,false])("checks the exact preview capability after BB remounts the
   }
   expect(view.composer.submits).toEqual([]);
 });
+
+const studioTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+const titleText = (value: string) => fireEvent.change(screen.getByLabelText("Caption text"), { target: { value } });
+function mockOverlay() {
+  const context = {
+    clearRect: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(),
+    fillText: vi.fn(), measureText: (s: string) => ({ width: s.length * 40 }),
+    strokeRect: vi.fn(), roundRect: vi.fn(), beginPath: vi.fn(), fill: vi.fn(), setLineDash: vi.fn(),
+  };
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as never);
+  return context;
+}
+
+it("keeps a pending note intact while dragging and nudging a caption, with explicit handoff to the draft", async () => {
+  const capture = mockOverlay();
+  const upload = vi.fn();
+  const view = mount("thr_caption", "title.png", upload);
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  click("Studio");
+  titleText("CHAPTER 1");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add as comment" }).disabled).toBe(true);
+  click("Back to comments");
+  const { draw, surface } = prepareImage();
+  edit("Keep this note");
+  click("Zoom in");
+  click("Studio");
+  expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Caption" }));
+  click("Fit to frame");
+  expect(screen.queryByText("Fit to frame")).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Motion" })).toBeNull();
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Caption text").value).toBe("CHAPTER 1");
+  expect(capture.fillText).toHaveBeenCalled();
+  click("Top centre");
+  draw();
+  expect(lines()).toBe(0);
+  expect(surface.getAttribute("data-positioning")).toBe("true");
+  fireEvent.keyDown(surface, { key: "ArrowUp", shiftKey: true });
+  click("Use #96f2ce");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add as comment" }).disabled).toBe(true);
+  click("Back to comments");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Edit request").value).toBe("Keep this note");
+  click("Add comment");
+  click("Studio");
+  click("Add as comment");
+  expect(screen.getByText(/CHAPTER 1/).textContent).toContain("50% across, 70% down");
+  click("Mark note fixed 1");
+  expect(screen.getByText("1 open")).toBeTruthy();
+  expect(view.composer.text).toBe("Preserve me");
+  click("Add to chat");
+  expect(view.composer.text).toContain("CHAPTER 1");
+  expect(view.composer.text).toContain("#96f2ce");
+  expect(view.composer.text).not.toContain("Keep this note");
+  expect(upload).not.toHaveBeenCalled();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("keeps caption text and markup bound to each message image, including across close and reopen", () => {
+  const view = mount("thr_studio_images");
+  act(() => { void view.action()!.run({} as never); });
+  click("Studio");
+  titleText("Photo one");
+  const choose = (value: string) => fireEvent.change(screen.getByLabelText("Choose image"), { target: { value } });
+  choose("1");
+  click("Studio");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Caption text").value).toBe("");
+  titleText("Photo two");
+  studioTab("Layers");
+  const markup = screen.getByRole("switch", { name: "All markup" });
+  const guides = screen.getByRole<HTMLButtonElement>("switch", { name: /Safe area/ });
+  fireEvent.click(guides);
+  fireEvent.click(markup);
+  expect(guides.disabled).toBe(true);
+  fireEvent.click(markup);
+  expect(guides.getAttribute("aria-checked")).toBe("true");
+  click("Close review");
+  act(() => { void view.action()!.run({} as never); });
+  click("Studio");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Caption text").value).toBe("Photo one");
+  studioTab("Layers");
+  expect(screen.getByRole("switch", { name: /Safe area/ }).getAttribute("aria-checked")).toBe("false");
+  choose("1");
+  click("Studio");
+  expect(screen.getByLabelText<HTMLTextAreaElement>("Caption text").value).toBe("Photo two");
+  expect(view.composer.text).toBe("Preserve me");
+});
+
+it("loops the chosen comment, steps from the final frame, disarms outside the loop and jumps between keys", async () => {
+  mockOverlay();
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  mount("thr_studio_motion", "film.mp4");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  measureFrame();
+  const player = screen.getByRole("dialog").querySelector("video")!;
+  Object.defineProperties(player, { duration: { value: 11.8 }, readyState: { value: 4 },
+    videoHeight: { value: 540 }, videoWidth: { value: 960 } });
+  fireEvent.loadedMetadata(player);
+  const go = (ms: number) => fireEvent.change(screen.getByLabelText("Video position"), { target: { value: ms } });
+  go(5800);
+  edit("Cut here");
+  click("Add comment");
+  go(11200);
+  edit("Pause");
+  click("Add comment");
+  click("Comment 1 at 00:05.800");
+  click("Loop around selected comment");
+  expect(player.currentTime).toBe(4.3);
+  expect(player.play).toHaveBeenCalledOnce();
+  click("Comment 2 at 00:11.200");
+  expect(player.currentTime).toBe(11.2);
+  expect(screen.getByText("9.7–11.8 s")).toBeTruthy();
+  go(1000);
+  expect(screen.getByRole("button", { name: "Loop around playhead" }).getAttribute("aria-pressed")).toBe("false");
+  go(3600);
+  click("Loop around playhead");
+  expect(player.currentTime).toBe(2.1);
+  click("Stop looping");
+  click("Set frame rate");
+  fireEvent.change(screen.getByRole("combobox", { name: "Frame rate" }), { target: { value: "10" } });
+  go(11800);
+  click("Previous frame");
+  expect(player.currentTime).toBe(11.6);
+  click("Next frame");
+  expect(player.currentTime).toBe(11.7);
+  studioTab("Caption");
+  titleText("Movement");
+  click("Top left");
+  studioTab("Motion");
+  click("Add keyframe");
+  go(3000);
+  studioTab("Caption");
+  click("Bottom right");
+  studioTab("Motion");
+  expect(screen.queryByRole("group", { name: "Comment markers" })).toBeNull();
+  click("Timeline keyframe at 00:11.700");
+  expect(player.currentTime).toBe(11.7);
+  click("Timeline keyframe at 00:03.000");
+  expect(player.currentTime).toBe(3);
+  click("Go to keyframe 00:11.700");
+  expect(player.currentTime).toBe(11.7);
+  click("Remove keyframe");
+  expect(screen.queryByRole("button", { name: "Go to keyframe 00:11.700" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Go to keyframe 00:03.000" })).toBeTruthy();
+  click("Back to comments");
+  expect(screen.getByRole("group", { name: "Comment markers" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Motion markers" })).toBeNull();
+});
+
+it("lets clean mode hide every layer and cancels a pending PNG on close", async () => {
+  mockOverlay();
+  const view = mount("thr_studio_download", "photo.png");
+  fireEvent.click(await screen.findByRole("button", { name: "Annotate" }));
+  const { image, draw } = prepareImage();
+  Object.defineProperty(image, "complete", { value: true });
+  click("Red pen");
+  draw();
+  expect(lines()).toBe(1);
+  click("Studio");
+  titleText("Hidden for clean");
+  studioTab("Export");
+  expect(lines()).toBe(1);
+  click("Clean");
+  expect(lines()).toBe(0);
+  expect(document.querySelector(".sp-studio-overlay")).toBeNull();
+  const context = { drawImage: vi.fn() };
+  vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(context as never);
+  let finish!: BlobCallback;
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(cb => { finish = cb; });
+  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  click("Download clean PNG");
+  expect(context.drawImage).toHaveBeenCalledOnce();
+  click("Close review");
+  await act(async () => { finish(new Blob(["example"], { type: "image/png" })); });
+  expect(download).not.toHaveBeenCalled();
+  expect(view.composer.text).toBe("Preserve me");
+});

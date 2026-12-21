@@ -35,7 +35,7 @@ export function ReviewComparison({ book, url, target, onClear, onPin, onAdd }: P
     ? path : name(path);
   const footer = <div className="sp-cut-storage">
     {clearing ? <>
-      <strong>Clear notes and comparisons saved for this revision on this device?</strong>
+      <strong>Clear notes, Studio edits and comparisons for this revision on this device?</strong>
       <button type="button" onClick={() => confirm(false)}>Cancel</button>
       <button type="button" onClick={onClear}>Clear this review</button>
     </> : <>

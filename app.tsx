@@ -7,6 +7,7 @@ import "./chat-tasks.css";
 import "./child-work.css";
 import "./mcp-apps.css";
 import "./review.css";
+import "./components/review-studio.css";
 import { BrowserTools } from "./components/browser-tools";
 import { MediaInPanel, MediaOpener } from "./components/media-opener";
 import { imageReview } from "./components/message-images";
