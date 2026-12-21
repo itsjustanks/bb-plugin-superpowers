@@ -12,6 +12,8 @@ Open **Annotate** on a video or screenshot. Step through frames, circle a detail
 
 Open **Studio** inside the viewer to try a caption. Pick a palette and font, drag the text into place and set keyframes for motion. Check the safe area, hide layers or save a clean or marked PNG. Reuse your style and export settings with a device preset.
 
+Switch between phone and desktop widths without losing your place or unfinished notes. Send a review to your agent and ask for a new cut. The optional **Media Studio skill** covers shot direction, timecoded edits, HyperFrames, FFmpeg and render checks. Movie rendering uses separate tools. Cloud workers may cost extra.
+
 Open a second version in the same chat and choose **Compare**. Drag the divider, adjust the timing and mark fixes. **Add open to chat** drafts just the remaining edits. Saved comments stay on this device.
 
 Use **Pin output** to keep an approved file or a decision handy. Open **Pinned outputs** in Thread context or Chat tools to rename the pin or jump back to the original.

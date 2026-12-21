@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.17.0",
-  "description": "Find chats that need you, pin bots, search results and open interactive MCP apps in BB.",
+  "version": "0.18.0",
+  "description": "Find chats that need you, pin bots, review videos and images with agents, and open interactive MCP apps in BB.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Find chats that need you, pin bots, search results and open interactive MCP apps in BB.",
+    "description": "Find chats that need you, pin bots, review videos and images with agents, and open interactive MCP apps in BB.",
     "branding": {
       "icon": "Zap",
       "experimental_icons": {
@@ -157,7 +157,7 @@
     "mobile",
     "mentions",
     "search",
-    "archive"
+    "media-review"
   ],
   "bbMarketplace": {
     "category": "thread-management",
@@ -166,6 +166,7 @@
     ],
     "screenshots": [
       "./screenshots/threads.png",
+      "./screenshots/media-studio.png",
       "./screenshots/interactive-results.png",
       "./screenshots/sessions.png",
       "./screenshots/archive.png"

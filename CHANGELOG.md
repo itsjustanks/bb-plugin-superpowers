@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 - Keep a chat's media review open across desktop and mobile layouts. Preserve the player, playhead, annotations and unsent caption. Check the selected tab and original preview before adding feedback to a draft.
 - Offer a contextual Media Studio skill for shot direction, editing, annotations, HyperFrames, FFmpeg, render checks and temporary worker cleanup. Turn it off in Superpowers settings.
