@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Review and install ComicBit’s optional Generative UI companion from Sidebar setup. Existing copies and disabled settings stay in place.
+- Draft a screenshot comparison, timecoded cut list or release check from Inline brief or the command palette. Save up to three personal requests in this browser.
+- Keep Inline brief usable when reopening the mobile drawer in the same chat.
+
 ## 0.18.0
 
 - Keep a chat's media review open across desktop and mobile layouts. Preserve the player, playhead, annotations and unsent caption. Check the selected tab and original preview before adding feedback to a draft.

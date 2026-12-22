@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
+import { briefRequest, shortcutKey } from "../lib/visual-briefs";
 import { project, thread } from "./fixtures";
 import { appendToDraft } from "../lib/composer-action";
 import { safeFile } from "../components/chat-files";
@@ -376,6 +377,20 @@ it("only appends the selected brief",async()=>{
   click(/^Inline brief/);
   fireEvent.click(screen.getByText("Review the work"));
   expect(view.composer.text.startsWith(draft+"\n\nReview this chat")).toBe(true);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("shows visual and browser shortcuts from the same picker in Chat tools",async()=>{
+  pointer();
+  const prompt = "Plot our results.";
+  localStorage.setItem(shortcutKey("test-plugin"), JSON.stringify([{name:"My chart", prompt}]));
+  const {click,view}=await setup();
+  click(/^Inline brief/);
+  expect(screen.getByText("Compare screenshots")).toBeTruthy();
+  expect(screen.getByText("Make a cut list")).toBeTruthy();
+  expect(screen.getByText("Check a release")).toBeTruthy();
+  fireEvent.click(screen.getByText("My chart"));
+  expect(view.composer.text).toBe(draft+"\n\n"+briefRequest(prompt));
   expect(view.composer.submits).toEqual([]);
 });
 

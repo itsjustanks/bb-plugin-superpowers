@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
+import { genUiRepo, installGenUi, reviewGenUi, type GenUiReview } from "@/lib/gen-ui-install";
 
 type State = "checking" | "running" | "disabled" | "stopped" | "missing" | "unknown";
 const optional = [
@@ -20,8 +21,74 @@ const lines: Record<State, string> = {
   unknown: "Couldn’t check Generative UI.",
 };
 
-// Never navigate away from an unsaved assistant editor or request installation
-// from a chat. BB's Plugins page owns installation, permissions and updates.
+function GenUiInstall({ refresh }: { refresh: () => void }) {
+  const { plugins } = useSdk();
+  const [plan, show] = useState<GenUiReview | null>(null);
+  const [status, setStatus] = useState<"idle" | "loading" | "installing" | "unavailable" | "uncertain">("idle");
+  const request = useRef<AbortController | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const restore = useRef(false);
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (plan) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
+    } else if (restore.current) trigger.current?.focus();
+    restore.current = false;
+  }, [plan]);
+  async function review() {
+    if (request.current || plan) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("loading");
+    const match = await reviewGenUi(plugins, controller.signal).catch(() => null);
+    if (controller.signal.aborted) return;
+    request.current = null;
+    setStatus(match ? "idle" : "unavailable");
+    show(match);
+  }
+  async function install() {
+    if (request.current || !plan || status !== "idle") return;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus("installing");
+    try {
+      await installGenUi(plugins, plan, controller.signal);
+      if (!controller.signal.aborted) refresh();
+    } catch {
+      // The reply may have been lost after BB accepted the installation.
+      // Discard the confirmation and require an explicit status refresh.
+      if (!controller.signal.aborted) {
+        show(null);
+        setStatus("uncertain");
+      }
+    }
+  }
+  if (status === "uncertain") return <p role="alert">Couldn’t confirm installation. Refresh the status or check Plugins before trying again.</p>;
+  if (!plan) return <>
+    <button type="button" ref={trigger} aria-disabled={status === "loading"} onClick={review}>
+      {status === "loading" ? "Checking source…" : "Review GenUI install"}
+    </button>
+    {status === "unavailable" && <p role="alert">Couldn’t verify a compatible ComicBit release. Check BB Community in Plugins.</p>}
+  </>;
+  return <div className="sp-genui-review">
+    <h4 tabIndex={-1} ref={heading}>Install Generative UI {plan.tag}?</h4>
+    <p>ComicBit · BB Community. This community plugin runs with full access to your BB server. BB hasn’t reviewed its code.</p>
+    <a href={genUiRepo + "/tree/" + plan.commit} target="_blank" rel="noopener noreferrer">
+      ComicBit/bb-plugin-genui <code>{plan.commit}</code>
+    </a>
+    <div className="sp-setup-actions">
+      <button type="button" onClick={install} disabled={status === "installing"}>
+        {status === "installing" ? "Installing…" : "Install Generative UI"}
+      </button>
+      <button type="button" disabled={status === "installing"}
+        onClick={() => { restore.current = true; show(null); }}>Cancel</button>
+    </div>
+  </div>;
+}
+
+// The bot editor only reports status. Never install or navigate from a chat.
 export function GenUiCompanion({ inline = false }: { inline?: boolean }) {
   const sdk = useSdk();
   const navigate = useBbNavigate();
@@ -40,7 +107,7 @@ export function GenUiCompanion({ inline = false }: { inline?: boolean }) {
         const known = new Map<string, State>();
         for (const id of inline ? ["genui"] : ["genui", ...optional.map(p => p.id)]) {
           const match = plugins.find(p => p.id === id);
-          if (match && match.status !== "missing") known.set(id,
+          if (match) known.set(id, match.status === "missing" ? "stopped" :
             !match.enabled ? "disabled" : match.status === "running" ? "running" : "stopped");
         }
         setStates(known);
@@ -53,14 +120,15 @@ export function GenUiCompanion({ inline = false }: { inline?: boolean }) {
   }, [sdk, generation, inline]);
 
   const installed = state === "running" || state === "disabled" || state === "stopped";
-  const guide = state === "missing" ? "In Settings → Plugins, search for Generative UI by ComicBit."
-    : state === "running" ? "New sessions can show inline cards."
+  const guide = state === "missing" ? (inline ? "Review the install in Superpowers → Sidebar setup." : "Optional plugin by ComicBit.")
+    : state === "running" ? "Use + → Inline brief in a new session."
     : state === "checking" ? "" : "Check Settings → Plugins. Plain text still works.";
   if (inline) return <small role="status" className="sp-companion-note">{lines[state]} {guide}</small>;
   return <section aria-label="Optional companion" className="sp-companion">
     <strong role="status">{lines[state]}</strong>
     <p>Compare options, check progress and review images directly in chat. {guide}</p>
     <div className="sp-setup-actions">
+      {state === "missing" && <GenUiInstall key={generation} refresh={() => refresh(n => n + 1)} />}
       <button type="button" onClick={() => installed && navigate.experimental_toPluginManagement
         ? navigate.experimental_toPluginManagement("genui") : navigate.experimental_toSettings({section:"plugins"})}>
         {installed ? "Manage Generative UI" : "Open Plugins"}

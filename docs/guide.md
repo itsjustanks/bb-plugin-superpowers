@@ -150,7 +150,7 @@ Open **Schedules** to check BB Automations for up to 24 agent schedules targetin
 
 **Focus mode** adapts the MIT-licensed *I Have ADHD* skill. It leads with the outcome, groups instructions into short steps and ends with one next action when needed. Ask for a full explanation or normal mode at any time. You don’t need to install a second skill.
 
-**Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. **Settings → Plugins → Superpowers → Sidebar setup** checks the optional **Generative UI** plugin by ComicBit. Open Plugins there to install it or manage an existing copy. Superpowers never installs or enables it. For searchable lists and supported server views, Superpowers can also render [interactive MCP results](mcp-apps.md) on its own.
+**Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. [Set up Generative UI](#visual-shortcuts) to render cards in chat. Bot settings only show the companion’s status. For searchable lists and supported server views, Superpowers can also render [interactive MCP results](mcp-apps.md) on its own.
 
 <a id="what-enters-the-assistants-context"></a>
 
@@ -280,10 +280,23 @@ Open a chat and choose **+ → Inline brief** or search for **Inline brief** in 
 | Help me decide | The main open decision, trade-offs and a recommended choice you can answer in chat |
 | Review the work | What passed, failed or remains untested, with comparisons when real images exist |
 | Refresh the brief | A new snapshot showing what changed and what still needs you |
+| Compare screenshots | Labelled before and after images with a wipe control, or the missing shot if the pair is incomplete |
+| Make a cut list | A timeline of the video notes shared with the agent, including timestamps and marked positions |
+| Check a release | A trace from commit to deployment with mismatches and gaps in the available evidence |
 
 The picker uses your current composer and provider. It adds no automatic prompt to other chats. There is no background summarizer, generated web page or second agent. Sending uses a regular turn. Replies depend on the provider and the available context. With [Generative UI](https://github.com/ComicBit/bb-plugin-genui) active, the request asks for an inline card. Otherwise it asks for concise text. Each reply stays in the history. Refresh asks for a new answer and leaves earlier ones intact.
 
 If you also use Thread Pages, it controls its own page creation. Turn off **Agent instructions** in that plugin if you prefer manual pages only. Superpowers never changes that setting.
+
+### Visual shortcuts
+
+**Set up cards.** Open **Settings → Plugins → Superpowers → Sidebar setup**. If GenUI is absent, select **Review GenUI install**. Check the author, version and commit against [ComicBit’s repository](https://github.com/ComicBit/bb-plugin-genui). Community plugins run with full trust on your BB server. Choose **Install Generative UI** only if you trust the source. BB checks the source again before installing it. If you lose the connection, refresh the status or inspect **Plugins** before retrying.
+
+If GenUI is present, use **Manage Generative UI** to check or enable it. Superpowers leaves that copy and its settings alone. Start a new provider session for GenUI’s instructions to take effect. Plain-text briefs work without it.
+
+**Try a shortcut.** Search for **GenUI** in the command palette and choose one of the three visual requests. You can assign keys in BB’s keyboard settings. For a cut list, first use **Add to chat** in Media Studio so the draft contains your timecoded notes. For a comparison, attach both images and identify the original. The release check uses the evidence in the chat and asks the agent to flag anything it cannot verify.
+
+**Save your own.** Expand **Visual shortcuts** in Sidebar setup and choose **Add shortcut**. Give it a name and a request, such as “Group the tasks in this chat by progress on a board.” Superpowers adds the card format and a plain-text fallback for you. Reopen **+ → Inline brief**, **Chat tools → Inline brief** or a pinned bot’s **Brief** button to use it. Select its name in settings to edit or remove it.
 
 ## Thread mentions
 
@@ -397,6 +410,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Device switches and recent visits | Local browser storage. **Since your last visit** remembers up to 100 chat IDs and visit times. It stores no message bodies. |
+| Visual shortcuts | Up to three names and prompts in this browser profile. Other people using the same profile can see them. Keep secrets out. A chosen prompt enters the BB draft and reaches the agent when you send it. |
 | Media reviews | This device’s browser stores the chat and item identifiers, filenames, comments, markings, timing, fix decisions, captions, keyframes and styling. Named presets live separately. Preview links and media bytes stay out of those records. Clearing site data removes reviews and presets. Downloaded PNGs stay on your device. |
 | Pinned outputs | BB thread metadata stores the message number and role or file address, pin time and optional label. Opening the list can read BB’s message previews. Unpinning leaves the original intact. |
 | [MCP apps](mcp-apps.md) | Temporary sessions on the BB server. Requests run after review. An agent-written result remains in the reply like other conversation text. |

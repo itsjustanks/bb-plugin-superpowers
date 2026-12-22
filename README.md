@@ -52,7 +52,9 @@ A pulsing dot marks the step in progress. Select a linked title to open the tick
 
 ## Get a brief without leaving the chat
 
-Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Superpowers appends an editable request after your draft and keeps your mentions and attachments. You decide when to send. The agent can answer with an inline Gen UI card or plain text. [See all four requests](docs/guide.md#inline-briefs)
+Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Search for **GenUI** in BB’s command palette to compare screenshots, turn Media Studio notes into a cut list or check which build went live. Each shortcut adds an editable request to your draft, keeping your mentions and attachments. You decide when to send.
+
+For inline cards, open **Settings → Plugins → Superpowers → Sidebar setup**. Review the optional [Generative UI](https://getbb.app/marketplace/genui) install from ComicBit or manage your existing copy. Under **Visual shortcuts**, save up to three requests in this browser. [See the shortcuts and setup guide](docs/guide.md#inline-briefs)
 
 ## Give each pin a job
 

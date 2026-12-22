@@ -9,7 +9,8 @@ import { family } from "@/lib/visits";
 import { sourceTitles, routeKey } from "@/lib/assistant-rules";
 import type { AppList } from "@/lib/assistant-contract";
 import type { rpcContract } from "@/lib/rpc";
-import { briefChoices } from "./inline-brief";
+import { BriefChoices } from "./inline-brief";
+import { appendBrief } from "@/lib/visual-briefs";
 import { resultList } from "@/lib/interactive-reply";
 import { LinkedApp } from "./mcp-apps";
 import { ChatFiles } from "./chat-files";
@@ -168,7 +169,9 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
     if (submitting.current || listening) return;
     submitting.current = true;
     try {
-      if (appendToDraft(composer, owner, part)) {
+      const added = action === "brief" && typeof part === "string"
+        ? appendBrief(composer, owner, part) : appendToDraft(composer, owner, part);
+      if (added) {
         leave();
         return;
       }
@@ -198,11 +201,7 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
     </>}
     {action === "brief" && <>
       <p>Add an editable request to this draft.</p>
-      {briefChoices.map(b => <button key={b.name} type="button" className="sp-action-row"
-        onClick={() => add(b.text)}>
-        <Icon name={b.icon} className="size-4" />
-        <span>{b.name}<small>{b.detail}</small></span>
-      </button>)}
+      <BriefChoices add={add} disabled={composer.isSubmitting} />
     </>}
   </div>;
 }

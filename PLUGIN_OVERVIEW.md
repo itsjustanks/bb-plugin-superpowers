@@ -28,7 +28,7 @@ Choose **Call me when done** to leave a bot working. Answer in BB or read the re
 
 ## Keep working in the same chat
 
-- Use **+ → Inline brief** for a catch-up, a comparison or an evidence review. Check the draft before sending.
+- Use **+ → Inline brief** for a catch-up, a screenshot comparison, a video cut list or a release check. **Sidebar setup** lets you review the optional GenUI install and save your own shortcuts. Check the draft before sending.
 - Open **Chat tools** for files, message search, mentions, dictation and MCP connections. Review each request from a supported MCP app. Private connections stay in the original client.
 - In BB Browser, use **Back to chat** to leave a full-width page ready for another look.
 - Type `@` to distinguish chats by provider and pin. Existing mentions flag archived chats.

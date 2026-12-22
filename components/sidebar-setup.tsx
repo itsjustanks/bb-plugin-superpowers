@@ -2,6 +2,7 @@ import { useBbNavigate, useSdk, useSettings } from "@get-bb/plugin-sdk/app";
 import { useEffect, useState } from "react";
 import { parseSettings } from "@/lib/settings";
 import { GenUiCompanion } from "./gen-ui-companion";
+import { VisualShortcuts } from "./visual-shortcuts";
 
 type Pick = { label: string; selected: boolean };
 type Choices = { list: Pick; navigation: Pick };
@@ -88,5 +89,6 @@ export function SidebarSetup() {
       </ol>
     </details>
     <GenUiCompanion />
+    <VisualShortcuts />
   </div>;
 }

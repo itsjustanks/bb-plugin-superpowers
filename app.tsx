@@ -18,7 +18,7 @@ import { ResultFence } from "./components/mcp-results";
 import { AppDirective, AppFence } from "./components/mcp-apps";
 import { GatewayUserServers, UserServers } from "./components/user-mcp";
 import { SidebarSetup } from "./components/sidebar-setup";
-import { briefCommand, briefMenu, briefPopup } from "./components/inline-brief";
+import { briefCommand, briefMenu, briefPopup, visualCommands } from "./components/inline-brief";
 import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
 import { ProviderHandoff } from "./components/provider-handoff";
@@ -81,6 +81,7 @@ export default definePluginApp((app) => {
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);
+  for (const command of visualCommands) app.composer.experimental_registerCommand(command);
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",
     description: "Choose your sidebar, check child chats and connect optional plugins.",

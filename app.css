@@ -1228,6 +1228,18 @@
   outline-offset: -2px;
 }
 .sp-brief-menu button:disabled { opacity: .55; cursor: default; }
+.sp-brief-label {
+  margin: .375rem .375rem .125rem;
+  padding: .625rem .25rem .125rem;
+  color: var(--muted-foreground);
+  border-top: 1px solid var(--border);
+  font-size: .75rem;
+  font-weight: 550;
+}
+.sp-brief-menu .sp-action-row > span, .sp-extra-action .sp-action-row > span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
 @media (hover: hover) { .sp-brief-menu button:enabled:hover { background: var(--muted); } }
 
 /* BB can mount plugin settings in a narrow column even on desktop. */
@@ -1268,6 +1280,41 @@
 }
 .sp-setup-actions button:first-child { background: var(--primary); color: var(--primary-foreground); }
 .sp-setup-actions button[aria-disabled=true] { color: var(--muted-foreground); }
+.sp-setup-actions button:disabled { opacity: .55; cursor: default; }
+.sp-setup-actions > p, .sp-genui-review { flex: 1 0 100%; min-width: 0; }
+.sp-genui-review {
+  padding: .875rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.sp-genui-review h4 { margin: 0; font-weight: 600; }
+.sp-genui-review a { display: block; margin-top: .5rem; text-decoration: underline; }
+.sp-genui-review code { display: block; font-size: .75rem; }
+.sp-visual-shortcuts { border-top: 1px solid var(--border); }
+.sp-visual-shortcuts :is(p, ul) { margin: 0 0 .625rem; padding: 0; }
+.sp-visual-shortcuts li, .sp-shortcut-list button {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .5rem;
+  overflow-wrap: anywhere;
+}
+.sp-visual-shortcuts small { display: block; font-size: .8125rem; color: var(--muted-foreground); }
+.sp-shortcut-list button { text-align: start; width: 100%; min-height: max(2.75rem, 44px); border-radius: .5rem; }
+.sp-shortcut-list button span { flex: 1; min-width: 0; }
+.sp-shortcut-list button:hover { background: var(--muted); }
+.sp-shortcut-editor label { display: grid; gap: .25rem; margin-bottom: .625rem; }
+.sp-shortcut-editor :is(input, textarea) { min-width: 0; width: 100%; font-size: .875rem; }
+.sp-shortcut-editor textarea {
+  resize: vertical;
+  border: 1px solid var(--input);
+  border-radius: .5rem;
+  padding: .5rem .75rem;
+  background: transparent;
+}
+.sp-visual-shortcuts :is(button, textarea, summary):focus-visible,
+.sp-genui-review :is(a, h4):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .sp-setup-actions button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 @media (hover: hover) {
   .sp-setup-actions button:first-child:hover { opacity: .9; }
@@ -1275,6 +1322,7 @@
 }
 @media (pointer: coarse) {
   .sp-setup-actions button { min-height: max(44px, 2.75rem); }
+  .sp-shortcut-editor :is(input, textarea) { font-size: 1rem; }
 }
 @container (width < 15rem) {
   .sp-setup-actions button { flex: 1 0 100%; }
