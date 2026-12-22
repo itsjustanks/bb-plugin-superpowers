@@ -203,6 +203,8 @@ BB manages imported HTTP connections. Local command servers remain in the provid
 
 On a finished reply, **… → Draft interactive view** adds a request for a view of that specific answer. Sending is always up to you.
 
+For an access review, the agent can show which roles were checked, whether the login screen loaded and who successfully signed in. If you need the launch link, ask to open the preview. For a saved email, the agent can show the wording already available in the chat and flag any missing text. These requests leave earlier messages and mailbox drafts unchanged.
+
 In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat tools in desktop composer** under **This device** first. Select **Messages** for history search or **Panel tabs** to switch between tabs in this pane.
 
 - Preview a workspace file or insert its reference, mention a chat or dictate text. Additions go to your draft. Review them before sending.

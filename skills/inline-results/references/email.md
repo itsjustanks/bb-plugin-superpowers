@@ -2,6 +2,8 @@
 
 Use the same pattern for Slashy and other mail tools. Select one layout. The examples are fictional. Replace every sample value with verified information or clearly identified proposed copy.
 
+For a draft review, show the verified subject, state and available wording in chat. If only the saved state is known, say the wording is unavailable. Never reconstruct a saved draft from a summary. An access or status follow-up does not need the old editor link. If the user asks to open the draft, keep the verified editor link separate from the copyable text.
+
 ## One conversation
 
 Lead with the sender's request and any real deadline. Put the subject on the card. Show enough of the message to decide here. If reading only, omit the reply, tabs and Copy button. When a reply is wanted, make the reply the first tab. Keep the greeting, line breaks and sign-off intact in the copied text. Keep metadata outside it.

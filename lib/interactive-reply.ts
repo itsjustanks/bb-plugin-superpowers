@@ -30,8 +30,9 @@ export const interactiveReply: PluginMessageActionRegistration = {
       run({ confirm }) {
         const request =
           `Show an inline interactive view of your answer @thread:${owner.threadId}#msg=${seq} and its results already in this chat. ` +
-          "Use one BB Gen UI card if available. For Slashy or other email show subject, state, ask and a copyable reply. Distinguish a suggestion from a saved draft. " +
-          "If only a link is present, flag the missing content. Keep this in chat without opening links or creating pages. " +
+          "Use one BB Gen UI card if available. Skip login and draft links. For access checks distinguish assigned roles from confirmed sign-in. " +
+          "For Slashy or other mail reviews show subject, state, ask and available wording to copy. Label suggestions and flag missing text. " +
+          "Keep this in chat without opening links or creating pages. " +
           "Without Gen UI, summarize briefly or make a searchable list. Only for that list, use " + listFormat + limits;
         try {
           if (!appendToDraft(composer, owner, request)) {

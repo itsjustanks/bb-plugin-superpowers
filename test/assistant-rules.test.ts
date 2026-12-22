@@ -74,13 +74,17 @@ describe("Assistant rules",()=>{
       expect(manifest).toContain("("+ref+")");
       return Array.from(readFileSync(folder+ref,"utf8").matchAll(/```ui\n([\s\S]*?)\n```/g),m=>m[1]!);
     });
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(7);
     for(const card of cards) {
       expect(card).toContain("Card(");
       expect(card).not.toMatch(/\b(?:Send|Load|OpenUrl|Image|File)\(|https?:\/\//);
     }
     expect(cards[0]).toContain("Copy(reply)");
     expect(cards[0]).toContain("unsent");
+    const access=cards.find(c=>c.includes('Card("Access review"'));
+    expect(access).toContain("Roles");
+    expect(access).toContain("Sign-in");
+    expect(access).toContain("Unverified");
   });
   it("offers only on-demand skill discovery in a stock chat, including another pin",async()=>{
     const h=await host();
@@ -222,6 +226,8 @@ describe("Assistant rules",()=>{
       expect(result.tools).toEqual([]);
       expect(result.instructions).toContain("inline-results");
       expect(result.instructions).toContain("Slashy");
+      expect(result.instructions).toContain("login and draft links only on request");
+      expect(result.instructions).not.toContain("Access review");
       expect(result.instructions).not.toMatch(/private correspondence|media-studio|Workshop invitation/);
     }
     for(const thread of [{...parent,parentThreadId:main},{...parent,sourceThreadId:main}]) {
@@ -246,6 +252,7 @@ describe("Assistant rules",()=>{
       expect(prompt).toContain("one next action");
       expect(prompt).toContain("If BB Generative UI is active");
       expect(prompt).toContain("Otherwise use plain text");
+      expect(prompt).toContain("login and draft links only on request");
       expect(prompt).toContain('::mcp-app{server="slug" tool="name"}');
       expect(prompt).toContain("Never invent an app");
       expect(prompt).not.toMatch(/ADHD|ui_examples|check_ui|install|diagnosis/i);

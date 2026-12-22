@@ -1,8 +1,8 @@
 // Shared by the editor's preview and BB's synchronous per-session hook.
 // Never read a transcript, call a model or scan a machine from this path.
 export const visualGuidance =
-  'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. For Slashy show subject, status and a copyable reply. ' +
-  'Avoid link-only answers. Pages only on request. For verified public apps put ::mcp-app{server="slug" tool="name"} on its own line. ' +
+  'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. Answer here. For Slashy show status and copyable text. ' +
+  'Pages, login and draft links only on request. For verified public apps put ::mcp-app{server="slug" tool="name"} on its own line. ' +
   'Never invent an app, expose secrets or rerun tools for display.';
 export const RULES_CHANNEL = "assistant-rules";
 export const BRIEF_TOOL = "superpowers_thread_brief";

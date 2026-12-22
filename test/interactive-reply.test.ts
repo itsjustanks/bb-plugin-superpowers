@@ -64,6 +64,19 @@ it("targets the exact message without copying its body, opening a server or subm
   expect(confirm).toHaveBeenCalledOnce();
 });
 
+it("requests in-chat evidence for a mixed status update without copying its private links",async()=>{
+  const {composer,message,get}=await fixture();
+  message.text="Roles checked. [Preview](https://preview.example/login) [Saved draft](https://mail.example/edit?item=private)";
+  get()!.run({invokedFrom:"menu",confirm:vi.fn()});
+  const [prompt]=composer.insert.mock.calls[0]!;
+  expect(prompt).toContain("@thread:thread_one#msg=53");
+  expect(prompt).toContain("Skip login and draft links");
+  expect(prompt).toContain("confirmed sign-in");
+  expect(prompt).toContain("missing");
+  expect(prompt).not.toMatch(/https:|preview\.example|mail\.example|item=private/);
+  expect(composer.submit).not.toHaveBeenCalled();
+});
+
 it("does nothing in a stale pane, changed environment, new draft or closed editor", async () => {
   const { composer, get } = await fixture();
   const item = get()!;

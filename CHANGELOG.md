@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Show access checks in chat and distinguish assigned roles from confirmed sign-in. Inline briefs and visual replies now reserve login and draft links for explicit requests.
+
 ## 0.19.0
 
 - Review and install ComicBit’s optional Generative UI companion from Sidebar setup. Existing copies and disabled settings stay in place.

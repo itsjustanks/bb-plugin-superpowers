@@ -63,6 +63,9 @@ it.each([
   expect(draft.text.match(/BB Gen UI/g)).toHaveLength(1);
   expect(draft.text).toContain("otherwise concise text");
   expect(draft.text).toContain("without creating a page");
+  const review=["Catch me up","Review the work","Refresh the brief","Review email","Explore results"].includes(label!);
+  expect(draft.text.includes("Skip login and draft links unless requested")).toBe(review);
+  if(label==="Review email") expect(draft.text).toContain("Flag missing text");
   expect(draft.text.length).toBeLessThan(365);
   expect(draft.mentions).toEqual([mention]);
   expect(draft.attachments).toEqual([file]);

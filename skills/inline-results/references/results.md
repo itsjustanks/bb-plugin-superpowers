@@ -2,6 +2,21 @@
 
 Use the smallest layout that answers the question. All examples are fictional. Replace the samples with observed data. Omit unknown fields. Never invent numbers, links or completed steps to fill a layout.
 
+## Access checks
+
+Show the environment, the permissions actually checked and the remaining test. A page loading, a role assignment, delivery of a code and a successful sign-in are separate observations. State who verified each one. Preserve known warnings about shared data. If a draft was mentioned earlier, report its state only when relevant. Leave out login and editor links unless the user requests them.
+
+```ui
+Card("Access review", [
+  List([
+    {title: "Roles", detail: "The test workspace lists two reviewers and one editor.", value: Badge("Checked", tone: "good")},
+    {title: "Login page", detail: "The email form appeared in a signed-out browser.", value: Badge("Loaded", tone: "good")},
+    {title: "Sign-in", detail: "No tester has confirmed receiving a code or signing in.", value: Badge("Unverified", tone: "warn")}
+  ]),
+  Details("Next check", [Text("Ask a reviewer to confirm they can open a test record and cannot edit it.")])
+])
+```
+
 ## Priority list
 
 Start with what is actionable. Use readable titles, a short reason and a next move. Keep secondary detail one tap away. Show the scope if the source is partial.
