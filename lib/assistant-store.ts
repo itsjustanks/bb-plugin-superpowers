@@ -134,11 +134,14 @@ export function createAssistantStore(
       // An untitled chat can receive a review on its first turn. Let the
       // provider match the short skill description to the actual request.
       // Never include a transcript, file path or the skill body in the prompt.
-      const skills = offerMediaStudio() ? ["media-studio"] : [];
+      const media = offerMediaStudio();
+      const views = rules ? rules.visualReplies : suggestMcpViews();
+      const skills = media ? ["media-studio"] : [];
+      if (views) skills.push("inline-results");
       // Use the title only as a routing signal. Never echo it into instructions.
-      const hint = skills.length && mediaTitles.some(pattern => pattern.test(thread.title ?? "")) ? mediaHint : "";
+      const hint = media && mediaTitles.some(pattern => pattern.test(thread.title ?? "")) ? mediaHint : "";
       if (!rules) {
-        const text = [suggestMcpViews() && visualGuidance, suggestTaskPlans() && planGuidance, hint]
+        const text = [views && visualGuidance, suggestTaskPlans() && planGuidance, hint]
           .filter(Boolean).join("\n");
         return { tools: [], skills, ...(text ? { instructions: text } : {}) };
       }

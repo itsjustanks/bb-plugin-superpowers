@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.18.0",
-  "description": "Find chats that need you, pin bots, review videos and images with agents, and open interactive MCP apps in BB.",
+  "version": "0.19.0",
+  "description": "Find chats that need you, pin bots, review media, open MCP apps and turn email into inline cards with Generative UI.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Find chats that need you, pin bots, review videos and images with agents, and open interactive MCP apps in BB.",
+    "description": "Find chats that need you, pin bots, review media, open MCP apps and turn email into inline cards with Generative UI.",
     "branding": {
       "icon": "Zap",
       "experimental_icons": {
@@ -156,7 +156,7 @@
     "provider-switching",
     "mobile",
     "mentions",
-    "search",
+    "genui",
     "media-review"
   ],
   "bbMarketplace": {
@@ -167,6 +167,7 @@
     "screenshots": [
       "./screenshots/threads.png",
       "./screenshots/media-studio.png",
+      "./screenshots/inline-email.png",
       "./screenshots/interactive-results.png",
       "./screenshots/sessions.png",
       "./screenshots/archive.png"

@@ -52,7 +52,11 @@ A pulsing dot marks the step in progress. Select a linked title to open the tick
 
 ## Get a brief without leaving the chat
 
-Choose **+ → Inline brief** to catch up, compare options, review evidence or refresh a previous brief. Search for **GenUI** in BB’s command palette to compare screenshots, turn Media Studio notes into a cut list or check which build went live. Each shortcut adds an editable request to your draft, keeping your mentions and attachments. You decide when to send.
+Choose **+ → Inline brief** or search for **GenUI** in BB’s command palette. **Review email** puts the ask, message and a copyable reply together. **Explore results** turns a tool result into a shortlist, comparison or chart. You can also compare screenshots, make a timecoded cut list and check which build went live. Each shortcut adds an editable request to your draft and keeps your mentions and attachments.
+
+For automatic suggestions, enable **Suggest interactive MCP results** in Superpowers settings, or **Visual replies** in a bot’s rules. New sessions get the [Inline results skill](skills/inline-results/SKILL.md). Its [email layouts](skills/inline-results/references/email.md) work with Slashy and other mail tools. A suggestion stays in chat. Copying it neither saves a mailbox draft nor sends mail.
+
+![A fictional workshop email rendered by ComicBit’s Generative UI in BB, with a suggested reply, message tab and Copy reply button](screenshots/inline-email.png)
 
 For inline cards, open **Settings → Plugins → Superpowers → Sidebar setup**. Review the optional [Generative UI](https://getbb.app/marketplace/genui) install from ComicBit or manage your existing copy. Under **Visual shortcuts**, save up to three requests in this browser. [See the shortcuts and setup guide](docs/guide.md#inline-briefs)
 

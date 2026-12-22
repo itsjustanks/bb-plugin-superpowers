@@ -389,6 +389,8 @@ it("shows visual and browser shortcuts from the same picker in Chat tools",async
   expect(screen.getByText("Compare screenshots")).toBeTruthy();
   expect(screen.getByText("Make a cut list")).toBeTruthy();
   expect(screen.getByText("Check a release")).toBeTruthy();
+  expect(screen.getByText("Review email")).toBeTruthy();
+  expect(screen.getByText("Explore results")).toBeTruthy();
   fireEvent.click(screen.getByText("My chart"));
   expect(view.composer.text).toBe(draft+"\n\n"+briefRequest(prompt));
   expect(view.composer.submits).toEqual([]);
@@ -431,6 +433,7 @@ it("drafts an MCP result card request without copying server data, calling tools
   fireEvent.click(screen.getByText("Visualize last result"));
   expect(view.composer.text.startsWith(draft+"\n\nShow the latest MCP tool result")).toBe(true);
   expect(view.composer.text).toContain("Gen UI card");
+  expect(view.composer.text).toContain("copyable reply");
   expect(view.composer.text).not.toContain("Private connection");
   expect(rpc).toHaveBeenCalledTimes(1);
   expect(view.composer.submits).toEqual([]);

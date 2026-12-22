@@ -282,6 +282,8 @@ Open a chat and choose **+ → Inline brief** or search for **Inline brief** in 
 | Refresh the brief | A new snapshot showing what changed and what still needs you |
 | Compare screenshots | Labelled before and after images with a wipe control, or the missing shot if the pair is incomplete |
 | Make a cut list | A timeline of the video notes shared with the agent, including timestamps and marked positions |
+| Review email | The subject, request and status of a Slashy or other email, alongside a copyable suggested reply |
+| Explore results | A priority list, comparison or chart drawn from the results already in this chat |
 | Check a release | A trace from commit to deployment with mismatches and gaps in the available evidence |
 
 The picker uses your current composer and provider. It adds no automatic prompt to other chats. There is no background summarizer, generated web page or second agent. Sending uses a regular turn. Replies depend on the provider and the available context. With [Generative UI](https://github.com/ComicBit/bb-plugin-genui) active, the request asks for an inline card. Otherwise it asks for concise text. Each reply stays in the history. Refresh asks for a new answer and leaves earlier ones intact.
@@ -294,7 +296,9 @@ If you also use Thread Pages, it controls its own page creation. Turn off **Agen
 
 If GenUI is present, use **Manage Generative UI** to check or enable it. Superpowers leaves that copy and its settings alone. Start a new provider session for GenUI’s instructions to take effect. Plain-text briefs work without it.
 
-**Try a shortcut.** Search for **GenUI** in the command palette and choose one of the three visual requests. You can assign keys in BB’s keyboard settings. For a cut list, first use **Add to chat** in Media Studio so the draft contains your timecoded notes. For a comparison, attach both images and identify the original. The release check uses the evidence in the chat and asks the agent to flag anything it cannot verify.
+**Prefer an answer here.** Turn on **Suggest interactive MCP results** in Superpowers settings. For a bot with its own rules use **Visual replies**. In new top-level provider sessions the agent gets a short hint and access to the [Inline results skill](../skills/inline-results/SKILL.md). It can read six layouts on demand. Child chats and forks skip this setup. The switch starts off and grants no connector access.
+
+**Try a shortcut.** Search for **GenUI** in the command palette and choose one of the five visual requests. You can assign keys in BB’s keyboard settings. For a cut list, first use **Add to chat** in Media Studio so the draft contains your timecoded notes. For a comparison, attach both images and identify the original. The release check uses the evidence in the chat and asks the agent to flag anything it cannot verify.
 
 **Save your own.** Expand **Visual shortcuts** in Sidebar setup and choose **Add shortcut**. Give it a name and a request, such as “Group the tasks in this chat by progress on a board.” Superpowers adds the card format and a plain-text fallback for you. Reopen **+ → Inline brief**, **Chat tools → Inline brief** or a pinned bot’s **Brief** button to use it. Select its name in settings to edit or remove it.
 

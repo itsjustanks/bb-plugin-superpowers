@@ -6,6 +6,10 @@ An MCP connection can return a list of messages without providing a mail interfa
 
 On a finished assistant reply, open **… → Draft interactive view**. Superpowers adds a request to the current chat with a link to that reply. It leaves the original reply, existing draft and attachments alone and sends nothing automatically. The action works even if the desktop composer shortcut is off. It is hidden when editing queued messages or viewing an embedded conversation.
 
+Choose **+ → Inline brief → Review email** in a chat with a Slashy or other email result. Ask for the message and a proposed reply in place. With Generative UI, the agent can use a **Reply** tab with **Copy reply** and a **Message** tab with the original ask. Copying changes only your clipboard. A suggested reply is unsaved until you request and confirm a separate save. The skill distinguishes that state from a saved draft or a confirmed send.
+
+When all the agent has is a link, ask it to read the original through the intended account if you want to supply the missing content. Generating a card never requires opening a hosted editor or creating a page. The existing reply remains unchanged.
+
 For more choices, open **Chat tools → Tools → MCP connections** in an existing chat. On desktop, enable **Chat tools in desktop composer** in **This device** first. If the shortcut opens Messages, select **Tools**.
 
 - **Make a searchable list** drafts a request for a local card. This is useful for a set of email summaries, tickets or changes. Type to filter across all rows, select a row to read its detail, or press Escape to clear the filter. Superpowers renders this card without a companion plugin.
@@ -22,7 +26,7 @@ The draft actions keep existing text and attachments. Review the draft before se
 
 ## Set a preference
 
-**Settings → Plugins → Superpowers → Suggest interactive MCP results** adds a short formatting hint to new top-level sessions. It starts off. For bots with their own rules, use **Visual replies** instead. Neither preference grants access to an account. A running provider may keep its earlier instructions. The draft actions are available immediately.
+**Settings → Plugins → Superpowers → Suggest interactive MCP results** adds a short hint and the optional [Inline results skill](../skills/inline-results/SKILL.md) to new top-level sessions. It starts off. For bots with their own rules, use **Visual replies** instead. Neither preference grants access to an account. A running provider may keep its earlier instructions. The draft actions are available immediately.
 
 BB 0.52 exposes assistant Markdown to plugins. It can leave the original tool output, resource reference or sign-in session inside the provider. Superpowers does not intercept every native tool event, rewrite older replies or retrieve previous inboxes. An agent can only summarize the information available to it.
 

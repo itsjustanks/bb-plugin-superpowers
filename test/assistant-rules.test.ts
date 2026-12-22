@@ -36,7 +36,7 @@ async function host(prev?: RuleState, preferMcpViews=false, suggestTaskPlans=fal
     throw Error("Unexpected plugin call");
   });
   const sdkCall = vi.fn(async ({method}: {method:string}) => rpc(method));
-  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",agentSkillIds:["media-studio"],settings:{preferMcpViews,suggestTaskPlans},sdk:{
+  const {bb,harness} = createFakePluginHost({pluginId:"superpowers",agentSkillIds:["media-studio","inline-results"],settings:{preferMcpViews,suggestTaskPlans},sdk:{
     threads:{list:list as never}, plugins:{callRpc:sdkCall as never},
   }});
   finish.push(() => harness.lifecycle.dispose());
@@ -64,6 +64,23 @@ describe("Assistant rules",()=>{
       expect(body).toContain("(" + file + ")");
       expect(readFileSync(folder + "/" + file, "utf8")).toMatch(/^# /);
     }
+  });
+  it("keeps the inline card layouts on demand and their actions local",()=>{
+    const folder="skills/inline-results/";
+    const manifest=readFileSync(folder+"SKILL.md","utf8");
+    expect(manifest).toMatch(/^---\r?\nname: inline-results\r?\ndescription: .*Slashy/);
+    const cards=["email","results"].flatMap(name=>{
+      const ref="references/"+name+".md";
+      expect(manifest).toContain("("+ref+")");
+      return Array.from(readFileSync(folder+ref,"utf8").matchAll(/```ui\n([\s\S]*?)\n```/g),m=>m[1]!);
+    });
+    expect(cards).toHaveLength(6);
+    for(const card of cards) {
+      expect(card).toContain("Card(");
+      expect(card).not.toMatch(/\b(?:Send|Load|OpenUrl|Image|File)\(|https?:\/\//);
+    }
+    expect(cards[0]).toContain("Copy(reply)");
+    expect(cards[0]).toContain("unsent");
   });
   it("offers only on-demand skill discovery in a stock chat, including another pin",async()=>{
     const h=await host();
@@ -187,12 +204,33 @@ describe("Assistant rules",()=>{
     const config=await h.config(other);
     expect(config.instructions).toContain("::mcp-app");
     expect(config.tools).toEqual([]);
-    expect(config.skills).toEqual(["media-studio"]);
+    expect(config.skills).toEqual(["media-studio","inline-results"]);
     expect(h.sdkCall).not.toHaveBeenCalled();
     await h.save(entry({visualReplies:false}));
     expect((await h.config(main)).instructions).not.toContain("::mcp-app");
+    expect((await h.config(main)).skills).toEqual(["media-studio"]);
     await h.harness.setSettings({preferMcpViews:false});
     expect((await h.config(other)).instructions).toBeNull();
+  });
+  it("offers inline results without leaking titles or activating disabled Media Studio",async()=>{
+    const h=await host(undefined,true);
+    await h.harness.setSettings({mediaStudioSkill:false});
+    const parent={id:other,title:"Video editing and private correspondence"};
+    for(const provider of ["claude-code","codex","acp","pi"]) {
+      const result=await h.b.resolveAgentConfiguration(context({thread:parent,provider:{id:provider}}));
+      expect(result.skills).toEqual(["inline-results"]);
+      expect(result.tools).toEqual([]);
+      expect(result.instructions).toContain("inline-results");
+      expect(result.instructions).toContain("Slashy");
+      expect(result.instructions).not.toMatch(/private correspondence|media-studio|Workshop invitation/);
+    }
+    for(const thread of [{...parent,parentThreadId:main},{...parent,sourceThreadId:main}]) {
+      expect(await h.b.resolveAgentConfiguration(context({thread}))).toEqual({tools:[],skills:[],instructions:null});
+    }
+    await h.harness.setSettings({preferMcpViews:false});
+    expect((await h.config(other)).skills).toEqual([]);
+    expect(h.sdkCall).not.toHaveBeenCalled();
+    expect(h.list).not.toHaveBeenCalled();
   });
   it("keeps focus and Gen UI optional, compact, and scoped to a person’s chat",async()=>{
     const h=await host();
@@ -213,7 +251,7 @@ describe("Assistant rules",()=>{
       expect(prompt).not.toMatch(/ADHD|ui_examples|check_ui|install|diagnosis/i);
       expect(prompt.length-base.length).toBeLessThan(700);
       expect(result.tools).toEqual([]);
-      expect(result.skills).toEqual(["media-studio"]);
+      expect(result.skills).toEqual(["media-studio","inline-results"]);
     }
     expect((await after.config(other)).instructions).toBeNull();
     expect(after.sdkCall).not.toHaveBeenCalled();

@@ -50,6 +50,7 @@ it.each([
   ["Review the work","before and after"],["Refresh the brief","subsequent work"],
   ["Compare screenshots","original first"],["Make a cut list","Timeline"],
   ["Check a release","Provenance"],
+  ["Review email","Label unsaved suggestions"],["Explore results","filterable list"],
 ])("adds %s as a single, unsent request after the original text, mentions and image",async(label,detail)=>{
   const {view,q} = await setup({isRunning:true});
   const option=q.getByRole("button",{name:new RegExp(label!)});
@@ -72,8 +73,9 @@ it("handles keyboard traversal without changing the draft and disables stale pic
   const {view,q}=await setup();
   const buttons=q.getAllByRole("button");
   expect(document.activeElement).toBe(buttons[0]);
-  expect(buttons).toHaveLength(7);
-  for (const [key,index] of [["ArrowUp",6],["ArrowDown",0],["End",6],["Home",0]] as const){
+  expect(buttons).toHaveLength(9);
+  const last=buttons.length-1;
+  for (const [key,index] of [["ArrowUp",last],["ArrowDown",0],["End",last],["Home",0]] as const){
     fireEvent.keyDown(document.activeElement!,{key});
     expect(document.activeElement).toBe(buttons[index]);
   }
@@ -84,7 +86,7 @@ it("handles keyboard traversal without changing the draft and disables stale pic
   expect(view.composer.text).not.toContain("BB Gen UI");
   expect(view.composer.submits).toEqual([]);
 });
-it("offers three rebindable GenUI commands, each scoped to a draft in an existing chat",async()=>{
+it("offers rebindable GenUI commands, each scoped to a draft in an existing chat",async()=>{
   const commands = (await loadPluginApp(app)).composerCommands.filter(c=>c.id.startsWith("genui-"));
   expect(commands.map(c=>c.title)).toEqual(visualBriefs.map(b=>"GenUI · "+b.name));
   for (const [i,command] of commands.entries()) {

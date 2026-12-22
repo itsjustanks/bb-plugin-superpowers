@@ -54,6 +54,9 @@ it("targets the exact message without copying its body, opening a server or subm
   expect(prompt).toMatch(/^\n\n/);
   expect(prompt).toContain("@thread:thread_one#msg=53");
   expect(prompt).toContain("mcp-result");
+  expect(prompt.indexOf("Gen UI card")).toBeLessThan(prompt.indexOf("mcp-result"));
+  expect(prompt).toContain("Slashy");
+  expect(prompt).toContain("without opening links or creating pages");
   expect(prompt).toContain("Don’t call tools");
   expect(prompt).not.toContain("Private payload");
   expect(composer.submit).not.toHaveBeenCalled();

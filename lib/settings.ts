@@ -26,7 +26,7 @@ export const SETTINGS = {
   preferMcpViews: {
     type: "boolean",
     label: "Suggest interactive MCP results",
-    description: "Ask agents in ordinary top-level chats to show confirmed MCP apps or Gen UI summaries when useful. Takes effect on a fresh session. Bots with rules use Visual replies.",
+    description: "Offer the Inline results skill in new top-level sessions for email, decisions, tool results and verified MCP apps. Bots with rules use Visual replies. Cards need Generative UI.",
     default: false,
   },
   suggestTaskPlans: {
