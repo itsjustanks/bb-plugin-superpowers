@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.19.1
 
-- Show access checks in chat and distinguish assigned roles from confirmed sign-in. Inline briefs and visual replies now reserve login and draft links for explicit requests.
+- Show assigned roles, login page availability and successful sign-in as separate checks in chat.
+- Keep login and draft links out of routine reviews unless requested. Flag missing email text and distinguish suggested replies from saved drafts.
 
 ## 0.19.0
 

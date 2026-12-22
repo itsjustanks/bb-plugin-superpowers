@@ -298,7 +298,7 @@ If you also use Thread Pages, it controls its own page creation. Turn off **Agen
 
 If GenUI is present, use **Manage Generative UI** to check or enable it. Superpowers leaves that copy and its settings alone. Start a new provider session for GenUI’s instructions to take effect. Plain-text briefs work without it.
 
-**Prefer an answer here.** Turn on **Suggest interactive MCP results** in Superpowers settings. For a bot with its own rules use **Visual replies**. In new top-level provider sessions the agent gets a short hint and access to the [Inline results skill](../skills/inline-results/SKILL.md). It can read six layouts on demand. Child chats and forks skip this setup. The switch starts off and grants no connector access.
+**Prefer an answer here.** Turn on **Suggest interactive MCP results** in Superpowers settings. For a bot with its own rules use **Visual replies**. In new top-level provider sessions the agent gets a short hint and access to the [Inline results skill](../skills/inline-results/SKILL.md). It can load seven layouts on demand, including access reviews. Child chats and forks skip this setup. The switch starts off and grants no connector access.
 
 **Try a shortcut.** Search for **GenUI** in the command palette and choose one of the five visual requests. You can assign keys in BB’s keyboard settings. For a cut list, first use **Add to chat** in Media Studio so the draft contains your timecoded notes. For a comparison, attach both images and identify the original. The release check uses the evidence in the chat and asks the agent to flag anything it cannot verify.
 
