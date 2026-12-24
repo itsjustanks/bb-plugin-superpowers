@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0
+
+- Choose a browser in Chat tools without moving the chat. A trusted test can use BB’s headless browser on the chat machine, even with every other machine offline.
+- Inspect browser availability on demand with `bb superpowers browser-status`. Watch an active BB Browser Automation session, pause its preview or confirm Stop for that session.
+- Review an agent’s proposed click or public text entry in the current turn. BB’s own browser approvals still apply.
+- In BB Desktop, learn named clicks and preview each target before replay. Save a workflow on this device for this chat and site. Replay requires no model calls.
+- Interrupt a bot’s spoken reply to dictate a follow-up. Review the transcript before sending, even after a hands-free call.
+
 ## 0.19.1
 
 - Show assigned roles, login page availability and successful sign-in as separate checks in chat.

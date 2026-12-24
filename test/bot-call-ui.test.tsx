@@ -112,6 +112,31 @@ describe("Bot call controls", () => {
     expect(wire.send).toHaveBeenCalledTimes(1);
   });
 
+  it("interrupts playback before listening and requires review even after hands-free", async () => {
+    const played = defer<boolean>();
+    wire.play.mockReturnValue(played.promise);
+    const { result } = await open();
+    act(() => result.current.setHandsFree(true));
+    act(() => result.current.start());
+    await act(async () => finish(true));
+    expect(result.current.phase).toBe("speaking");
+    const oldSignal = wire.play.mock.calls[0]![1] as AbortSignal;
+    const interrupt = result.current.interrupt;
+    act(interrupt);
+    expect(oldSignal.aborted).toBe(true);
+    expect(result.current.phase).toBe("listening");
+    expect(result.current.handsFree).toBe(false);
+    act(interrupt);
+    await act(async () => played.resolve(true));
+    expect(wire.capture).toHaveBeenCalledTimes(2);
+    expect(wire.capture.mock.calls[1]![0].audio).toBeUndefined();
+    expect(wire.capture.mock.calls[1]![0].signal.aborted).toBe(false);
+    await act(async () => finish(true));
+    expect(result.current.phase).toBe("review");
+    expect(wire.send).toHaveBeenCalledTimes(1);
+    expect(wire.close).toHaveBeenCalledTimes(1);
+  });
+
   it("Finish still reviews in hands-free mode and a changed bot blocks a confirmed send", async () => {
     const { result } = await open();
     act(() => result.current.setHandsFree(true));

@@ -5,6 +5,7 @@
 import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
 import { companionReads } from "./lib/companion-data";
 import { registerChatTasks } from "./lib/chat-tasks";
+import { registerBrowserDesk } from "./lib/browser-desk";
 import { registerCallbacks } from "./lib/bot-callbacks";
 import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
@@ -197,6 +198,7 @@ export default function plugin(bb: BbPluginApi) {
     if (value.threadId !== threadId) throw new Error("Bot changed");
     return value;
   };
+  registerBrowserDesk(bb);
   const callbacks = registerCallbacks(bb, currentPins, async id => (await loadProfile(id)).profile.name);
   // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {

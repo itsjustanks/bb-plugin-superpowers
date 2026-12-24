@@ -17,6 +17,8 @@ import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 
 import { ActionGrid, ExtraAction, type Tool as View } from "./chat-actions";
+import { BrowserWatch } from "./browser-desk";
+import type { BrowserSession, SessionTarget } from "@/lib/browser-routes";
 import type { DraftOwner } from "@/lib/composer-action";
 
 const batch = 30;
@@ -106,6 +108,7 @@ function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
   const buttons = useRef<HTMLSpanElement>(null);
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [view, setView] = useState<View | null>(null);
+  const [monitor, watch] = useState<SessionTarget>();
   const { "data-bb-portaled-overlay": _overlay, ...scope } = usePortalScopeProps();
 
   useLayoutEffect(() => {
@@ -155,12 +158,21 @@ function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
           {shortcut()}
         </span>
       </span>, target)}
+    {target && monitor && !view && createPortal(<div {...scope}>
+      <BrowserWatch key={monitor.session.id} target={monitor} close={() => {watch(undefined);restore();}} />
+    </div>,document.body)}
     {target && view && <ToolsDialog owner={owner} view={view} change={setView} desktop={desktop}
+      watch={session => {
+        const {projectId,threadId,environmentId} = owner;
+        watch({projectId,threadId,environmentId,session});
+        close();
+      }}
       dismiss={close} leave={() => { trigger.current = null; setView(null); }} restore={restore} />}
   </>;
 }
 
-function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop }: {
+function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop, watch }: {
+  watch:(session:BrowserSession)=>void;
   desktop: boolean;
   owner: DraftOwner; view: View; change: (next: View) => void;
   dismiss: () => void; leave: () => void; restore: () => void;
@@ -221,7 +233,7 @@ function ToolsDialog({ owner, view, change, dismiss, leave, restore, desktop }: 
         view === "messages" ? <Messages threadId={owner.threadId} query={query} search={setQuery} leave={leave} /> :
         view === "tools" ? <ActionGrid choose={choose} /> :
         <ExtraAction key={view} owner={owner} action={view} query={query} search={setQuery} change={choose}
-          leave={leave} voice={voice} updateVoice={updateVoice} />}
+          leave={leave} voice={voice} updateVoice={updateVoice} watch={watch} />}
     </DialogContent>
   </Dialog>;
 }

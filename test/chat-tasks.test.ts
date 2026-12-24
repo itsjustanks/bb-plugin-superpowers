@@ -51,6 +51,19 @@ async function setup() {
   return {live, list, events, query, head, boards, tasks, read, links, b, cli, provider, kv:bb.storage.kv};
 }
 
+it("routes browser-status through the registered CLI without running any browser actions", async () => {
+  const h = await setup();
+  const result = await h.b.runCli(["browser-status"],target);
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout ?? "")).toMatchObject({
+    activeSessions:0, connectedProfiles:0, bridge:"unknown", desktopInstances:0,
+  });
+  expect(h.query.mock.calls.map(([q]) => q.method).sort()).toEqual(["browserState","list"]);
+  h.query.mockClear();
+  expect((await h.b.runCli(["browser-status", "--open"],target)).exitCode).toBe(1);
+  expect(h.query).not.toHaveBeenCalled();
+});
+
 describe("A task plan belongs to one chat and one turn", () => {
   it("uses an exact native event, retaining failures and dropping explanations", async () => {
     const h=await setup();

@@ -7,6 +7,9 @@ import "./chat-tasks.css";
 import "./child-work.css";
 import "./mcp-apps.css";
 import "./review.css";
+import "./browser.css";
+import { BrowserApproval } from "./components/browser-approval";
+import { reviewId } from "./lib/browser-review";
 import "./components/review-studio.css";
 import { BrowserTools } from "./components/browser-tools";
 import { MediaInPanel, MediaOpener } from "./components/media-opener";
@@ -41,6 +44,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
+  app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});
   app.slots.experimental_browserToolbarAction?.({
     id: "browser-tools", title: "Browser and chat", component: BrowserTools,
   });

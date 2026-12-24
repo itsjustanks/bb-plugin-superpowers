@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import type { ExperimentalPanelTabs } from "@get-bb/plugin-sdk/app";
+import type { ExperimentalPanelTabs, ExperimentalPluginBrowserToolbarActionProps } from "@get-bb/plugin-sdk/app";
 import app from "../app";
 import { activeBrowser, followBrowser, widthControl } from "../lib/browser-layout";
 import { browserWide } from "../lib/device-toggle";
@@ -106,23 +106,40 @@ it.each(["split", "inert", "hidden", "ambiguous", "unknown", "disabled", "wrong 
   },
 );
 
-async function toolbar(closable = true, threadId = "thr_sample") {
+async function toolbar(closable = true, threadId = "thr_sample", url = "about:blank",
+  page: ExperimentalPluginBrowserToolbarActionProps["experimental_page"] = null) {
   const loaded = await loadPluginApp(app);
   const slot = loaded.browserToolbarActions.find(x => x.id === "browser-tools")!;
   const close = vi.fn(() => true);
   const closeTab = vi.fn(() => true);
   const state: ExperimentalPanelTabs = {
     open: true, selectedKey: "b",
-    tabs: [{ key: "b", title: "Browser", closable, status: null, detail: { kind: "browser", url: "about:blank" } },
+    tabs: [{ key: "b", title: "Browser", closable, status: null, detail: { kind: "browser", url } },
       { key: "term", title: "Shell", closable: true, status: null, detail: { kind: "terminal", terminalId: "one" } }],
   };
   const live = { ...state };
   const getTabs = vi.fn(() => live);
-  renderSlot(slot, { threadId, tabId: "b", url: "about:blank", isCompactViewport: false, experimental_page: null }, {
+  renderSlot(slot, { threadId, tabId: "b", url, isCompactViewport: false, experimental_page: page }, {
     experimental_panelTabs: state, experimental_panel: { close, closeTab, getTabs },
   });
   return { close, closeTab, live, state, getTabs };
 }
+
+it.each([
+  ["thr_sample", "https://example.org/path", true, true],
+  ["thr_sample", "https://example.org/path", false, false],
+  ["thr_sample", "about:blank", true, false],
+  ["new-thread", "https://example.org/path", true, false],
+] as const)("gates workflows on a real chat and browser page, without inspecting content (%s, %s, %s)",
+  async (threadId, url, supported, visible) => {
+    const page = { evaluate: vi.fn(), onMessage: vi.fn() };
+    await toolbar(true, threadId, url, supported ? page : null);
+    const workflow = screen.queryByRole("button", { name: "Browser workflows" });
+    expect(!!workflow).toBe(visible);
+    if (workflow) fireEvent.click(workflow);
+    expect(page.evaluate).not.toHaveBeenCalled();
+    expect(page.onMessage).not.toHaveBeenCalled();
+  });
 
 it("Back keeps the tab, Close targets just the selected Browser and neither operates a terminal", async () => {
   const { close, closeTab, live, state } = await toolbar();

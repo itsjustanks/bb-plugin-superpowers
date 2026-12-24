@@ -1,4 +1,7 @@
 import { latestStart } from "./turn-events";
+import { requestBrowserReview } from "./browser-approval";
+import { browserStatus } from "./browser-desk";
+import { reviewUsage } from "./browser-review";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { visibleThreads } from "./assistant-context";
 import { linkedTasks, shortLabel } from "./linked-tasks";
@@ -80,12 +83,22 @@ export function registerChatTasks(bb: BbPluginApi) {
 
   const usage = 'bb superpowers plan "done Inspect" "doing Implement" "todo Verify"';
   bb.cli?.register({
-    name: "superpowers", summary: "Show progress in the current chat’s Tasks section",
+    name: "superpowers", summary: "Share task progress, check browsers and review a browser step",
     commands: [{ name: "plan", usage,
-      summary: 'Replace the current turn’s checklist. Prefix steps with todo, doing, blocked or done.' }],
+      summary: 'Replace the current turn’s checklist. Prefix steps with todo, doing, blocked or done.' },
+      {name:"browser-status", usage:"bb superpowers browser-status",
+        summary:"Check browser options for this chat without opening a page."},
+      {name:"review-browser", usage:reviewUsage,
+        summary:"Show one proposed click or public text entry. Never pass credentials or personal text."}],
     async run(argv, ctx) {
+      if (argv[0] === "review-browser") return requestBrowserReview(bb,argv.slice(1),ctx);
       const { threadId, projectId, signal } = ctx;
       const target = taskTarget.safeParse({ threadId, projectId });
+      if (argv[0] === "browser-status") {
+        if (argv.length !== 1 || !target.success || !threadId || !projectId)
+          return {exitCode:1,stderr:"Run bb superpowers browser-status inside a BB chat."};
+        return browserStatus(sdk,threadId,projectId,signal);
+      }
       const steps = parseSteps(argv.slice(1));
       if (argv[0] !== "plan" || !steps) return { exitCode: 1, stderr: "Usage: " + usage };
       const unavailable = { exitCode: 1, stderr: "Run inside an active BB chat." };

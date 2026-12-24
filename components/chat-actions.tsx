@@ -14,6 +14,8 @@ import { appendBrief } from "@/lib/visual-briefs";
 import { resultList } from "@/lib/interactive-reply";
 import { LinkedApp } from "./mcp-apps";
 import { ChatFiles } from "./chat-files";
+import { BrowserDesk } from "./browser-desk";
+import type { BrowserSession } from "@/lib/browser-routes";
 import { ChatTasks } from "./chat-tasks";
 import { PinnedOutputs } from "./pinned-outputs";
 import { RecentWork } from "./visit-summary";
@@ -27,8 +29,9 @@ const actions = [
   { id: "voice", name: "Voice note", icon: "Mic", hint: "Dictate and edit" },
   { id: "brief", name: "Inline brief", icon: "Sparkles", hint: "Ask for a card" },
   { id: "recent", name: "Recent activity", icon: "Clock", hint: "Replies and decisions" },
-  { id: "tasks", name: "Tasks", icon: "ListTodo", hint: "Plan and linked tasks" },
+  { id: "browser", name: "Browser", icon: "Globe", hint: "Connections and live view" },
   { id: "outputs", name: "Pinned outputs", icon: "Pin", hint: "Files and messages" },
+  { id: "tasks", name: "Tasks", icon: "ListTodo", hint: "Plan and linked tasks" },
 ] as const;
 export type Action = typeof actions[number]["id"];
 export type Tool = "tools" | "messages" | "tabs" | Action;
@@ -155,7 +158,8 @@ function Connections({ owner, leave, add }: Target & { add: (part: Addition) => 
   </>;
 }
 
-export function ExtraAction({ owner, action, query, search, change, leave, voice, updateVoice }: Query & Target & {
+export function ExtraAction({ owner, action, query, search, change, leave, voice, updateVoice, watch }: Query & Target & {
+  watch:(session:BrowserSession)=>void;
   action: Action; change: (id: Tool) => void;
   voice: string; updateVoice: (text: string) => void;
 }) {
@@ -189,6 +193,7 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
     {action === "tasks" && <ChatTasks threadId={owner.threadId} projectId={owner.projectId} />}
     {action === "outputs" && <PinnedOutputs threadId={owner.threadId} environmentId={owner.environmentId} leave={leave} />}
     {action === "files" && <ChatFiles {...{ owner, query, search, add, leave, current }} />}
+    {action === "browser" && <BrowserDesk {...{owner, add, leave, watch}} />}
     {action === "mentions" && <ChatMentions {...{ owner, query, search, add }} />}
     {action === "connections" && <Connections {...{ owner, leave, add }} />}
     {action === "recent" && <Recent {...{ owner, leave }} />}

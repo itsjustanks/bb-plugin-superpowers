@@ -103,6 +103,8 @@ Messages scheduled for later can stay in the queue during a call. Work that is r
 
 **Hands-free** starts off for every call. It requires local playback and pause detection. Turn it on in a quiet place where it’s safe to send speech without reviewing it. Background voices can count as speech. After a pause of about 1.5 seconds, the bot receives the transcript. The mic reopens only after a successful spoken reply to a short turn. Tapping **Finish** always goes to review, even with hands-free on.
 
+During playback, choose **Interrupt & talk** to stop reading aloud and start a new recording. The previous answer stays in chat. This switches off hands-free sending. Tap **Finish**, check the new words and decide whether to send them. If the microphone is unavailable, continue in chat.
+
 **Mute** discards the current recording. Leaving the page pauses a live call. Switching threads or choosing **End call** closes it. Work already submitted continues in BB. If a bot is busy, needs a decision, or takes too long to answer, continue in the chat.
 
 ### Callbacks and voicemail
@@ -211,6 +213,40 @@ In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat to
 - Open **MCP connections** to inspect connection names and scopes or [work with the last result](mcp-apps.md). **Make a searchable list** works even when the provider returned ordinary text. It adds a request to the draft.
 - Choose **Recent activity** to catch up or request an **Inline brief** to ask the agent a question.
 - Choose **Tasks** for the [parent’s checklist and linked tickets](#parent-tasks).
+- Choose **Browser** to [check connections, watch a session or prepare a browser request](#choose-a-browser).
+
+### Choose a browser
+
+For example, put “Check the phone layout of my local test page” in the composer. Open **Chat tools → Tools → Browser**, choose the browser and select **Add to draft**. Superpowers checks that the target still matches and appends instructions. Check the complete draft before sending it. The normal BB machine and model pickers still control where your chat runs.
+
+| Choice | When to use it | What must be available |
+| --- | --- | --- |
+| Headless browser | A trusted test on the chat machine with a fresh profile. | BB Browser Automation and a working local Chromium launch. BB disables the Chrome sandbox in this mode. Keep untrusted pages and personal sessions out. |
+| BB Desktop | A new tab in a specific connected BB Desktop window. | BB Browser Automation and a connected instance. The tab can use that desktop profile’s cookies. |
+| Browser Bridge | A particular connected browser profile, including on another machine. | Optional Desktop & Browser Agent, its Browser Bridge extension and the host connection. Keep its permission prompts enabled. One Bridge permission can cover the thread. |
+| Ego | A workspace configured with the Ego browser skill. | The skill must be visible to the current provider. The agent still needs to check the installed runtime and its connection. |
+
+**If a machine goes offline**, use **Refresh** and choose a different route explicitly. A server can run a trusted local test by itself. It won’t inherit the login state of a disconnected device. A page on `localhost` belongs to the browser’s machine. Respect workspace restrictions and existing handoffs. A browser request never authorizes native desktop control.
+
+In a BB chat, `bb superpowers browser-status` returns route availability and counts without opening a page. A listed option means the integration is present. A launch, a particular website or a signed-in account can still be unavailable. The command omits tab names, addresses, profile selectors and host IDs. The draft includes the identifiers needed to target the chosen route.
+
+### Review and watch browser actions
+
+The draft asks the agent to propose each click or public text entry. BB displays the site, the control and any proposed text. Choose **Approve once** or **Decline**. The request expires after two minutes. A changed chat or turn invalidates the response. For example, an agent in an active turn can run `bb superpowers review-browser https://example.org type 'Search' 'Design systems'`.
+
+This review depends on the agent following the request. It cannot intercept other tools or give the agent control by itself. Keep the browser’s native permissions on. Enter sensitive values yourself. Never put private data, passwords, codes or full links with query parameters into a review command. Leave uploads, keyboard actions, form submission, selections, dialogs and actions that change data to the person using the browser.
+
+For this chat’s active BB Browser Automation sessions, choose **Watch**. A headless session shows a thumbnail. BB Desktop shows status and provides **Take over** inside the controlled tab. **Pause view** pauses updates while browser work continues. **Stop… → Stop session** ends that specific automation session. Check BB if the result is uncertain. For Browser Bridge use the extension’s pause control. For Ego use its own handoff.
+
+### Learn a click sequence
+
+In BB Desktop, open a trusted HTTPS page or local loopback test page in a chat’s Browser tab. Choose **Browser workflows → Learn clicks**. Interact with named buttons, links and tabs, then choose **Stop learning**. These are real clicks on the page. Use a test account where appropriate.
+
+1. Review the steps. Learning stops after two minutes or 16 supported clicks. The recorder skips typing, forms, ambiguous controls and many sensitive actions. Page changes can end recording. Check the names for private information.
+2. Choose **Review without saving** or name the workflow and choose **Save on device**. You can save up to eight per chat and site on this browser profile. Use the trash button and confirm to delete one.
+3. Start from the same page and choose **Show target**. Verify the highlighted control before choosing **Click once**. A preview expires after 30 seconds. **Pause** clears the highlight. **Take over** returns control to you.
+
+Each click requires a fresh confirmation and uses no model tokens. A matching button label cannot guarantee what an application will do. Check the actual page after each step, especially after a timeout. Superpowers never retries a click with an uncertain result.
 
 ## Media review
 
@@ -415,6 +451,8 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
+| Browser requests | The owner’s picker shows connection metadata. Chosen identifiers enter the draft. Review proposals can appear in BB history. Headless previews may contain page content. Superpowers displays them in memory while watching. |
+| Browser workflows | This device stores the thread ID, site origin, workflow name, control types, labels and matching fingerprints. Anyone using this browser profile can see them. Raw page addresses beyond the origin, typed values and screenshots stay out of saved steps. |
 | Device switches and recent visits | Local browser storage. **Since your last visit** remembers up to 100 chat IDs and visit times. It stores no message bodies. |
 | Visual shortcuts | Up to three names and prompts in this browser profile. Other people using the same profile can see them. Keep secrets out. A chosen prompt enters the BB draft and reaches the agent when you send it. |
 | Media reviews | This device’s browser stores the chat and item identifiers, filenames, comments, markings, timing, fix decisions, captions, keyframes and styling. Named presets live separately. Preview links and media bytes stay out of those records. Clearing site data removes reviews and presets. Downloaded PNGs stay on your device. |

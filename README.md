@@ -120,6 +120,10 @@ Choose **Pin output** on the reply that records a decision, or pin the file in *
 
 On desktop, a single BB Browser pane opens full width by default. **Back to chat** keeps the page open. The **×** beside it closes the browser tab. Keep a side-by-side layout by turning off **Open Browser full width** in [This device](docs/guide.md#browser-width).
 
+**Working with just a server?** Open **Chat tools → Tools → Browser**, choose **Headless browser** for a trusted test and select **Add to draft**. Add what you want checked and send. Your chat stays on its machine. Watch the live preview or stop that session. BB launches headless Chrome without its sandbox, so use it only for pages you trust.
+
+Need a signed-in tab? Choose a connected BB Desktop or Browser Bridge profile explicitly. An installed Ego skill can also appear for an access check. In BB Desktop’s Browser, use **Browser workflows** to learn a short sequence, then check each highlighted control before clicking. [Browser setup, approvals and limits](docs/guide.md#choose-a-browser)
+
 ## Two chats called “Checkout flow”
 
 Type `@flow` in BB’s composer. **Pinned · Codex** tells you which chat you meant before you send. If you archive a referenced thread later, its badge changes in the conversation. The label stays out of the prompt.
@@ -163,6 +167,8 @@ Open a bot you pinned and look above its composer. **Brief** prepares a request 
 Tap the phone beside a bot and choose **Start call**. Say what you need, tap **Finish**, then edit the transcript or send it. The reply stays in that same chat. When your device has a local voice, it can read a short excerpt aloud.
 
 For a conversation without tapping Send, turn on **Hands-free** for that call. A pause after speech sends your message. The mic opens again after a spoken reply. BB handles transcription and each message uses the chat’s normal account, permissions and tools. [How calls work](docs/guide.md#voice-calls)
+
+**Interrupt & talk** stops the spoken reply and opens the mic for a follow-up. It turns off hands-free sending so you can check the new transcript first.
 
 **Need to step away?** While a bot is working, tap its phone button and choose **Call me when done**. Answer in BB to hear the reply or read it later in **Voicemail**. No extra model, phone number or voice subscription is required. [Callbacks and privacy](docs/guide.md#callbacks-and-voicemail)
 

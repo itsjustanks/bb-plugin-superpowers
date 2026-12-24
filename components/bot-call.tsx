@@ -100,6 +100,9 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
         {canPause && <button type="button" onClick={call.pause}>
           {phase === "speaking" ? "Stop audio" : phase === "listening" ? "Mute" : "Cancel"}
         </button>}
+        {phase === "speaking" && <button type="button" className="sp-call-main" onClick={call.interrupt}>
+          Interrupt &amp; talk
+        </button>}
         {phase === "listening" && <button type="button" className="sp-call-main" onClick={call.finish}>Finish</button>}
       </div>
     </DialogContent>

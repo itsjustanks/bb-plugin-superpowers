@@ -21,9 +21,11 @@ export function useBotCall(target: CallTarget) {
   const [reply, setReply] = useState("");
   const [note, setNote] = useState("");
   const job = useRef<AbortController | null>(null);
+  const playback = useRef<AbortSignal | null>(null);
   const finish = useRef<(() => void) | null>(null);
   const first = useRef({ sdk, target });
   const pause = (message = "Mic off. Tap Talk to continue.") => {
+    playback.current = null;
     job.current?.abort();
     job.current = null;
     finish.current = null;
@@ -93,8 +95,10 @@ export function useBotCall(target: CallTarget) {
   }
 
   async function speak(text: string, signal: AbortSignal) {
+    playback.current = signal;
     setPhase("speaking");
     const played = await playVoice(text, signal);
+    if (playback.current === signal) playback.current = null;
     if (signal.aborted) return false;
     if (!played) pause("Audio didn’t start. Try Play or read the reply here.");
     return played;
@@ -135,26 +139,26 @@ export function useBotCall(target: CallTarget) {
 
   // A manually submitted or replayed turn never restarts the mic. Only an
   // explicit hands-free session can continue after successful local playback.
-  const start = () => run(async signal => {
-    const audio = handsFree && readAloud && localVoice() ? voiceMeter() : undefined;
+  const begin = (automatic: boolean) => run(async signal => {
+    const audio = automatic && readAloud && localVoice() ? voiceMeter() : undefined;
     const closeMeter = () => {
       if (audio && audio.state !== "closed") void audio.close().catch(() => {});
     };
     signal.addEventListener("abort", closeMeter, { once: true });
     try {
-      await talk(signal, audio);
+      await talk(signal, automatic, audio);
     } finally {
       signal.removeEventListener("abort", closeMeter);
       if (!signal.aborted) closeMeter();
     }
   });
 
-  async function talk(signal: AbortSignal, audio?: AudioContext) {
+  async function talk(signal: AbortSignal, automatic: boolean, audio?: AudioContext) {
     while (!signal.aborted && visible()) {
       setReply("");
       setDraft("");
       setPhase("connecting");
-      const auto = handsFree && readAloud && !!localVoice();
+      const auto = automatic && readAloud && !!localVoice();
       let clip;
       try {
         clip = await captureVoice({ signal, audio: auto ? audio : undefined, started: (end, detection) => {
@@ -168,8 +172,8 @@ export function useBotCall(target: CallTarget) {
         if (!signal.aborted) pause(error instanceof Error ? error.message : "Microphone unavailable.");
         return;
       }
-      finish.current = null;
       if (signal.aborted || !visible()) return;
+      finish.current = null;
       setPhase("transcribing");
       setNote("");
       const transcript = await sdk.system.transcribeVoice({ file: clip.file, signal }).catch(() => null);
@@ -200,7 +204,16 @@ export function useBotCall(target: CallTarget) {
   }
 
   return {
-    phase, problem, note, draft, setDraft, reply, speaker, handsFree, setHandsFree, start, readAloud,
+    phase, problem, note, draft, setDraft, reply, speaker, handsFree, setHandsFree, readAloud,
+    start: () => begin(handsFree),
+    interrupt: () => {
+      // A stale click from the outgoing playback must not cut off a new clip.
+      if (phase !== "speaking" || !job.current || playback.current !== job.current.signal || !visible()) return;
+      pause();
+      setHandsFree(false);
+      // Force review, even if the previous call used silence detection.
+      begin(false);
+    },
     waitingSeq: phase === "waiting" ? waitingSeq : null,
     detach: () => {
       // Hand the wait to BB without stopping the bot or re-opening the mic.
