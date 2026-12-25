@@ -116,6 +116,29 @@ it("never automatically retries an uncertain stop",async()=>{
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
+it.each(["ended","uncertain","away"])("keeps the monitor keyboard-accessible after Stop (%s)",async outcome=>{
+  const close=vi.fn(), delayed=deferred<Response>();
+  fetcher.mockResolvedValueOnce(Response.json({state:"ready"})).mockReturnValueOnce(delayed.promise);
+  render(<><input aria-label="Draft"/><BrowserWatch close={close} target={{...owner,session}} /></>);
+  await screen.findByText(/Waiting for a frame/);
+  press("Stop…");
+  const confirm=screen.getByRole("button",{name:"Stop session"});
+  confirm.focus();
+  fireEvent.click(confirm);
+  const monitor=screen.getByRole("complementary",{name:"Browser activity"});
+  expect(document.activeElement===monitor).toBe(true);
+  fireEvent.keyDown(monitor,{key:"Escape"});
+  expect(close).not.toHaveBeenCalled();
+  const input=screen.getByLabelText("Draft");
+  if(outcome==="away")input.focus();
+  await act(async()=>delayed.release(outcome==="uncertain" ? new Response(null,{status:503}) : Response.json({state:"ended"})));
+  await screen.findByText(outcome==="uncertain" ? /Stop unconfirmed/ : /Session ended/);
+  expect(document.activeElement===(outcome==="away" ? input : monitor)).toBe(true);
+  fireEvent.keyDown(document.activeElement!,{key:"Escape"});
+  expect(close).toHaveBeenCalledTimes(outcome==="away" ? 0 : 1);
+  expect(fetcher.mock.calls.map(c=>JSON.parse(c[1].body).action)).toEqual(["watch","stop"]);
+});
+
 it("distinguishes a desktop status check from a headless preview without starting either one", async()=>{
   const desktop = {...session, id:"desktop-session", backend:"desktop" as const};
   const view = openDesk({...data,sessions:[session,desktop]});

@@ -159,6 +159,7 @@ export function BrowserWatch({target: scope, close, closeRef}:{
   const {session} = scope;
   const desktop = session.backend === "desktop";
   const warning = useId();
+  const monitor = useRef<HTMLElement>(null);
   const safeAction = useRef<HTMLButtonElement>(null);
   const moveFocus = useRef(false);
   const finished = status === "ended" || status === "uncertain" || status === "stopping";
@@ -166,10 +167,10 @@ export function BrowserWatch({target: scope, close, closeRef}:{
     moveFocus.current = true;
     ask(open);
   }
-  // Only move focus on a direct user action. A background status update
-  // must never pull the cursor out of a draft.
+  // The confirmation buttons disappear during Stop. Keep Escape in reach
+  // without pulling focus back from a draft when the response arrives.
   useLayoutEffect(() => {
-    if (moveFocus.current && !document.hidden) safeAction.current?.focus();
+    if (moveFocus.current && !document.hidden) (safeAction.current ?? monitor.current)?.focus();
     moveFocus.current = false;
   },[confirm]);
   useLayoutEffect(() => {
@@ -207,14 +208,15 @@ export function BrowserWatch({target: scope, close, closeRef}:{
     if (!confirm || hidden || finished || stopJob.current) return;
     const ctrl = new AbortController();
     stopJob.current = ctrl;
-    frame(""); ask(false); show("stopping");
+    frame(""); toggleConfirmation(false); show("stopping");
     try {
       const result = await request({...scope,action:"stop"},ctrl.signal);
       if (!ctrl.signal.aborted) show(result.state === "ended" ? "ended" : "uncertain");
     } catch { if (!ctrl.signal.aborted) show("uncertain"); }
   }
 
-  return <aside className="sp-browser-watch" aria-label="Browser activity" onKeyDown={event => {
+  return <aside ref={monitor} className="sp-browser-watch" tabIndex={-1} aria-label="Browser activity"
+    aria-describedby={warning} onKeyDown={event => {
     if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
     event.preventDefault();
     event.stopPropagation();
