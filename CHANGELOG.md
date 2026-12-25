@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0
+
+- Review and install the optional [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager) companion from Sidebar setup. It turns an app’s MCP server into one command and asks you before anything that may cost money, contact people or change something. Existing copies and disabled settings stay in place.
+
 ## 0.20.1
 
 - The Marketplace overview now starts with a checkout example and three steps to enable the sidebar.
