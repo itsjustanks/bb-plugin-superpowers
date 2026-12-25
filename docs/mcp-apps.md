@@ -34,11 +34,19 @@ BB 0.52 exposes assistant Markdown to plugins. It can leave the original tool ou
 
 ## Open a connected app
 
-The plugin checks the current thread, project, connection and enabled tools. It contacts an eligible server only on request. Connected views use anonymous public HTTPS Streamable HTTP on the standard port, with public IPv4 resolution. The server must be enabled in BB Gateway for that chat. Connections requiring sign-in, custom headers, query parameters, private networks or local processes stay with their original client. Superpowers does not copy tokens. The provider inventory can include servers that are absent from Gateway.
+Choose a connection enabled for this chat. Superpowers checks the thread, project, connection identity and enabled tools on the server. It requests an app only when you choose **Check for apps**. Provider-only configurations stay in their native client.
+
+**Signed-in connections.** BB Gateway handles OAuth and saved headers. Superpowers requests a short-lived thread credential from BB’s own local CLI endpoint and uses it on the selected connection only. The credential stays in server memory. Neither the app frame nor the chat receives it. The host needs BB’s local Gateway endpoint on IPv4 loopback. If BB refuses the request, check access in **MCP connections**. The plugin does not retry through a public endpoint. A change of account or permissions can withhold an in-flight result even if the action ran.
+
+**Public connections.** Servers without authentication use direct Streamable HTTP with public IPv4 resolution. Both paths require an HTTPS address on the standard port without embedded credentials, query parameters or fragments. Apps must be self-contained. The sandbox blocks external scripts, fonts, images and direct network requests.
+
+**Composio.** Select a Composio Connect connection and choose **Check for apps**. If the enabled `COMPOSIO_SEARCH_TOOLS` tool has no app view, Superpowers offers **Find a Composio tool**. Enter a short phrase such as “Find an email draft”, choose **Review search**, inspect **Exact request** if needed and choose **Run once**. This passes your search to Composio and requests a new search session. It sends no conversation history. Expand a match for the tool name and available required fields. The reported status is for that toolkit on the selected connection. Missing status stays unknown.
+
+In Chat tools and in the original chat’s inline card, **Add to draft** appends a request about a match. You can also copy the tool name. In Chat tools, **Ask for this finder in chat** prepares a request for the interactive search card itself. Neither sends your draft. Search never runs any of the matches. If a server advertises its own view, use the app review below.
 
 Read the hostname above a view. A tool request shows its name and exact arguments. **Run once** gives that app the result of one request, which may change service data or cost money. **Decline** rejects it. An app can also propose a text draft or HTTPS link. Each has its own review. Adding text never submits it. A link opens separately.
 
-A tool may offer a view without any attached result. A model-only tool can display data included in the message but cannot be run by the app. If a request ends without a confirmed result, check the service before attempting it again. Closing an app ends the local session and requests remote session termination where supported. Closing cannot undo a request already accepted by the service. Reopen after ten minutes of inactivity or if access changes.
+A tool may offer a view without any attached result. A model-only tool can display data included in the message but cannot be run by the app. If a request ends without a confirmed result, check the service before attempting it again. Closing an app ends the local session and requests remote session termination where supported. Closing cannot undo a request already accepted by the service. Public sessions expire after ten idle minutes. Gateway sessions last up to ten minutes. Reopen near expiry so there is time to confirm a new call.
 
 ## Author a response
 

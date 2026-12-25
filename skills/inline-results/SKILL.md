@@ -15,7 +15,7 @@ Use one fenced `ui` card when BB Generative UI is available. Prefer native compo
 
 Answer the current request. Leave login, preview and unrelated editor links out. A saved draft under review can have its own editor button. Never reuse a link just because it appeared in an earlier reply. If the user asks to open or try something, put the verified destination after the result and label its purpose, environment and sign-in requirement. Never include a sign-in code or a URL that grants access. Prefer BB's native thread or message reference when citing a chat.
 
-Create a separate page, web app, preview or share link only when requested. Keep a useful summary here even then. Use an MCP app only for a verified public app that the reader needs to interact with. Never invent server or tool names.
+Create a separate page, web app, preview or share link only when requested. Keep a useful summary here even then. Use an MCP app only for a verified interactive view on a connection enabled for this chat. Use the exact server and tool in the request. For a confirmed Composio finder request, return the supplied `::mcp-app` line unchanged on its own line. Leave the query and review to the reader. Never invent server or tool names or rerun a tool for display.
 
 ## Keep the boundary
 

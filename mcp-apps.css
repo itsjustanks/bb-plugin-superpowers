@@ -96,6 +96,16 @@
 .sp-app-choice > button {
   margin: 0.1875rem 0.25rem 0.1875rem 0;
 }
+.sp-app-choice[data-launcher] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .875rem;
+}
+.sp-app-choice[data-launcher] > strong { min-width: 0; }
+.sp-app-choice[data-launcher] > button { margin: 0; }
+.sp-app-choice[data-launcher] > [role="status"] { flex-basis: 100%; }
 .sp-app-view .sp-app-heading button {
   flex: none;
 }
@@ -312,4 +322,89 @@
     grid-row: 1;
     grid-column: 2;
   }
+}
+
+.sp-finder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+}
+.sp-finder-title {
+  width: 100%;
+  padding-block-end: .5rem;
+}
+.sp-finder-title strong { font-size: 1rem; }
+.sp-finder-title p, .sp-finder-status {
+  font-size: .8125rem;
+  color: var(--muted-foreground);
+}
+.sp-finder-status:empty { display: none; }
+.sp-finder-status:not(:empty) { margin-block-start: .375rem; }
+.sp-finder .sp-app-review blockquote {
+  border-inline-start: .1875rem solid var(--ring);
+  font-size: .9375rem;
+  padding: .5rem .625rem;
+  margin: .625rem 0;
+  background: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: .25rem;
+}
+.sp-finder .sp-app-review summary {
+  font-size: .8125rem;
+  min-height: 2.5rem;
+}
+.sp-finder label {
+  font-size: 0.8125rem;
+  font-weight: 530;
+}
+.sp-finder input {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  padding-inline: 0.625rem;
+}
+.sp-finder .sp-app-review,
+.sp-finder details {
+  width: 100%;
+  min-width: 0;
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--border);
+}
+.sp-finder summary {
+  font-weight: 530;
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 0.375rem 0;
+  line-height: 1.4;
+  min-height: 2.75rem;
+}
+.sp-finder summary small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.sp-finder summary small[data-active] {
+  color: var(--foreground);
+}
+.sp-finder code {
+  font-size: 0.75rem;
+  white-space: normal;
+  user-select: text;
+}
+.sp-finder > button:not(:disabled) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.sp-finder > button:disabled {
+  cursor: default;
 }

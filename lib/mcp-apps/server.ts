@@ -4,6 +4,7 @@ import { z } from "zod";
 import { visibleThreads } from "../assistant-context";
 import {
   appPath,
+  accessChangedAfterCall,
   bounded,
   object,
   resource,
@@ -14,8 +15,9 @@ import {
   type AppTool,
 } from "./content";
 import { AppConnection, InvalidToolInput, publicEndpoint, type Wire } from "./transport";
+import { gatewayId as pluginId, gatewayLifetime, gatewayTransport, type Gateway } from "./gateway";
+import { offersSearch, searchArgs, searchLimit, searchMatches, searchTool } from "./composio";
 
-const pluginId = "bb--mcp-gateway";
 const idleLimit = 10 * 60 * 1000;
 const id = z.string().regex(/^[\w-]{1,160}$/);
 const target = z.object({ threadId: id, projectId: id, connection: z.string().regex(slugPattern) }).strict();
@@ -25,6 +27,12 @@ const command = z.discriminatedUnion("action", [
   target.extend({ action: z.literal("discover") }),
   live.extend({ action: z.literal("open"), tool }),
   live.extend({ action: z.literal("call"), tool, args: z.unknown(), sequence: z.number().int().positive() }),
+  live.extend({
+    action: z.literal("search"),
+    tool: z.literal(searchTool),
+    query: z.string().trim().min(1).max(searchLimit).regex(/^[^\x00-\x1f\x7f]+$/),
+    sequence: z.number().int().positive(),
+  }),
   live.extend({ action: z.literal("close") }),
 ]);
 const access = z.object({
@@ -37,6 +45,7 @@ const access = z.object({
       url: z.string(),
       homeProjectId: z.string().nullable(),
       on: z.boolean(),
+      signedIn: z.boolean().optional(),
     })
   ),
 });
@@ -49,7 +58,12 @@ const catalog = z.object({
       homeProjectId: z.string().nullable(),
       updatedAt: z.number(),
       headerNames: z.array(z.string()),
-      signIn: z.unknown(),
+      signIn: z.object({
+        signedInAt: z.number(),
+        needsMoreAccess: z.boolean(),
+        issuer: z.string(),
+        scope: z.string().nullable(),
+      }).nullable(),
     })
   ),
 });
@@ -58,16 +72,19 @@ const tools = z.object({
   failed: z.array(z.unknown()),
 });
 type Sdk = BbPluginApi["sdk"];
-type Grant = { key: string; url: URL; allowed: Set<string> };
+type Grant = { key: string; url: URL; gateway: boolean; allowed: Set<string> | null };
 type Definition = AppTool & { appVisible: boolean };
 const unavailable = "This chat can’t reach that app. Check MCP connections.";
 const unsupported =
-  "This connection uses sign-in, headers or a private address. Open an embedded view or use the original tool.";
+  "This app requires a public HTTPS address. Check the connection in BB.";
+const needsGateway =
+  "This connection needs BB Gateway for sign-in. Check MCP connections and reopen the app.";
 const changed = "App access changed or expired. Close the app and check again.";
 const missing = "No supported view was returned. The original tool is still available in chat.";
 class Notice extends Error {}
+class AccessChanged extends Notice {}
 
-async function grant(sdk: Sdk, scope: AppTarget): Promise<Grant> {
+async function grant(sdk: Sdk, scope: AppTarget, expected?: string): Promise<Grant> {
   const { threadId, projectId, connection } = scope;
   const thread = (await visibleThreads(sdk, [threadId], "chat")).get(threadId);
   if (thread?.projectId !== projectId) throw new Notice(unavailable);
@@ -103,13 +120,23 @@ async function grant(sdk: Sdk, scope: AppTarget): Promise<Grant> {
     server.homeProjectId !== row.homeProjectId
   )
     throw new Notice(changed);
-  if (server.signIn !== null || server.headerNames.length) throw new Notice(unsupported);
+  if (server.signIn ? !row.signedIn || server.signIn.needsMoreAccess : row.signedIn)
+    throw new Notice(needsGateway);
   let url: URL;
   try {
     url = publicEndpoint(row.url);
   } catch {
     throw new Notice(unsupported);
   }
+  const gateway = !!server.signIn || server.headerNames.length > 0;
+  const key = JSON.stringify([
+    threadId, projectId, connection, server.id, server.homeProjectId, url.href,
+    server.updatedAt, server.headerNames, server.signIn,
+  ]);
+  if (expected !== undefined && expected !== key) throw new Notice(changed);
+  // BB's connection-specific MCP tools/list and tools/call both enforce
+  // disabled tools. The generic RPC enumerates every connection upstream.
+  if (gateway) return { key, url, gateway, allowed: null };
   const indexTools = await sdk.plugins.callRpc({
     pluginId,
     method: "tools.list",
@@ -125,11 +152,11 @@ async function grant(sdk: Sdk, scope: AppTarget): Promise<Grant> {
     seen.add(entry.tool);
     if (entry.enabled) allowed.add(entry.tool);
   }
-  const key = JSON.stringify([threadId, projectId, connection, server.id, url.href, server.updatedAt]);
-  return { key, url, allowed };
+  return { key, url, gateway, allowed };
 }
 
-async function advertised(client: AppConnection, allowed: Set<string>, signal: AbortSignal) {
+async function advertised(client: AppConnection, permit: Grant, signal: AbortSignal) {
+  let finder: string | undefined;
   let cursor: string | undefined;
   const result: Definition[] = [];
   const seen = new Set<string>();
@@ -137,12 +164,17 @@ async function advertised(client: AppConnection, allowed: Set<string>, signal: A
     const data = await client.request("tools/list", cursor ? { cursor } : {}, signal);
     if (!Array.isArray(data.tools)) throw new Notice(missing);
     for (const def of data.tools) {
-      if (!object(def) || typeof def.name !== "string" || !toolPattern.test(def.name) || !allowed.has(def.name))
+      if (!object(def) || typeof def.name !== "string" || !toolPattern.test(def.name) || (permit.allowed && !permit.allowed.has(def.name)))
         continue;
       if (seen.has(def.name)) throw new Notice(changed);
       seen.add(def.name);
       const uri = toolUri(def);
-      if (!uri || !object(def.inputSchema) || !bounded(def.inputSchema, 16384)) continue;
+      if (!object(def.inputSchema) || !bounded(def.inputSchema, 16384)) continue;
+      if (!uri) {
+        if (permit.gateway && offersSearch(permit.url, def, def.inputSchema))
+          finder = JSON.stringify(def.inputSchema);
+        continue;
+      }
       const meta = object(def._meta) ? def._meta : {};
       const visibility = object(meta.ui) ? meta.ui.visibility : undefined;
       const appVisible = visibility === undefined || (Array.isArray(visibility) && visibility.includes("app"));
@@ -150,7 +182,7 @@ async function advertised(client: AppConnection, allowed: Set<string>, signal: A
         result.push({ name: def.name, uri, schema: def.inputSchema, appVisible });
     }
     if (result.length > 100 || !bounded(result, 256 * 1024)) throw new Notice(missing);
-    if (data.nextCursor == null || data.nextCursor === "") return result;
+    if (data.nextCursor == null || data.nextCursor === "") return { views: result, finder };
     if (typeof data.nextCursor !== "string" || data.nextCursor.length > 2048) throw new Notice(missing);
     cursor = data.nextCursor;
   }
@@ -164,12 +196,14 @@ type Session = {
   key: string;
   client: AppConnection;
   definitions: Definition[];
+  finder?: string;
+  deadline: number;
   until: number;
   uri?: string;
   sequence: number;
   busy: boolean;
 };
-export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
+export function appService(sdk: Sdk, wire?: Wire, now = Date.now, gateway?: Gateway) {
   const sessions = new Map<string, Session>();
   let disposed = false;
   let running = 0;
@@ -179,7 +213,26 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
     session?.client.close();
   }
   function expire() {
-    for (const [token, s] of sessions) if (s.until <= now()) drop(token);
+    for (const [token, s] of sessions) if (!s.busy && s.until <= now()) drop(token);
+  }
+  // BB checks permission on dispatch. A view also loses its result if
+  // access or account changed while the upstream request was in flight.
+  async function recheck(cmd: AppTarget, permit: Grant, session?: Session, signal?: AbortSignal) {
+    if (!permit.gateway) return;
+    try {
+      await grant(sdk, cmd, permit.key);
+      if (session && signal && "tool" in cmd) {
+        const { views, finder } = await advertised(session.client, permit, signal);
+        const expected = session.definitions.find(d => d.name === cmd.tool);
+        const current = views.find(d => d.name === cmd.tool);
+        if (expected ? JSON.stringify(current) !== JSON.stringify(expected) :
+          !session.finder || finder !== session.finder || cmd.tool !== searchTool) throw new Notice(changed);
+        await grant(sdk, cmd, permit.key);
+      }
+    } catch (error) {
+      if (error instanceof Notice && session) throw new AccessChanged(accessChangedAfterCall);
+      throw error;
+    }
   }
   async function dispatch(raw: unknown, signal: AbortSignal) {
     const cmd = command.parse(raw);
@@ -189,15 +242,23 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
     if (cmd.action === "discover") {
       if (sessions.size + running > 24) throw new Notice("Close another app and try again.");
       const permit = await grant(sdk, cmd);
-      const client = new AppConnection(permit.url, wire);
+      if (permit.gateway && !gateway) throw new Notice(needsGateway);
+      const deadline = permit.gateway ? now() + gatewayLifetime : Infinity;
+      const transport = permit.gateway ? await gateway!(cmd, signal).catch(() => {
+        throw new Notice(needsGateway);
+      }) : wire;
+      if (disposed || signal.aborted) throw new Notice(changed);
+      const client = new AppConnection(permit.url, transport);
       try {
         await client.start(signal);
-        const definitions = await advertised(client, permit.allowed, signal);
-        if (!definitions.length) {
+        const { views: definitions, finder } = await advertised(client, permit, signal);
+        if (!definitions.length && !finder) {
           client.close();
           return { apps: [] };
         }
-        if (disposed || signal.aborted) throw new Notice(changed);
+        const apps = definitions.map(({ name }) => name);
+        await recheck(cmd, permit);
+        if (disposed || signal.aborted || now() >= deadline) throw new Notice(changed);
         const token = randomBytes(32).toString("hex");
         sessions.set(token, {
           threadId,
@@ -206,11 +267,13 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
           key: permit.key,
           client,
           definitions,
-          until: now() + idleLimit,
+          finder,
+          deadline,
+          until: Math.min(deadline, now() + idleLimit),
           sequence: 0,
           busy: false,
         });
-        return { token, apps: definitions.map(({ name }) => name), host: permit.url.hostname };
+        return { token, apps, host: permit.url.hostname, viaGateway: permit.gateway, composio: !!finder };
       } catch (error) {
         client.close();
         throw error;
@@ -230,17 +293,41 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
       return {};
     }
     if (session.busy) throw new Notice("Wait for the current request.");
+    // A gateway credential lasts 11 minutes. Leave the whole 90s call
+    // budget plus clock margin for an admitted request. Never discard
+    // an in-flight reply merely because the idle sweep ran.
+    const finishBy = session.deadline + 60_000;
+    if (cmd.action !== "open" && now() + 95_000 >= finishBy) {
+      drop(token);
+      throw new Notice(changed);
+    }
     session.busy = true;
     try {
-      const permit = await grant(sdk, cmd);
+      const permit = await grant(sdk, cmd, session.key);
       const active = () =>
-        !disposed && !signal.aborted && sessions.get(token) === session && now() < session.until;
-      if (!active() || permit.key !== session.key || !permit.allowed.has(cmd.tool)) throw new Notice(changed);
+        !disposed && !signal.aborted && sessions.get(token) === session && now() < finishBy;
+      if (!active() || (permit.allowed && !permit.allowed.has(cmd.tool))) throw new Notice(changed);
+      if (cmd.action === "search") {
+        // Only a local search form can use this operation. An embedded view
+        // can never add a tool to the list or supply Composio execution args.
+        if (!session.finder || session.uri || cmd.sequence !== session.sequence + 1) throw new Notice(changed);
+        const { finder } = await advertised(session.client, permit, signal);
+        if (!active() || session.finder !== finder) throw new Notice(changed);
+        session.sequence++;
+        const result = await session.client.request(
+          "tools/call", { name: searchTool, arguments: searchArgs(cmd.query) }, signal
+        );
+        await recheck(cmd, permit, session, signal);
+        if (!active()) throw new Notice(changed);
+        const matches = searchMatches(result);
+        if (!matches) throw new Notice("This search didn’t return a tool list. Check Composio in BB.");
+        return { matches };
+      }
       const approved = session.definitions.find((d) => d.name === cmd.tool);
       if (!approved) throw new Notice(missing);
       // The remote service can change visibility or move a tool to another
       // resource without editing the BB connection. Reject that stale review.
-      const current = await advertised(session.client, permit.allowed, signal);
+      const { views: current } = await advertised(session.client, permit, signal);
       const definition = current.find((d) => d.name === cmd.tool);
       if (!active() || !definition || JSON.stringify(definition) !== JSON.stringify(approved))
         throw new Notice(changed);
@@ -248,12 +335,13 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
         if (session.uri) throw new Notice(changed);
         const { uri } = definition;
         const result = await session.client.request("resources/read", { uri }, signal);
+        await recheck(cmd, permit, session, signal);
         if (!active() || !Array.isArray(result.contents) || result.contents.length !== 1)
           throw new Notice(missing);
         const view = resource(result.contents[0], uri);
         if (!view) throw new Notice(missing);
         session.uri = uri;
-        session.until = now() + idleLimit;
+        session.until = Math.min(session.deadline, now() + idleLimit);
         const callable = current.filter(
           (d) =>
             d.uri === uri &&
@@ -275,7 +363,7 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
         throw new Notice(changed);
       // Consume the sequence before I/O. A timeout must never replay a write.
       session.sequence++;
-      session.until = now() + idleLimit;
+      session.until = Math.min(session.deadline, now() + idleLimit);
       const result = await session.client
         .request("tools/call", { name: cmd.tool, arguments: cmd.args }, signal)
         .catch((error: unknown) => {
@@ -285,10 +373,17 @@ export function appService(sdk: Sdk, wire?: Wire, now = Date.now) {
             content: [{ type: "text", text: "Invalid arguments. Check the input schema." }],
           };
         });
+      await recheck(cmd, permit, session, signal);
       if (!active() || !bounded(result, 256 * 1024) || !Array.isArray(result.content))
         throw new Notice(missing);
-      session.until = now() + idleLimit;
-      return { result };
+      session.until = Math.min(session.deadline, now() + idleLimit);
+      if (!permit.gateway) return { result };
+      const safe = result as Record<string, unknown>;
+      return { result: {
+        content: safe.content,
+        ...(object(safe.structuredContent) && { structuredContent: safe.structuredContent }),
+        ...(typeof safe.isError === "boolean" && { isError: safe.isError }),
+      } };
     } catch (error) {
       drop(token);
       throw error;
@@ -352,7 +447,7 @@ async function payload(req: Request) {
 
 export function registerApps(bb: BbPluginApi) {
   if (!bb.http?.route || !bb.http.experimental_caller || !bb.onDispose) return;
-  const service = appService(bb.sdk);
+  const service = appService(bb.sdk, undefined, Date.now, gatewayTransport(() => bb.server.loopbackBaseUrl));
   const timer = setInterval(service.expire, 60000);
   timer.unref?.();
   bb.onDispose(() => {
@@ -381,14 +476,16 @@ export function registerApps(bb: BbPluginApi) {
         return json(
           await service.handle(
             raw,
-            AbortSignal.any([req.signal, AbortSignal.timeout(execution ? 90000 : 30000)])
+            AbortSignal.any([req.signal, AbortSignal.timeout(execution || (object(raw) && raw.action === "search") ? 90000 : 30000)])
           ),
           200
         );
       } catch (error) {
         return json(
           {
-            error: execution
+            error: execution && error instanceof AccessChanged
+              ? accessChangedAfterCall
+              : execution
               ? "No confirmed result. Check the original service before trying again."
               : error instanceof Notice
                 ? error.message

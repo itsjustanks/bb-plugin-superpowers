@@ -2,6 +2,8 @@
 // Nothing here resolves a URL, runs HTML or looks at another message.
 export const appMime = "text/html;profile=mcp-app";
 export const appVersion = "2026-01-26";
+export const accessChangedAfterCall =
+  "BB sign-in or access changed. The action may have run. Check the original service before retrying.";
 export const appPath = "/mcp-apps";
 export const maxBytes = 1024 * 1024;
 export const toolPattern = /^[A-Za-z0-9_.-]{1,128}$/;

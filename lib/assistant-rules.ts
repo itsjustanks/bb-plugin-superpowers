@@ -4,7 +4,7 @@ export const savedDraftActions =
   "Offer Copy draft for saved text and Open in Slashy for a verified matching open_in_slashy.";
 export const visualGuidance =
   'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. ' +
-  savedDraftActions + ' Pages and login links only on request. Verified public apps:\n' +
+  savedDraftActions + ' Pages and login links only on request. Verified BB apps:\n' +
   '::mcp-app{server="slug" tool="name"}\nNever invent an app, leak secrets or rerun tools for display.';
 export const RULES_CHANNEL = "assistant-rules";
 export const BRIEF_TOOL = "superpowers_thread_brief";

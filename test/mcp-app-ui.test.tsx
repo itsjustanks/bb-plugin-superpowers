@@ -215,3 +215,127 @@ it("renders an offline searchable snapshot and never treats a result as a URL, t
   expect(screen.getByText("Fallback")).toBeTruthy();
   expect(calls).toEqual([]);
 });
+
+function finder(search?: () => Promise<unknown>) {
+  const ops: Record<string, unknown>[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (_url, init: RequestInit) => {
+    const input = JSON.parse(String(init.body));
+    ops.push(input);
+    const data = input.action === "discover"
+      ? { token: "a".repeat(64), viaGateway: true, composio: true, apps: [], host: "connect.composio.dev" }
+      : input.action === "search" ? await search?.() ?? {
+          matches: [{ name: "MAIL_DRAFTS", toolkit: "mail", required: ["folder"], connected: true }],
+        } : {};
+    return { ok: true, json: async () => data };
+  }));
+  return ops;
+}
+
+const finderTarget = { threadId: "demo", projectId: "project", connection: "work" };
+const review = async () => {
+  select("Check for apps · work");
+  const field = await screen.findByLabelText("What would you like to do?");
+  fireEvent.change(field, { target: { value: "Find drafts" } });
+  fireEvent.keyDown(field, { key: "Enter" });
+};
+
+it("keeps the finder bound to one connection and requires a deliberate search before drafting", async () => {
+  const ops = finder();
+  const add = vi.fn();
+  render(<LinkedApp {...finderTarget} add={add} />);
+  await review();
+  expect(document.activeElement).toBe(screen.getByRole("group", {name:"Review tool search"}));
+  expect(screen.getByText("Find drafts").closest("blockquote")).toBeTruthy();
+  expect(screen.getByText("COMPOSIO_SEARCH_TOOLS").closest("details")?.open).toBe(false);
+  fireEvent.click(screen.getByText("Exact request"));
+  expect(screen.getByText("COMPOSIO_SEARCH_TOOLS").closest("details")?.open).toBe(true);
+  select("Edit search");
+  select("Review search");
+  expect(ops.map(o => o.action)).toEqual(["discover"]);
+  select("Run once");
+  expect(await screen.findByText("Drafts")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByText("Matching tools"));
+  expect(ops[1]).toEqual({
+    ...finderTarget, token: "a".repeat(64), action: "search", sequence: 1, tool: "COMPOSIO_SEARCH_TOOLS", query: "Find drafts",
+  });
+  expect(add).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Drafts"));
+  select("Add to draft");
+  expect(add).toHaveBeenCalledWith(expect.stringContaining("MAIL_DRAFTS on the work Composio connection"));
+  select("Ask for this finder in chat");
+  expect(add).toHaveBeenLastCalledWith(expect.stringContaining('::mcp-app{server="work" tool="COMPOSIO_SEARCH_TOOLS"}'));
+  expect(screen.queryByRole("textbox")?.outerHTML).not.toContain("a".repeat(64));
+  expect(screen.queryByTitle("Interactive MCP app")).toBeNull();
+  select("Close");
+  expect(ops.map(o => o.action)).toEqual(["discover", "search", "close"]);
+});
+
+function inlineFinder(threadId: string, projectId = "project") {
+  return renderSlot(
+    { component: () => <LinkedApp {...finderTarget} tool="COMPOSIO_SEARCH_TOOLS" input={{ queries: ["private"] }} /> },
+    {},
+    { composer: { text: "Original", attachmentCount: 2, scope: { kind: "thread", threadId, projectId, environmentId: null } } }
+  );
+}
+
+it.each([["demo", "project", true], ["elsewhere", "project", false], ["demo", "other", false]] as const)(
+  "offers an inline match to the original draft only (%s / %s)", async (threadId, projectId, sameDraft) => {
+    const ops = finder();
+    const view = inlineFinder(threadId, projectId);
+    select("Check for apps");
+    const field = await screen.findByLabelText("What would you like to do?");
+    fireEvent.change(field, { target: { value: "Find drafts" } });
+    select("Review search");
+    select("Run once");
+    fireEvent.click(await screen.findByText("Drafts"));
+    expect(screen.getByRole("button", { name: "Copy name" })).toBeTruthy();
+    if (sameDraft) {
+      select("Add to draft");
+      expect(view.composer.text).toContain("Original\n\nCheck MAIL_DRAFTS on the work Composio connection.");
+      expect(screen.getByText("Added to this chat’s draft.")).toBeTruthy();
+    } else {
+      expect(screen.queryByText("Add to draft")).toBeNull();
+      expect(view.composer.text).toBe("Original");
+    }
+    expect(view.composer.attachmentCount).toBe(2);
+    expect(view.composer.submits).toEqual([]);
+    expect(ops.map(o => o.action)).toEqual(["discover", "search"]);
+  }
+);
+
+it("never submits an assistant-provided search or offers a different tool for an inline reference", async () => {
+  const ops = finder();
+  const view = render(<LinkedApp {...finderTarget} tool="other" />);
+  select("Check for apps");
+  await screen.findByText("No compatible app advertised for this chat.");
+  view.unmount();
+  inlineFinder("demo");
+  select("Check for apps");
+  const field = await screen.findByLabelText("What would you like to do?") as HTMLInputElement;
+  expect(field.value).toBe("");
+  expect(screen.queryByText("private")).toBeNull();
+  expect(ops.map(o => o.action)).toEqual(["discover", "close", "discover"]);
+});
+
+it("drops late Composio results and pending consent if the chat changes", async () => {
+  let finish!: (value: unknown) => void;
+  const ops = finder(() => new Promise(resolve => { finish = resolve; }));
+  const view = render(<LinkedApp {...finderTarget} />);
+  await review();
+  select("Run once");
+  view.rerender(<LinkedApp {...finderTarget} threadId="next" />);
+  finish({ matches: [{ name: "OLD_RESULT", toolkit: "old", required: null, connected: null }] });
+  await waitFor(() => expect(ops.map(o => o.action)).toEqual(["discover", "search", "close"]));
+  expect(screen.queryByText("OLD_RESULT")).toBeNull();
+  expect(screen.queryByText("Run once")).toBeNull();
+});
+
+it("cleans up a failed search without retrying or revealing the remote error", async () => {
+  const ops = finder(async () => { throw new Error("private gateway error"); });
+  render(<LinkedApp {...finderTarget} />);
+  await review();
+  select("Run once");
+  expect(await screen.findByText(/Couldn’t confirm the search/)).toBeTruthy();
+  expect(document.body.innerText ?? "").not.toContain("private gateway error");
+  expect(ops.map(o => o.action)).toEqual(["discover", "search", "close"]);
+});

@@ -140,7 +140,7 @@ function Connections({ owner, leave, add }: Target & { add: (part: Addition) => 
       {data.truncated && <p>Some entries were omitted.</p>}
       {data.apps.some(a=>a.source==="gateway" && a.on) && <details className="sp-app-explore" onToggle={e => setExplore(e.currentTarget.open)}>
         <summary>Interactive MCP apps</summary>
-        <p>Check a public server for views. Private sign-ins stay with BB.</p>
+        <p>Choose a connection to check for apps or find Composio tools. BB manages sign-in.</p>
         {explore && data.apps.filter(a=>a.source==="gateway" && a.on).map(a=>
           <LinkedApp key={a.name} add={add} connection={a.name} threadId={threadId} projectId={projectId} />)}
       </details>}

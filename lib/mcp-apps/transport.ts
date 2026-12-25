@@ -1,4 +1,5 @@
 import { resolve4 } from "node:dns/promises";
+import type { ClientRequest, IncomingMessage } from "node:http";
 import { isIPv4 } from "node:net";
 import { request } from "node:https";
 import { appMime, maxBytes, object, type Data } from "./content";
@@ -6,8 +7,8 @@ import { appMime, maxBytes, object, type Data } from "./content";
 const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const denied = () => new Error("The app server did not return a supported response.");
 
-// BB does not export its authenticated transport to other plugins. This client
-// only handles public Streamable HTTP servers selected from a live BB grant.
+// Direct transport is for anonymous Streamable HTTP only. Authenticated
+// connections use the separate, fixed BB Gateway transport.
 // Never follow a redirect, resolve a name twice or accept credentials.
 export function publicEndpoint(raw: string) {
   const target = new URL(raw);
@@ -117,8 +118,8 @@ const wire: Wire = async (url, body, headers, id, signal, endSession = false) =>
     }),
   ]);
   if (!address[0] || !address.every(publicIp)) throw denied();
-  return new Promise((resolve, reject) => {
-    const req = request(
+  return exchange(body, id, endSession, (receive) =>
+    request(
       {
         hostname: address[0],
         servername: url.hostname,
@@ -130,42 +131,55 @@ const wire: Wire = async (url, body, headers, id, signal, endSession = false) =>
         rejectUnauthorized: true,
         headers: { ...headers, host: url.hostname, "Content-Length": Buffer.byteLength(body) },
       },
-      (res) => {
-        const fail = (reason?: unknown) => {
-          res.destroy();
-          reject(reason instanceof InvalidToolInput ? reason : denied());
-        };
-        res.on("error", () => reject(denied()));
-        if (res.statusCode !== 200 && !(id === null && (endSession || res.statusCode === 202))) return fail();
-        if (id === null) {
-          res.destroy();
-          resolve({ result: {} });
-          return;
-        }
-        const mime = res.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
-        if (mime !== "application/json" && mime !== "text/event-stream") return fail();
-        const feed = replyReader(id, mime === "text/event-stream");
-        const read = (chunk: Uint8Array, final = false) => {
-          try {
-            const result = feed(chunk, final);
-            if (!result) return;
-            const session = res.headers["mcp-session-id"];
-            if (session && (typeof session !== "string" || !/^[!-~]{1,512}$/.test(session))) return fail();
-            resolve({ result, session });
-            res.destroy();
-          } catch (error) {
-            fail(error);
-          }
-        };
-        res.on("data", read);
-        res.once("end", () => read(new Uint8Array(), true));
-        res.once("aborted", () => reject(denied()));
+      receive
+    )
+  );
+};
+
+// Both transports accept exactly the same bounded JSON and event streams.
+// Only the caller chooses a destination. Responses never trigger redirects.
+export function exchange(
+  body: string,
+  id: number | null,
+  endSession: boolean,
+  start: (receive: (res: IncomingMessage) => void) => ClientRequest
+): ReturnType<Wire> {
+  return new Promise((resolve, reject) => {
+    const req = start((res) => {
+      const fail = (reason?: unknown) => {
+        res.destroy();
+        reject(reason instanceof InvalidToolInput ? reason : denied());
+      };
+      res.on("error", () => reject(denied()));
+      if (res.statusCode !== 200 && !(id === null && (endSession || res.statusCode === 202))) return fail();
+      if (id === null) {
+        res.destroy();
+        resolve({ result: {} });
+        return;
       }
-    );
+      const mime = res.headers["content-type"]?.split(";")[0]?.trim().toLowerCase();
+      if (mime !== "application/json" && mime !== "text/event-stream") return fail();
+      const feed = replyReader(id, mime === "text/event-stream");
+      const read = (chunk: Uint8Array, final = false) => {
+        try {
+          const result = feed(chunk, final);
+          if (!result) return;
+          const session = res.headers["mcp-session-id"];
+          if (session && (typeof session !== "string" || !/^[!-~]{1,512}$/.test(session))) return fail();
+          resolve({ result, session });
+          res.destroy();
+        } catch (error) {
+          fail(error);
+        }
+      };
+      res.on("data", read);
+      res.once("end", () => read(new Uint8Array(), true));
+      res.once("aborted", () => reject(denied()));
+    });
     req.once("error", () => reject(denied()));
     req.end(body);
   });
-};
+}
 
 export class AppConnection {
   private id = 0;
@@ -179,7 +193,7 @@ export class AppConnection {
   close() {
     if (this.controller.signal.aborted) return;
     this.controller.abort();
-    // End only the anonymous transport session we opened. Stateless servers
+    // End only the transport session we opened. Stateless servers
     // and servers that do not support session termination need no cleanup.
     if (this.session && this.version) {
       const headers = { "MCP-Session-Id": this.session, "MCP-Protocol-Version": this.version };

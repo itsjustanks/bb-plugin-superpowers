@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useComposer } from "@get-bb/plugin-sdk/app";
 import type {
   ExperimentalCodeFenceRendererProps,
   PluginMessageDirectiveMessage,
@@ -15,6 +16,9 @@ import {
   type Locator,
 } from "@/lib/mcp-apps/content";
 import type { Presentation } from "@/lib/mcp-apps/bridge";
+import { appendToDraft, ownsDraft } from "@/lib/composer-action";
+import { searchTool, type ToolMatch } from "@/lib/mcp-apps/composio";
+import { ComposioFinder } from "./composio-finder";
 import { McpAppView } from "./mcp-app-view";
 
 type Scope = Pick<PluginMessageDirectiveMessage, "threadId" | "projectId">;
@@ -41,6 +45,29 @@ async function appPost(scope: AppTarget, operation: Data, signal?: AbortSignal) 
   return data;
 }
 
+// A directive can also be viewed in a preview or beside another thread.
+// Bind only the matching draft and check its identity again on insertion.
+function InlineFinder({ threadId, projectId, connection, search }: AppTarget & {
+  search: (query: string) => Promise<ToolMatch[]>;
+}) {
+  const composer = useComposer();
+  const [origin] = useState(() =>
+    composer.scope.kind === "thread" && composer.scope.threadId === threadId && composer.scope.projectId === projectId
+      ? { ...composer.scope, key: composer.key }
+      : null
+  );
+  function add(text: string) {
+    try {
+      if (origin && appendToDraft(composer, origin, text)) return "Added to this chat’s draft.";
+    } catch {
+      // The editor can close between rendering the button and clicking it.
+    }
+    return "Couldn’t add to the original draft. You can still copy the name.";
+  }
+  return <ComposioFinder connection={connection} search={search}
+    add={origin && ownsDraft(composer, origin) ? add : undefined} />;
+}
+
 // Unmounting, re-rendering a revised fence or changing chat closes the old
 // lease. A token never enters a directive, iframe, local storage or draft.
 function Connected(scope: Linked) {
@@ -48,6 +75,8 @@ function Connected(scope: Linked) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [apps, setApps] = useState<string[] | null>(null);
   const [host, setHost] = useState("");
+  const [finder, setFinder] = useState(false);
+  const [gateway, setGateway] = useState(false);
   const live = useRef(false);
   const [error, failed] = useState("");
   const [view, show] = useState<Presentation | null>(null);
@@ -70,6 +99,7 @@ function Connected(scope: Linked) {
     release();
     pending.current = false;
     show(null);
+    setFinder(false);
     setApps(null);
     wait(false);
     failed("");
@@ -93,9 +123,13 @@ function Connected(scope: Linked) {
         const choices = result.apps.filter(
           (n) => typeof n === "string" && toolPattern.test(n) && (!scope.tool || n === scope.tool)
         );
+        const composio = result.composio === true && result.viaGateway === true &&
+          (!scope.tool || scope.tool === searchTool) && !!current.token;
+        setGateway(result.viaGateway === true);
+        setFinder(composio);
         setApps(choices);
         if (typeof result.host === "string") setHost(result.host);
-        if (!choices.length) release();
+        if (!choices.length && !composio) release();
       } else if (current.token && apps?.includes(tool)) {
         const result = await appPost(scope, { action: "open", token: current.token, tool }, signal);
         if (current !== lease.current) return;
@@ -144,22 +178,60 @@ function Connected(scope: Linked) {
     if (current !== lease.current || !object(response.result)) throw new Error();
     return response.result;
   }
-  if (view) return <McpAppView {...scope} snapshot={view} host={host} run={run} close={close} />;
+  async function search(query: string): Promise<ToolMatch[]> {
+    const current = lease.current;
+    if (pending.current || !current?.token || !finder) return [];
+    pending.current = true;
+    wait(true);
+    try {
+      const data = await appPost(
+        scope,
+        { action: "search", tool: searchTool, query, token: current.token, sequence: ++current.sequence },
+        current.controller.signal
+      );
+      if (current !== lease.current) return [];
+      if (!Array.isArray(data.matches)) throw new Error();
+      return data.matches as ToolMatch[];
+    } catch {
+      if (current === lease.current) {
+        release();
+        setApps(null);
+        setFinder(false);
+        requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+        failed("Couldn’t confirm the search. Check this connection and reopen the finder.");
+      }
+      return [];
+    } finally {
+      if (live.current && (!lease.current || current === lease.current)) {
+        pending.current = false;
+        wait(false);
+      }
+    }
+  }
+  const source = gateway ? scope.connection + " · " + host + " via BB Gateway" : host;
+  if (view) return <McpAppView {...scope} snapshot={view} host={source} run={run} close={close} />;
   return (
-    <div className="sp-app-choice">
-      {scope.tool && (
+    <div className="sp-app-choice" data-launcher={!apps && !!scope.tool || undefined}>
+      {scope.tool && !finder && (
         <strong>
           {scope.tool} · {scope.connection}
         </strong>
       )}
       {apps ? (
         <>
-          {!apps.length ? (
+          {finder && (scope.tool === searchTool && !scope.add
+            ? <InlineFinder {...scope} search={search} />
+            : <ComposioFinder connection={scope.connection} search={search} add={scope.add} />)}
+          {finder && scope.add && (
+            <button type="button" disabled={busy}
+              onClick={() => scope.add?.(appPrompt(scope.connection, searchTool))}>Ask for this finder in chat</button>
+          )}
+          {!apps.length ? !finder && (
             <p role="status">No compatible app advertised for this chat.</p>
           ) : (
             <>
               <p>
-                Open a self-contained app from {host}. External assets are blocked. Tool calls require review.
+                Open a self-contained app from {source}. External assets are blocked. Tool calls require review.
               </p>
               {(scope.input || scope.result) && (
                 <details className="sp-app-data">
@@ -200,7 +272,7 @@ function Connected(scope: Linked) {
           {!scope.tool && " · " + scope.connection}
         </button>
       )}
-      {busy && apps && <p role="status">Reading the app view…</p>}
+      {busy && apps && !finder && <p role="status">Reading the app view…</p>}
       {error && <p role="status">{error}</p>}
     </div>
   );

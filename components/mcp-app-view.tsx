@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useComposer } from "@get-bb/plugin-sdk/app";
 import { appBridge, type Proposal, type Presentation } from "@/lib/mcp-apps/bridge";
 import { denyFeatures, relay } from "@/lib/mcp-apps/sandbox";
-import { bounded, object, type Data } from "@/lib/mcp-apps/content";
+import { accessChangedAfterCall, bounded, object, type Data } from "@/lib/mcp-apps/content";
 import { appendToDraft } from "@/lib/composer-action";
 
 type Request = { item: Proposal; respond: (result?: Data) => void };
@@ -195,12 +195,13 @@ export function McpAppView({ snapshot, threadId, projectId, host, run, close }: 
           result.isError ? "The tool reported an error. Check the arguments." : "Result delivered to the app."
         );
       }
-    } catch {
+    } catch (error) {
       if (active && active === bridge.current) {
         uncertain.current = true;
         end(true);
         finish();
-        warn("No confirmed result. Check the original service before reopening this app.");
+        warn(error instanceof Error && error.message === accessChangedAfterCall
+          ? accessChangedAfterCall : "No confirmed result. Check the original service before reopening this app.");
       }
     } finally {
       busy.current = false;
