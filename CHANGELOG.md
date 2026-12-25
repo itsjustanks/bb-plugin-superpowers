@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1
+
+- The Marketplace overview now starts with a checkout example and three steps to enable the sidebar.
+- The README and guide show how to find a waiting child chat, request a progress update and open browser controls on desktop.
+- This update changes the listing and documentation only. Existing chats, settings and controls stay the same.
+
 ## 0.20.0
 
 - Choose a browser in Chat tools without moving the chat. A trusted test can use BB’s headless browser on the chat machine, even with every other machine offline.

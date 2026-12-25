@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "description": "See who needs a reply in the BB sidebar and review results in chat.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
