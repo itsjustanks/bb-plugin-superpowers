@@ -1,9 +1,11 @@
 // Shared by the editor's preview and BB's synchronous per-session hook.
 // Never read a transcript, call a model or scan a machine from this path.
+export const savedDraftActions =
+  "Offer Copy draft for saved text and Open in Slashy for a verified matching open_in_slashy.";
 export const visualGuidance =
-  'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. Answer here. For Slashy show status and copyable text. ' +
-  'Pages, login and draft links only on request. For verified public apps put ::mcp-app{server="slug" tool="name"} on its own line. ' +
-  'Never invent an app, expose secrets or rerun tools for display.';
+  'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. ' +
+  savedDraftActions + ' Pages and login links only on request. Verified public apps:\n' +
+  '::mcp-app{server="slug" tool="name"}\nNever invent an app, leak secrets or rerun tools for display.';
 export const RULES_CHANNEL = "assistant-rules";
 export const BRIEF_TOOL = "superpowers_thread_brief";
 export const ROLES = ["assistant", "lead", "research", "review"] as const;

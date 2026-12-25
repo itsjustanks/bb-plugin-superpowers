@@ -6,7 +6,9 @@ An MCP connection can return a list of messages without providing a mail interfa
 
 On a finished assistant reply, open **… → Draft interactive view**. Superpowers adds a request to the current chat with a link to that reply. It leaves the original reply, existing draft and attachments alone and sends nothing automatically. The action works even if the desktop composer shortcut is off. It is hidden when editing queued messages or viewing an embedded conversation.
 
-Choose **+ → Inline brief → Review email** in a chat with a Slashy or other email result. Ask for the message and a proposed reply in place. With Generative UI, the agent can use a **Reply** tab with **Copy reply** and a **Message** tab with the original ask. Copying changes only your clipboard. A suggested reply is unsaved until you request and confirm a separate save. The skill distinguishes that state from a saved draft or a confirmed send.
+Choose **+ → Inline brief → Review email** in a chat with a Slashy or other email result. Ask for the message and a proposed reply in place. With Generative UI, the agent can use a **Reply** tab with **Copy reply** and a **Message** tab with the original ask. Copying changes only your clipboard. A suggested reply is unsaved until you request and confirm a separate save. After a confirmed save, a matching Slashy editor link gives the reader **Open in Slashy**. **Copy draft** uses the saved text. Each action appears only when the result supplies the necessary data. If Generative UI is off, the agent can give the same destination as a labeled link.
+
+These buttons use the result in the conversation. They work even when the mail connector has no MCP App. Opening the draft uses your existing Slashy access. The prompt never requests a send or a second save.
 
 When all the agent has is a link, ask it to read the original through the intended account if you want to supply the missing content. Generating a card never requires opening a hosted editor or creating a page. The existing reply remains unchanged.
 

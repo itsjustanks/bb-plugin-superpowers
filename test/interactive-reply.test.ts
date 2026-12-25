@@ -70,7 +70,9 @@ it("requests in-chat evidence for a mixed status update without copying its priv
   get()!.run({invokedFrom:"menu",confirm:vi.fn()});
   const [prompt]=composer.insert.mock.calls[0]!;
   expect(prompt).toContain("@thread:thread_one#msg=53");
-  expect(prompt).toContain("Skip login and draft links");
+  expect(prompt).toContain("Skip login links");
+  expect(prompt).toContain("Open in Slashy for a verified matching open_in_slashy");
+  expect(prompt).toContain("Copy draft");
   expect(prompt).toContain("confirmed sign-in");
   expect(prompt).toContain("missing");
   expect(prompt).not.toMatch(/https:|preview\.example|mail\.example|item=private/);

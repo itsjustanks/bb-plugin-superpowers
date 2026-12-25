@@ -86,6 +86,18 @@ describe("Assistant rules",()=>{
     expect(access).toContain("Sign-in");
     expect(access).toContain("Unverified");
   });
+  it("limits the optional editor action to a matching Slashy draft returned by the connector",()=>{
+    const mail=readFileSync("skills/inline-results/references/email.md","utf8");
+    expect(mail).toContain('Button("Open in Slashy", OpenUrl(url)');
+    expect(mail).toContain('Button("Copy draft", Copy(draft)');
+    for(const field of ["open_in_slashy","inbox_email","thread_id","draft_id","state","success"]) {
+      expect(mail).toContain(`\`${field}\``);
+    }
+    expect(mail).toContain("www.slashy.com");
+    expect(mail).toContain("Never build a link");
+    expect(mail).toContain("Copy alone");
+    expect(mail).not.toMatch(/\bSend\(|https?:\/\//);
+  });
   it("offers only on-demand skill discovery in a stock chat, including another pin",async()=>{
     const h=await host();
     expect(await h.config()).toEqual({tools:[],skills:["media-studio"],instructions:null});
@@ -226,7 +238,10 @@ describe("Assistant rules",()=>{
       expect(result.tools).toEqual([]);
       expect(result.instructions).toContain("inline-results");
       expect(result.instructions).toContain("Slashy");
-      expect(result.instructions).toContain("login and draft links only on request");
+      expect(result.instructions).toContain("Open in Slashy for a verified matching open_in_slashy");
+      expect(result.instructions).toContain("Copy draft");
+      expect(result.instructions).toContain("login links only on request");
+      expect(result.instructions).not.toMatch(/https?:|SHOW_DRAFTS|skip login and draft links/i);
       expect(result.instructions).not.toContain("Access review");
       expect(result.instructions).not.toMatch(/private correspondence|media-studio|Workshop invitation/);
     }
@@ -252,7 +267,8 @@ describe("Assistant rules",()=>{
       expect(prompt).toContain("one next action");
       expect(prompt).toContain("If BB Generative UI is active");
       expect(prompt).toContain("Otherwise use plain text");
-      expect(prompt).toContain("login and draft links only on request");
+      expect(prompt).toContain("login links only on request");
+      expect(prompt).toContain("Open in Slashy for a verified matching open_in_slashy");
       expect(prompt).toContain('::mcp-app{server="slug" tool="name"}');
       expect(prompt).toContain("Never invent an app");
       expect(prompt).not.toMatch(/ADHD|ui_examples|check_ui|install|diagnosis/i);

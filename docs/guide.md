@@ -325,7 +325,7 @@ Open a chat and choose **+ → Inline brief** or search for **Inline brief** in 
 | Refresh the brief | A new snapshot showing what changed and what still needs you |
 | Compare screenshots | Labelled before and after images with a wipe control, or the missing shot if the pair is incomplete |
 | Make a cut list | A timeline of the video notes shared with the agent, including timestamps and marked positions |
-| Review email | The subject, request and status of a Slashy or other email, alongside a copyable suggested reply |
+| Review email | The subject, request and status, with **Copy reply** for a suggestion or **Open in Slashy** and **Copy draft** when the saved result provides a verified link and text |
 | Explore results | A priority list, comparison or chart drawn from the results already in this chat |
 | Check a release | A trace from commit to deployment with mismatches and gaps in the available evidence |
 

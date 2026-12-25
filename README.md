@@ -65,7 +65,7 @@ A pulsing dot marks the step in progress. Select a linked title to open the tick
 
 Choose **+ → Inline brief** or search for **GenUI** in BB’s command palette. **Review email** puts the ask, message and a copyable reply together. **Explore results** turns a tool result into a shortlist, comparison or chart. You can also compare screenshots, make a timecoded cut list and check which build went live. Each shortcut adds an editable request to your draft and keeps your mentions and attachments.
 
-For automatic suggestions, enable **Suggest interactive MCP results** in Superpowers settings, or **Visual replies** in a bot’s rules. New sessions get the [Inline results skill](skills/inline-results/SKILL.md). Its [email layouts](skills/inline-results/references/email.md) work with Slashy and other mail tools. A suggestion stays in chat. Copying it neither saves a mailbox draft nor sends mail.
+For automatic suggestions, enable **Suggest interactive MCP results** in Superpowers settings, or **Visual replies** in a bot’s rules. New sessions get the [Inline results skill](skills/inline-results/SKILL.md). Its [email layouts](skills/inline-results/references/email.md) work with Slashy and other mail tools. A suggestion stays in chat. After a save, the agent can show **Open in Slashy** for a verified draft link and **Copy draft** for the saved text. Neither button sends mail.
 
 ![A fictional workshop email rendered by ComicBit’s Generative UI in BB, with a suggested reply, message tab and Copy reply button](screenshots/inline-email.png)
 

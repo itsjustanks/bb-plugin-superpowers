@@ -456,6 +456,9 @@ it("drafts an MCP result card request without copying server data, calling tools
   expect(view.composer.text.startsWith(draft+"\n\nShow the latest MCP tool result")).toBe(true);
   expect(view.composer.text).toContain("Gen UI card");
   expect(view.composer.text).toContain("copyable reply");
+  expect(view.composer.text).toContain("Open in Slashy for a verified matching open_in_slashy");
+  expect(view.composer.text).toContain("Copy draft");
+  expect(view.composer.text).not.toMatch(/https?:|SHOW_DRAFTS/);
   expect(view.composer.text).not.toContain("Private connection");
   expect(rpc).toHaveBeenCalledTimes(1);
   expect(view.composer.submits).toEqual([]);

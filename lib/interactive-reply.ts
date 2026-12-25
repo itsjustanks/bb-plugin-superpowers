@@ -1,5 +1,6 @@
 import type { PluginMessageActionRegistration } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
+import { savedDraftActions } from "./assistant-rules";
 import { appendToDraft } from "./composer-action";
 
 // Share the list format with Chat tools. No conversation text, server
@@ -30,8 +31,9 @@ export const interactiveReply: PluginMessageActionRegistration = {
       run({ confirm }) {
         const request =
           `Show an inline interactive view of your answer @thread:${owner.threadId}#msg=${seq} and its results already in this chat. ` +
-          "Use one BB Gen UI card if available. Skip login and draft links. For access checks distinguish assigned roles from confirmed sign-in. " +
-          "For Slashy or other mail reviews show subject, state, ask and available wording to copy. Label suggestions and flag missing text. " +
+          "Use one BB Gen UI card if available. Skip login links. For access checks distinguish assigned roles from confirmed sign-in. " +
+          "For mail reviews show subject, state, ask and available wording to copy. Label suggestions and flag missing text. " +
+          savedDraftActions + " " +
           "Keep this in chat without opening links or creating pages. " +
           "Without Gen UI, summarize briefly or make a searchable list. Only for that list, use " + listFormat + limits;
         try {

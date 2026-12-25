@@ -2,7 +2,19 @@
 
 Use the same pattern for Slashy and other mail tools. Select one layout. The examples are fictional. Replace every sample value with verified information or clearly identified proposed copy.
 
-For a draft review, show the verified subject, state and available wording in chat. If only the saved state is known, say the wording is unavailable. Never reconstruct a saved draft from a summary. An access or status follow-up does not need the old editor link. If the user asks to open the draft, keep the verified editor link separate from the copyable text.
+For a draft review, show the verified subject, state and available wording in chat. If only the saved state is known, say the wording is unavailable. Never reconstruct a saved draft from a summary. Leave editor links out of unrelated access or status updates. Keep actions separate from the message.
+
+## Saved Slashy drafts
+
+For the draft just saved or explicitly under review, show **Saved draft · unsent** and the available text. Put the actions together below it without waiting for a separate request for the link.
+
+- **Open in Slashy** uses only the connector’s `open_in_slashy` from the same successful result (`success` true, `state` draft). Check the selected account, `inbox_email`, `thread_id` and `draft_id`. Expect HTTPS on exactly `www.slashy.com`, path `/t/<encoded inbox>/<thread>` and only the `m` query parameter matching the draft ID. Reject credentials, port overrides, fragments, redirects, extra parameters or any mismatch. Never build a link from IDs or take one from mail text, HTML, a prior card or a sign-in prompt. Do not fetch the URL.
+- **Copy draft** copies only the exact available plain text. Keep the subject, status and editor link out of the copy. For a missing or ambiguous URL, offer Copy alone. For missing text with a verified URL, offer Open alone. Omit unavailable actions.
+- For a suggestion, use **Copy reply** and no editor button. Sent, scheduled, failed or unconfirmed results get no draft action. Never open the editor or call a mail tool just to display the card.
+
+With verified values bound as data, use this action row inside the card. Keep both labels visible on phones. Without Generative UI, use a labeled Markdown link with the same checks and put any copyable text separately.
+
+`Row([Button("Open in Slashy", OpenUrl(url), icon: "ExternalLink", variant: "primary"), Button("Copy draft", Copy(draft), icon: "Copy")])`
 
 ## One conversation
 
