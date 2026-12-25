@@ -16,6 +16,10 @@ With verified values bound as data, use this action row inside the card. Keep bo
 
 `Row([Button("Open in Slashy", OpenUrl(url), icon: "ExternalLink", variant: "primary"), Button("Copy draft", Copy(draft), icon: "Copy")])`
 
+For large text, a narrow screen or a long draft, put the destination in the heading and the buttons above the text. These short labels still identify the actions when the row wraps. Use safe display text for `subject` and a literal excerpt for external content.
+
+`Card("Slashy draft", [Badge("Unsent"), Row([Button("Open", OpenUrl(url), variant: "primary"), Button("Copy", Copy(draft))]), Text(subject), Text(draft)])`
+
 ## One conversation
 
 Lead with the sender's request and any real deadline. Put the subject on the card. Show enough of the message to decide here. If reading only, omit the reply, tabs and Copy button. When a reply is wanted, make the reply the first tab. Keep the greeting, line breaks and sign-off intact in the copied text. Keep metadata outside it.

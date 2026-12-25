@@ -90,6 +90,8 @@ describe("Assistant rules",()=>{
     const mail=readFileSync("skills/inline-results/references/email.md","utf8");
     expect(mail).toContain('Button("Open in Slashy", OpenUrl(url)');
     expect(mail).toContain('Button("Copy draft", Copy(draft)');
+    const compact=mail.split("\n").find(line=>line.startsWith('`Card("Slashy draft"'));
+    expect(compact).toMatch(/Button\("Open", OpenUrl\(url\).*Button\("Copy", Copy\(draft\).*Text\(draft\)/);
     for(const field of ["open_in_slashy","inbox_email","thread_id","draft_id","state","success"]) {
       expect(mail).toContain(`\`${field}\``);
     }
