@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBbNavigate, useSdk } from "@get-bb/plugin-sdk/app";
+import { CliManagerCompanion } from "./cli-manager-companion";
 import { genUiRepo, installGenUi, reviewGenUi, type GenUiReview } from "@/lib/gen-ui-install";
 
 type State = "checking" | "running" | "disabled" | "stopped" | "missing" | "unknown";
@@ -105,7 +106,7 @@ export function GenUiCompanion({ inline = false }: { inline?: boolean }) {
         const { plugins } = await sdk.plugins.list({ signal });
         if (signal.aborted) return;
         const known = new Map<string, State>();
-        for (const id of inline ? ["genui"] : ["genui", ...optional.map(p => p.id)]) {
+        for (const id of inline ? ["genui"] : ["genui", "cli-manager", ...optional.map(p => p.id)]) {
           const match = plugins.find(p => p.id === id);
           if (match) known.set(id, match.status === "missing" ? "stopped" :
             !match.enabled ? "disabled" : match.status === "running" ? "running" : "stopped");
@@ -149,5 +150,6 @@ export function GenUiCompanion({ inline = false }: { inline?: boolean }) {
         </button>;
       })}
     </div>
+    <CliManagerCompanion state={statusOf("cli-manager")} refresh={() => refresh(n => n + 1)} />
   </section>;
 }

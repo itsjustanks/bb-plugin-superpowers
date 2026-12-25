@@ -71,6 +71,8 @@ For automatic suggestions, enable **Suggest interactive MCP results** in Superpo
 
 For inline cards, open **Settings → Plugins → Superpowers → Sidebar setup**. Review the optional [Generative UI](https://getbb.app/marketplace/genui) install from ComicBit or manage your existing copy. Under **Visual shortcuts**, save up to three requests in this browser. [See the shortcuts and setup guide](docs/guide.md#inline-briefs)
 
+If your agents use apps with hundreds of tools, review the optional [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager) install in the same place. It turns an app’s MCP server into one command and asks you before anything risky runs. [What it does](docs/guide.md#cli-manager)
+
 ## Give each pin a job
 
 Choose **Pin as bot** to keep a main conversation above the chat list. The tray opens **Bots and inbox**. See who has new items, call the primary bot or open a bot’s settings. **Memory** shows shared notes written from that chat. **Schedules** shows automations targeting it.

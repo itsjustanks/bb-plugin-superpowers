@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0
+
+- Choose **Send as new subthread** from the arrow beside **Send**, or hold **Send** on a phone. The child receives the draft, attachments, mentions and selected model. You stay in the parent and get the child’s report there.
+- Hold a child in the sidebar and drag it to **Move to top level**. The chat keeps its history. **Undo** restores the parent. The child menu offers the same move.
+- Open compatible, self-contained MCP Apps through a connection already enabled for this chat in BB. Review each tool call. On supported Composio connections, search for tools and add a match to your draft without running it.
+- Open a confirmed Slashy email draft from the chat card when the result supplies a matching editor link. Copying the draft leaves the message unsent.
+- Keep bot call controls above the phone keyboard, improve lock screen notification instructions and make browser controls easier to use with larger text and a keyboard.
+- Review and install the optional [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager) companion from Sidebar setup. It turns an app’s MCP server into one command and asks you before anything that may cost money, contact people or change something. Existing copies and disabled settings stay in place.
+
 ## 0.20.1
 
 - The Marketplace overview now starts with a checkout example and three steps to enable the sidebar.

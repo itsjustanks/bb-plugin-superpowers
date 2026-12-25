@@ -336,6 +336,12 @@ The picker uses your current composer and provider. It adds no automatic prompt 
 
 If you also use Thread Pages, it controls its own page creation. Turn off **Agent instructions** in that plugin if you prefer manual pages only. Superpowers never changes that setting.
 
+### CLI Manager
+
+An app’s MCP server can add hundreds of tool descriptions to every chat. [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager) gives agents one command instead, so they look a tool up only when they need it. Reviewed lookups run at once. Anything that may cost money, contact people or change something shows you a card first.
+
+Open **Settings → Plugins → Superpowers → Sidebar setup** and select **Review CLI Manager install**. The latest release comes from the repository above and runs with full trust on your BB server. Choose **Install CLI Manager** only if you trust the source. If you lose the connection, refresh the status or inspect **Plugins** before retrying. Superpowers never installs it on its own, and it leaves an existing copy and its settings alone.
+
 ### Visual shortcuts
 
 **Set up cards.** Open **Settings → Plugins → Superpowers → Sidebar setup**. If GenUI is absent, select **Review GenUI install**. Check the author, version and commit against [ComicBit’s repository](https://github.com/ComicBit/bb-plugin-genui). Community plugins run with full trust on your BB server. Choose **Install Generative UI** only if you trust the source. BB checks the source again before installing it. If you lose the connection, refresh the status or inspect **Plugins** before retrying.
