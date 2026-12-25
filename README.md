@@ -97,7 +97,8 @@ For a specific answer, open its **…** menu and choose **Draft interactive view
 
 Open **Chat tools → Tools → MCP connections** to check which BB connections are on for this chat and which servers are configured by its provider.
 
-- **Interactive MCP apps** opens a supported view from an enabled public server. Check the hostname and arguments before choosing **Run once**.
+- **Interactive MCP apps** checks a connection enabled for this chat. BB Gateway handles saved headers and sign-in. Check the connection, hostname and arguments before choosing **Run once**.
+- **Find a Composio tool** searches one connected account after review. You can copy a tool name or put a request in the draft. Searching never runs a matching tool.
 - **Make a searchable list** asks your agent to organize a result already in the conversation. Filter and expand email summaries or tickets locally. No companion installation is required.
 - **Visualize last result** drafts a request for a Generative UI card.
 
@@ -160,6 +161,10 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
   <a href="screenshots/phone-family.png"><img src="screenshots/phone-family.png" width="32%" alt="Child picker showing which agent is working, idle or queued"></a>
   <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
 </p>
+
+**Send work to a child.** Write in an existing chat. Open the arrow beside **Send**, or hold **Send** in a compact touch layout. Choose **Send as new subthread**. The child uses the selected model and reports back here. BB reuses the workspace for machine-based providers and passes a workspace hint to server-based providers. **Open** takes you to the new chat.
+
+**Move a child out.** Expand a parent in the Superpowers sidebar, hold a child row and drag to **Move to top level**. Release inside the target to keep the chat and its history as a separate conversation. **Undo** restores its parent.
 
 Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device**. Adjust **UI Scale** in BB to resize text across the app, including the sidebar. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
 

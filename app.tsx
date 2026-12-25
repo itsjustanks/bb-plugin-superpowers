@@ -24,6 +24,7 @@ import { SidebarSetup } from "./components/sidebar-setup";
 import { briefCommand, briefMenu, briefPopup, visualCommands } from "./components/inline-brief";
 import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
+import { subthreadMenu } from "./lib/subthread-send";
 import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
@@ -77,6 +78,7 @@ export default definePluginApp((app) => {
     id: "duo-tools",
     scopes: ["thread"],
     plusMenu: [briefMenu],
+    sendMenu: [subthreadMenu],
     experimental_popups: [briefPopup],
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },

@@ -43,7 +43,7 @@ describe("Independent sidebar state", () => {
     expect(callbacks?.title).toBe("Bot callbacks");
     expect(callbacks?.experimental_page).toBeUndefined();
     expect(tools.actions ?? []).toEqual([]);
-    expect(tools.sendMenu ?? []).toEqual([]);
+    expect(tools.sendMenu?.map(item => [item.id, item.label])).toEqual([["send-subthread", "Send as new subthread"]]);
     expect(tools.richText).toBeUndefined();
   });
   it("alphabetizes only the view, treats digits naturally and keeps nonpins and manual order", () => {
