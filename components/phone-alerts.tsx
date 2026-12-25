@@ -119,7 +119,10 @@ export function PhoneAlerts({ settings = false, openSettings, openPush }: {
           <p>Lock your phone and send a test from another device to check delivery.</p>
           <TestButton key={title(phone)} />
           <details><summary>Set up another phone or troubleshoot</summary><Instructions /></details>
-        </> : <Instructions />)}
+        </> : <>
+          <p>For Lock Screen alerts, register the BB mobile app with this server. Browser notifications are separate.</p>
+          <Instructions />
+        </>)}
         {phone?.state === "off" && <p>In BB Settings → Push notifications, turn on <b>Mobile notifications</b> for this server.</p>}
         {phone?.state === "unavailable" && <p>Check that BB’s <b>Push notifications</b> plugin is enabled and connected. In-app callbacks still work.</p>}
         <div className="sp-phone-buttons">
@@ -129,7 +132,7 @@ export function PhoneAlerts({ settings = false, openSettings, openPush }: {
             {checking ? "Checking…" : "Check registration"}
           </button>
         </div>
-        {native && <p>Choose <b>Also notify my devices</b> when requesting a callback. The alert opens the chat.</p>}
+        {registered && <p>Choose <b>Also notify my devices</b> when requesting a callback. The alert opens the chat.</p>}
       </>}
     </section>
   </div>;
@@ -137,9 +140,9 @@ export function PhoneAlerts({ settings = false, openSettings, openPush }: {
 
 function Instructions() {
   return <ol>
-    <li>In the BB app, open <b>Settings → This device → Notifications</b>. Enable <b>Push notifications</b> for this server.</li>
-    <li>On iPhone, open <b>Settings → Notifications → BB</b>. Allow notifications on the Lock Screen. Check Focus if alerts are delayed.</li>
     <li>Need to pair first? Open <b>Settings → Mobile</b> on a computer and scan the code in the BB app.</li>
+    <li>In the app, open <b>Settings → This device → Notifications</b>. Turn on <b>Push notifications</b> for this server and allow notifications.</li>
+    <li>On iPhone, open <b>Settings → Notifications → BB</b> and enable <b>Lock Screen</b>. Check Focus if alerts arrive late.</li>
   </ol>;
 }
 

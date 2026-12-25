@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import { loadPluginApp, renderSlot, type PluginSdkTestFakes } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
 import { botComposer } from "../lib/device-toggle";
 import { defaultProfile } from "../lib/assistant";
@@ -11,7 +11,7 @@ import { thread } from "./fixtures";
 const id = "thr_bot";
 const scope = { kind:"thread", threadId:id, projectId:"proj_a", environmentId:null } as const;
 const text = "Keep my draft and its files";
-async function setup(overrides: Parameters<typeof thread>[1] = {}, pin = id) {
+async function setup(overrides: Parameters<typeof thread>[1] = {}, pin = id, sdk?: PluginSdkTestFakes) {
   const loaded = await loadPluginApp(app);
   const banner = loaded.composerCustomizations[0]!.banners!.find(item => item.id === "pinned-bot")!;
   const profile = vi.fn(() => ({threadId:id, revision:1, profile:{...defaultProfile,name:"Studio"}}));
@@ -22,7 +22,7 @@ async function setup(overrides: Parameters<typeof thread>[1] = {}, pin = id) {
       ...bot, archivedAt:bot.isArchived ? 1 : null, deletedAt:null, visibility:bot.isHidden ? "hidden" : "visible",
       environmentId:null, workEnvironmentIds:[], runtime:{displayStatus:bot.status,failure:null},
     }}},
-    rpc:{assistant_get:profile},
+    rpc:{assistant_get:profile},sdk,
   });
   return {view,profile};
 }
@@ -74,6 +74,75 @@ it("does not bring the bot's call into a queued message editor",async()=>{
   await screen.findByRole("button",{name:"Call · Studio"});
   await view.setComposerScope({...scope,kind:"queued-message",queuedMessageId:"queued"});
   expect(screen.queryByRole("group")).toBeNull();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it.each(["discard","background","denied"])("keeps an idle bot's draft private through a voice check (%s)",async exit=>{
+  const stop=vi.fn(), track={stop};
+  const getUserMedia=vi.fn(async()=>{
+    if(exit==="denied")throw new DOMException("Denied","NotAllowedError");
+    return {getAudioTracks:()=>[track],getTracks:()=>[track]};
+  });
+  // Model the final MP4 chunk arriving after Finish, without using a device.
+  let flush!:()=>void;
+  vi.stubGlobal("navigator",{mediaDevices:{getUserMedia}});
+  vi.stubGlobal("MediaRecorder",class {
+    mimeType="audio/mp4";
+    state="inactive";
+    ondataavailable?: (event:{data:Blob})=>void;
+    onstop?: ()=>void;
+    start(){this.state="recording";}
+    stop(){
+      this.state="inactive";
+      flush=()=>{
+        this.ondataavailable?.({data:new Blob(["test"])});
+        this.onstop?.();
+      };
+    }
+  });
+  const actions:string[]=[];
+  vi.stubGlobal("fetch",async(_:string, init:RequestInit)=>{
+    const {action}=JSON.parse(String(init.body));
+    actions.push(action);
+    if(action!=="phone-status")throw Error("Unexpected action");
+    return Response.json({state:"enabled",ios:1,android:0});
+  });
+  const send=vi.fn(), transcribeVoice=vi.fn().mockResolvedValue({text:"Test transcript"});
+  const {view}=await setup({},id,{
+    system:{config:vi.fn().mockResolvedValue({voiceTranscriptionEnabled:true}),transcribeVoice},
+    threads:{send,interactions:{list:async()=>[]},get:vi.fn().mockResolvedValue({
+      ...thread(id),visibility:"visible",deletedAt:null,environmentId:null,queuedMessageCount:0,
+    })},
+  });
+  const click=async(name:string)=>fireEvent.click(await screen.findByRole("button",{name}));
+  await click("Call · Studio");
+  const start=await screen.findByRole("button",{name:"Start call"});
+  expect(getUserMedia).not.toHaveBeenCalled();
+  fireEvent.click(start);
+  if(exit==="denied"){
+    await screen.findByText(/Allow microphone access/);
+    expect(stop).not.toHaveBeenCalled();
+  }else{
+    await click("Finish");
+    expect(stop).not.toHaveBeenCalled();
+    expect(transcribeVoice).not.toHaveBeenCalled();
+    if(exit==="background")act(()=>{window.dispatchEvent(new Event("pagehide"));});
+    await act(async()=>flush());
+    if(exit==="discard"){
+      expect(await screen.findByDisplayValue("Test transcript")).toBeTruthy();
+      expect(transcribeVoice.mock.calls[0]![0].file.name).toBe("voice.m4a");
+      await click("Discard");
+    }
+    await screen.findByText("Mic off");
+    expect(stop).toHaveBeenCalledOnce();
+  }
+  expect(transcribeVoice).toHaveBeenCalledTimes(exit==="discard" ? 1 : 0);
+  expect(getUserMedia).toHaveBeenCalledOnce();
+  expect(screen.queryByRole("button",{name:"Send"})).toBeNull();
+  expect(screen.queryByDisplayValue("Test transcript")).toBeNull();
+  expect(send).not.toHaveBeenCalled();
+  expect(actions).toEqual(["phone-status"]);
+  expect(view.composer.text).toBe(text);
   expect(view.composer.submits).toEqual([]);
 });
 

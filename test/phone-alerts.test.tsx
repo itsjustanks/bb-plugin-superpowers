@@ -28,11 +28,14 @@ it("offers BB pairing from the plugin page and opens push settings only on reque
   const plugin = await loadPluginApp(app);
   const view = renderSlot(plugin.settingsSections.find(s=>s.id==="bot-alerts")!,{});
   await screen.findByText("No device registered");
+  expect(screen.getByText(/Browser notifications are separate/)).toBeTruthy();
+  expect(screen.getByText(/BB mobile app/)).toBeTruthy();
   expect(view.inspection.navigateCalls).toEqual([]);
   fireEvent.click(button("Mobile settings"));
   api.set({state:"off"});
   fireEvent.click(button("Check registration"));
   await screen.findByText("Mobile notifications off");
+  expect(screen.queryByText(/Browser notifications are separate/)).toBeNull();
   fireEvent.click(button("Push settings"));
   expect(view.inspection.navigateCalls).toEqual([
     {method:"experimental_toSettings",target:{section:"mobile"}},
@@ -90,6 +93,7 @@ it("checks on return, counts registrations and requires a separate confirmation 
   api.set({...empty,ios:1,android:2});
   fireEvent(window, new Event("pageshow"));
   await screen.findByText("1 iOS · 2 Android registered");
+  expect(screen.queryByText(/Browser notifications are separate/)).toBeNull();
   fireEvent.click(button("Test alert"));
   expect(screen.getByText(/all enabled BB devices/)).toBeTruthy();
   fireEvent.click(button("Cancel"));

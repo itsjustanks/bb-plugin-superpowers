@@ -1514,6 +1514,7 @@
 }
 
 .sp-call {
+  container: sp-call / inline-size;
   display: flex; flex-direction: column;
   max-width: min(24rem, calc(100vw - 1.5rem));
   max-height: min(40rem, calc(100dvh - 3rem));
@@ -1522,7 +1523,7 @@
   font-size: .875rem; line-height: 1.45;
 }
 .sp-call:not([data-bb-portaled-overlay]) {
-  max-height: min(38rem, calc(100dvh - 5rem));
+  min-height: 0; max-height: min(38rem, calc(100dvh - min(5rem, 80px)));
   margin-inline: auto; max-width: 100%; width: 100%; border-radius: 0;
 }
 .sp-call[data-bb-portaled-overlay] {
@@ -1617,4 +1618,72 @@
   .sp-call-head { padding: .5rem; }
   .sp-call-avatar, .sp-call-head p { display: none; }
   .sp-call-body textarea { max-height: 4.375rem; }
+}
+
+/* A folded phone or a large BB text setting leaves less room for chrome. */
+@container sp-call (width <= 18rem) {
+  .sp-call-head { padding: 12px 16px 8px; }
+  .sp-call-head :is(h2, p) { min-width: 0; line-height: 1.2; }
+  @media (min-height: 471px) {
+    .sp-call-head {
+      grid-template-columns: auto minmax(0, 1fr); column-gap: 14px;
+      align-items: center; justify-items: start; text-align: start;
+    }
+    .sp-call-avatar {
+      grid-row: span 2; width: 38px; height: 38px; margin: 0;
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--sp-call-accent) 9%, transparent);
+    }
+    .sp-call-avatar svg { max-width: 22px; max-height: 22px; }
+    .sp-call-avatar:is([data-phase="listening"], [data-phase="speaking"])::after { inset: -5px; }
+  }
+  .sp-call-body { padding: 6px 12px 10px; gap: 8px; overflow-wrap: anywhere; }
+  .sp-call-body h3 { line-height: 1.25; }
+  .sp-call-body textarea { padding: 8px 10px; line-height: 1.25; border-radius: 14px; }
+  .sp-call-actions { gap: 6px; padding: 8px; }
+  .sp-call-actions button {
+    font-size: .8125rem; min-height: max(44px, 1.875rem); padding: 6px 4px;
+    line-height: 1.2; max-width: 100%; overflow-wrap: anywhere;
+  }
+  .sp-call-actions:has(> button:nth-child(3)) svg { display: none; }
+}
+@container sp-call (width < 15rem) {
+  .sp-call-caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Only the editable review drawer needs a block size. BB shrinks the drawer
+   when the keyboard opens, even when the layout viewport doesn't resize. */
+.sp-call:not([data-bb-portaled-overlay]):has(textarea) {
+  container: sp-call sp-review / size;
+  display: grid; height: min(24rem, 460px);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+@container sp-review (height > 0px) {
+  .sp-call-head { grid-area: 1 / 1 / 2 / -1; }
+  .sp-call-body { grid-area: 2 / 1 / 3 / -1; grid-template-rows: auto minmax(2rem, 1fr); }
+  .sp-call-body textarea { height: 100%; max-height: none; resize: none; }
+  .sp-call-actions { grid-area: 3 / 1 / 4 / -1; }
+}
+@container sp-review (height < 22rem) and (width > 18rem) {
+  .sp-call-avatar { display: none; }
+  .sp-call-head, .sp-call-actions { padding: 8px; }
+  .sp-call-body { padding: 6px 10px; }
+}
+@container sp-review (height < 12rem) or (height < 240px) {
+  .sp-call-head { padding: 4px 12px; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .sp-call-head h2 { line-height: 1.2; }
+  .sp-call-avatar, .sp-call-head p { display: none; }
+  .sp-call-body { padding: 6px 10px; grid-template-rows: minmax(1.625rem, 1fr); }
+  .sp-call-body h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sp-call-body textarea { padding: 4px 8px; line-height: 1.25; }
+  .sp-call-actions { padding: 6px; }
+}
+@container sp-review (height < 165px) {
+  .sp-call-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* One line of editable text beside the actions in very short landscape. */
+@container sp-review (height < 118px) and (width >= 16rem) {
+  .sp-call-body { grid-column: 1; }
+  .sp-call-actions { grid-area: 2 / 2; align-items: center; border-top: none; padding-inline-start: 0; }
+  .sp-call-actions button { flex: none; padding-inline: 8px; }
 }

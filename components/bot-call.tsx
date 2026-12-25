@@ -46,7 +46,9 @@ function VoicePanel({ target, provider, name, icon, accent, end, restore, openCh
           <Icon name={icon} className="size-6" />
         </span>
         <DialogTitle className="truncate" title={name}><span className="sr-only">Call </span>{name}</DialogTitle>
-        <DialogDescription className="truncate">{provider} · Voice in this chat</DialogDescription>
+        <DialogDescription className="truncate">
+          {provider}<span className="sp-call-caption"> · Voice in this chat</span>
+        </DialogDescription>
       </div>
       <div className="sp-call-body">
         <h3 ref={status} tabIndex={-1} role="status" aria-live="polite">
