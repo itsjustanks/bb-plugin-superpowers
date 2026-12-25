@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useBbNavigate, useComposer } from "@get-bb/plugin-sdk/app";
 import { BROWSER_PATH, browserBrief, routeKey, type BrowserFrame, type BrowserHealth,
   type BrowserRoute, type BrowserRequest, type BrowserSession, type SessionTarget } from "@/lib/browser-routes";
@@ -102,7 +102,7 @@ export function BrowserDesk({owner,add,leave,watch}:{
           <span>{kinds[s.backend]} · {new Date(s.createdAt).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})}
             <small>{data.choices.find(c => c.route.kind !== "ego" && c.route.hostId === s.hostId)?.machine || s.hostId} · {s.id.slice(0,8)}</small>
           </span>
-          <strong>Watch</strong>
+          <strong>{s.backend === "desktop" ? "Status" : "Watch"}</strong>
         </button>)}
       </section>}
       <p>Your chat stays{data.chatMachine ? " on " + data.chatMachine : " here"}.</p>
@@ -145,8 +145,10 @@ export function BrowserDesk({owner,add,leave,watch}:{
 }
 
 // Owned by one thread composer. Unmounting or hiding never stops the session,
-// and no frames are stored. Polling begins only after an explicit Watch.
-export function BrowserWatch({target: scope, close}:{target:SessionTarget;close:()=>void}) {
+// and no frames are stored. Polling begins only after opening the monitor.
+export function BrowserWatch({target: scope, close, closeRef}:{
+  target:SessionTarget;close:()=>void;closeRef?:Ref<HTMLButtonElement>;
+}) {
   const [status,show] = useState<"loading"|"ready"|"ended"|"error"|"stopping"|"uncertain">("loading");
   const [paused,pause] = useState(false);
   const [confirm,ask] = useState(false);
@@ -155,7 +157,21 @@ export function BrowserWatch({target: scope, close}:{target:SessionTarget;close:
   const stopJob = useRef<AbortController | null>(null);
   const [attempt,refresh] = useState(0);
   const {session} = scope;
+  const desktop = session.backend === "desktop";
+  const warning = useId();
+  const safeAction = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
   const finished = status === "ended" || status === "uncertain" || status === "stopping";
+  function toggleConfirmation(open:boolean) {
+    moveFocus.current = true;
+    ask(open);
+  }
+  // Only move focus on a direct user action. A background status update
+  // must never pull the cursor out of a draft.
+  useLayoutEffect(() => {
+    if (moveFocus.current && !document.hidden) safeAction.current?.focus();
+    moveFocus.current = false;
+  },[confirm]);
   useLayoutEffect(() => {
     const visibility = () => { hide(document.hidden); ask(false); if (document.hidden) frame(""); };
     document.addEventListener("visibilitychange",visibility);
@@ -198,26 +214,37 @@ export function BrowserWatch({target: scope, close}:{target:SessionTarget;close:
     } catch { if (!ctrl.signal.aborted) show("uncertain"); }
   }
 
-  return <aside className="sp-browser-watch" aria-label="Browser activity">
+  return <aside className="sp-browser-watch" aria-label="Browser activity" onKeyDown={event => {
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat || status === "stopping") return;
+    if (confirm) toggleConfirmation(false);
+    else close();
+  }}>
     <div className="sp-web-line">
       <strong>{kinds[session.backend]} · {session.id.slice(0,8)}</strong>
-      <button type="button" disabled={status==="stopping"} aria-label="Close monitor" onClick={close}><Icon name="X" className="size-4" /></button>
+      <button ref={closeRef} type="button" disabled={status==="stopping"} aria-label="Close monitor" onClick={close}><Icon name="X" className="size-4" /></button>
     </div>
     <small>{session.hostId}</small>
-    {image && !paused && !hidden && <img src={image} alt="Current browser thumbnail" />}
-    <p role="status">{status === "uncertain" ? "Stop unconfirmed. Check BB before trying again." :
+    {image && !desktop && !confirm && !paused && !hidden && <img src={image} alt="Current browser thumbnail" />}
+    <p role="status" id={warning}>{confirm ? "Stop this session and cancel its browser work? It can’t resume." :
+      status === "uncertain" ? "Stop unconfirmed. Check BB before trying again." :
       status === "ended" ? "Session ended." : status === "stopping" ? "Stopping session…" :
-      status === "error" ? "Monitor unavailable." : paused ? "Preview paused. Work continues." :
-      status === "loading" ? "Checking session…" : session.backend === "desktop" ?
-      "Active session. Use Take over in BB Desktop to control the tab." : image ? "Live preview" : "Waiting for a frame…"}</p>
-    {!finished && (confirm ? <>
-      <p>Stop this session and cancel its browser work? It can’t resume.</p>
-      <div className="sp-web-line"><button type="button" onClick={()=>ask(false)}>Cancel</button>
-        <button type="button" onClick={() => void stop()}>Stop session</button></div>
-    </> : <div className="sp-web-line">
+      status === "error" ? "Monitor unavailable." : paused ? "Updates paused. Work continues." :
+      status === "loading" ? "Checking session…" : desktop ?
+      "Active. Choose Take over in the BB Desktop tab." : image ? "Live preview" : "Waiting for a frame…"}</p>
+    {!finished && (confirm ?
+      <div className="sp-web-line">
+        <button ref={safeAction} type="button" aria-describedby={warning} onClick={()=>toggleConfirmation(false)}>Cancel</button>
+        <button type="button" aria-describedby={warning} onClick={() => void stop()}>Stop session</button>
+      </div>
+    : <div className="sp-web-line">
       {status === "error" ? <button type="button" onClick={()=>{show("loading");refresh(n=>n+1);}}>Retry monitor</button> :
-        <button type="button" onClick={()=>{frame(""); pause(!paused);}}>{paused ? "Resume view" : "Pause view"}</button>}
-      <button type="button" onClick={()=>ask(true)}>Stop…</button>
+        <button type="button" onClick={()=>{frame(""); pause(!paused);}}>
+          {desktop ? (paused ? "Resume updates" : "Pause updates") : (paused ? "Resume view" : "Pause view")}
+        </button>}
+      <button ref={safeAction} type="button" onClick={()=>toggleConfirmation(true)}>Stop…</button>
     </div>)}
   </aside>;
 }

@@ -105,6 +105,7 @@ function BoundTools({ desktop }: { desktop: boolean }) {
 function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
   const marker = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const monitorClose = useRef<HTMLButtonElement>(null);
   const buttons = useRef<HTMLSpanElement>(null);
   const [target, setTarget] = useState<HTMLElement | null>(null);
   const [view, setView] = useState<View | null>(null);
@@ -122,7 +123,14 @@ function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
 
   const restore = () => {
     const root = buttons.current;
-    if (!trigger.current || !root || document.activeElement !== document.body || root.closest('[inert], [aria-hidden="true"]')) return;
+    if (!trigger.current || !root || document.activeElement !== document.body || document.hidden) return;
+    // A keyboard user opening a session goes straight to its monitor.
+    // On dismissal, wait for the portal to unmount before restoring focus.
+    if (monitorClose.current) {
+      monitorClose.current.focus({ preventScroll: true });
+      return;
+    }
+    if (root.closest('[inert], [aria-hidden="true"]')) return;
     // The keyboard can close while browsing and BB can collapse the composer.
     const prior = trigger.current;
     const button = prior.isConnected && prior.getClientRects().length ? prior :
@@ -159,7 +167,8 @@ function Tools({ owner, desktop }: { owner: DraftOwner; desktop: boolean }) {
         </span>
       </span>, target)}
     {target && monitor && !view && createPortal(<div {...scope}>
-      <BrowserWatch key={monitor.session.id} target={monitor} close={() => {watch(undefined);restore();}} />
+      <BrowserWatch key={monitor.session.id} target={monitor} closeRef={monitorClose}
+        close={() => {watch(undefined);window.requestAnimationFrame(restore);}} />
     </div>,document.body)}
     {target && view && <ToolsDialog owner={owner} view={view} change={setView} desktop={desktop}
       watch={session => {

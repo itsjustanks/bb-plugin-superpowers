@@ -271,7 +271,28 @@ it("honours BB's CSS-only collapsed state and lets a blurred editor collapse", a
   expect(form.querySelectorAll(controls)).toHaveLength(1);
 });
 
-it("presents eight on-demand tools without requesting files, tasks, history or connections on open", async () => {
+it("moves keyboard focus into the monitor and back to this composer's trigger", async () => {
+  pointer();
+  const session = {id:"test-desktop",backend:"desktop",hostId:"host_1",createdAt:1,expiresAt:9e12};
+  const request = vi.fn().mockResolvedValueOnce(Response.json({
+    automation:true,bridge:"connected",chatMachine:"Build",choices:[],sessions:[session],
+  })).mockResolvedValueOnce(Response.json({state:"ready"}));
+  vi.stubGlobal("fetch",request);
+  vi.spyOn(HTMLElement.prototype,"getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+  const { query,click,view }=await setup();
+  const trigger=query.getByRole("button",{name:"Chat tools"});
+  click(/^Browser/);
+  fireEvent.click(await screen.findByRole("button",{name:/BB Desktop/}));
+  const dismiss=await screen.findByRole("button",{name:"Close monitor"});
+  await waitFor(()=>expect(document.activeElement===dismiss).toBe(true));
+  fireEvent.click(dismiss);
+  await waitFor(()=>expect(document.activeElement===trigger).toBe(true));
+  expect(view.composer.text).toBe(draft);
+  expect(view.composer.submits).toEqual([]);
+  expect(request.mock.calls.map(c=>JSON.parse(c[1].body).action)).toEqual(["health","watch"]);
+});
+
+it("presents nine on-demand tools without requesting files, tasks, history or connections on open", async () => {
   pointer();
   const rpc = vi.fn(), paths = vi.fn();
   const { click,view } = await setup({ extras:true, paths, rpc });

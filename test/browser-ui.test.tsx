@@ -116,6 +116,52 @@ it("never automatically retries an uncertain stop",async()=>{
   expect(fetcher).toHaveBeenCalledTimes(2);
 });
 
+it("distinguishes a desktop status check from a headless preview without starting either one", async()=>{
+  const desktop = {...session, id:"desktop-session", backend:"desktop" as const};
+  const view = openDesk({...data,sessions:[session,desktop]});
+  await screen.findByRole("button",{name:/Headless.*Watch/});
+  const status = screen.getByRole("button",{name:/BB Desktop.*Status/});
+  expect(view.watch).not.toHaveBeenCalled();
+  fireEvent.click(status);
+  expect(view.watch).toHaveBeenCalledWith(desktop);
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(view.add).not.toHaveBeenCalled();
+});
+
+it("keeps the stop confirmation in place of the thumbnail and restores it on Cancel",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({state:"ready",frame:{sequence:1,data:"/9j/ABCD"}}));
+  render(<BrowserWatch close={vi.fn()} target={{...owner,session}} />);
+  await screen.findByAltText("Current browser thumbnail");
+  press("Stop…");
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.queryByText("Live preview")).toBeNull();
+  press("Cancel");
+  expect(screen.getByAltText("Current browser thumbnail")).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
+it("puts focus on Cancel, dismisses confirmation first and leaves the session alone on Escape",async()=>{
+  const close=vi.fn();
+  fetcher.mockResolvedValueOnce(Response.json({state:"ready"}));
+  render(<BrowserWatch close={close} target={{...owner,session:{...session,backend:"desktop"}}} />);
+  await screen.findByText(/Take over/);
+  press("Stop…");
+  expect(screen.queryByText(/Take over/)).toBeNull();
+  const cancel=screen.getByRole("button",{name:"Cancel"});
+  expect(document.activeElement).toBe(cancel);
+  expect(cancel.getAttribute("aria-describedby")).toBe(screen.getByText(/cancel its browser work/).id);
+  fireEvent.keyDown(cancel,{key:"Escape"});
+  const stop=screen.getByRole("button",{name:"Stop…"});
+  expect(document.activeElement).toBe(stop);
+  expect(close).not.toHaveBeenCalled();
+  press("Stop…");
+  press("Cancel");
+  expect(document.activeElement).toBe(screen.getByRole("button",{name:"Stop…"}));
+  fireEvent.keyDown(document.activeElement!,{key:"Escape"});
+  expect(close).toHaveBeenCalledOnce();
+  expect(fetcher).toHaveBeenCalledOnce();
+});
+
 function workflow() {
   let notify!:(data:unknown)=>void;
   let token="";

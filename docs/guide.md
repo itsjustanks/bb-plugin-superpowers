@@ -239,7 +239,9 @@ The draft asks the agent to propose each click or public text entry. BB displays
 
 This review depends on the agent following the request. It cannot intercept other tools or give the agent control by itself. Keep the browser’s native permissions on. Enter sensitive values yourself. Never put private data, passwords, codes or full links with query parameters into a review command. Leave uploads, keyboard actions, form submission, selections, dialogs and actions that change data to the person using the browser.
 
-For this chat’s active BB Browser Automation sessions, choose **Watch**. A headless session shows a thumbnail. BB Desktop shows status and provides **Take over** inside the controlled tab. **Pause view** pauses updates while browser work continues. **Stop… → Stop session** ends that specific automation session. Check BB if the result is uncertain. For Browser Bridge use the extension’s pause control. For Ego use its own handoff.
+For this chat’s active BB Browser Automation sessions, choose **Watch** for a headless thumbnail or **Status** for a BB Desktop session. To control a desktop tab, choose **Take over** in BB Desktop. **Pause view** or **Pause updates** pauses the monitor while browser work continues.
+
+Choose **Stop… → Stop session** to end that specific session. Escape cancels the confirmation. Press Escape again in the monitor to close it. Check BB if a stop is unconfirmed. For Browser Bridge use the extension’s pause control. For Ego use its own handoff.
 
 ### Learn a click sequence
 

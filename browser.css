@@ -123,6 +123,9 @@
   background:color-mix(in srgb,var(--primary) 90%,var(--muted-foreground));
 }
 .sp-web-line button:has(>svg:only-child) {display:grid;place-items:center;background:transparent;}
+.sp-browser-desk {container-type:inline-size;}
+.sp-browser-desk > .sp-web-line {flex-wrap:wrap;row-gap:.375rem;}
+.sp-browser-desk > .sp-web-line > button {flex:none;max-width:100%;}
 .sp-web-list,.sp-web-sessions {display:grid;gap:.375rem;}
 .sp-browser-desk :is(.sp-web-list,.sp-web-sessions) button {
   display:grid;
@@ -143,15 +146,47 @@
 .sp-web-detail summary {font-size:.75rem;cursor:pointer;padding-block:.45rem;}
 .sp-web-detail details p {white-space:pre-wrap;user-select:text;}
 .sp-web-dot {display:block;width:.5rem;height:.5rem;border-radius:50%;background:#26b58a;justify-self:center;}
+.sp-browser-watch > .sp-web-line:first-child button {flex:none;}
+.sp-browser-watch > .sp-web-line:last-child {flex-wrap:wrap;gap:.375rem;}
+.sp-browser-watch > .sp-web-line:last-child button {max-width:100%;}
+
+/* The picker can be a narrow dialog inside a wide window. BB's UI Scale
+   also changes how much of each row is left for the browser's name. */
+@container (max-width:20rem) {
+  .sp-browser-desk :is(.sp-web-list,.sp-web-sessions) button {
+    grid-template-columns:1.125rem minmax(0,1fr);
+    row-gap:.125rem;
+    align-items:start;
+  }
+  .sp-web-list button > small,.sp-web-sessions button > strong {grid-column:2;}
+  .sp-web-list button > svg {margin-top:.0625rem;}
+  .sp-web-sessions button > .sp-web-dot {margin-top:.3125rem;}
+}
+@container (max-width:14rem) {
+  .sp-browser-desk :is(.sp-web-list,.sp-web-sessions) button {
+    gap:.125rem .375rem;
+    padding-inline:.375rem;
+  }
+}
 @media (pointer:coarse), (max-width:480px) {
   :is(.sp-web-sheet,.sp-browser-approval,.sp-browser-watch,.sp-browser-desk) button {min-height:44px;min-width:44px;}
   .sp-web-sheet[data-docked] {padding:.375rem .625rem;gap:.375rem;}
-}
-@media (max-width:359px) {
-  .sp-browser-desk .sp-web-list button {grid-template-columns:1.125rem minmax(0,1fr);row-gap:0;}
-  .sp-web-list button:not([aria-pressed="true"]) > small {grid-column:2;}
-  .sp-browser-desk .sp-web-list button[aria-pressed="true"] {grid-template-columns:1.125rem minmax(0,1fr) auto;}
-}
-@media (pointer:coarse), (max-width:480px) {
   :is(.sp-web-sheet,.sp-browser-approval,.sp-browser-desk) button:is(.sp-web-primary,.sp-action-primary) {min-height:44px;}
+  .sp-web-detail summary {
+    min-height:44px;
+    padding-block:max(.45rem,calc(22px - .525rem));
+    touch-action:manipulation;
+  }
+}
+@media (max-width:480px), (max-height:450px) {
+  .sp-browser-watch {
+    --watch-top:max(56px,calc(env(safe-area-inset-top) + 44px));
+    top:var(--watch-top);
+    right:max(12px,env(safe-area-inset-right));
+    max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height:calc(100dvh - var(--watch-top) - 12px - env(safe-area-inset-bottom));
+    gap:min(.625rem,10px);
+    padding:min(.875rem,14px);
+  }
+  .sp-browser-watch button {padding-inline:min(.625rem,10px);}
 }
