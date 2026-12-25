@@ -5,11 +5,12 @@
 <h1 align="center">BB Superpowers</h1>
 
 <p align="center">
-  Jump to the chat that needs you. Catch up, inspect results and keep working in the same drawer.
+  A sidebar and chat tools for running several agents in BB. See who needs a reply, what’s still running and what’s ready to review.
 </p>
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="https://getbb.app/marketplace/superpowers">Marketplace</a> ·
   <a href="docs/guide.md">Guide</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="LICENSE">MIT</a>
@@ -22,21 +23,29 @@
   <img src="screenshots/threads.png" width="100%" alt="Checkout review needs a decision. The sidebar links directly to Receipt copy, one of three children.">
 </picture>
 
-**One checkout, three agents.** The payment test is running, a refund email is queued and the receipt needs a decision. Select **Receipt copy** in the sidebar to answer it directly. Open the header count to switch between all three chats.
+**Three agents, one question.** The payment test is running and the refund email is queued. The agent writing the receipt needs to know whether to show the full address or just the city. Select **Receipt copy** under **Checkout review** to answer it. The other two chats stay grouped under the same parent.
+
+## What can I do with it?
+
+- **Catch up.** Open [Needs you](#go-straight-to-the-next-decision) for questions and errors. Use **Activity** to see what’s running, queued or unread.
+- **Check the work.** Inspect a [child chat’s branch and checks](#when-the-work-is-done), watch a [browser test](docs/guide.md#choose-a-browser) or [mark a video frame](#review-a-cut-or-a-screenshot) and add the timecode to your draft.
+- **Pick up later.** [Pin a result](#keep-the-final-cut-handy) for your next visit or [ask a bot to call you back in BB](#talk-to-your-bot) when it finishes.
 
 ## Install
 
-You need **BB 0.52.0 or later** and Git on the BB server. Superpowers needs no API key or paid account.
+You need **BB 0.52.0 or later** and Git on the BB server. The sidebar needs no extra account or API key. Install the Marketplace release once on the server.
 
 ```sh
-bb plugin install https://github.com/itsjustanks/bb-plugin-superpowers
+bb plugin install superpowers@bb-community
 ```
 
-Review the source in BB’s install prompt. Plugins run with full trust. This command follows the repository’s default branch.
+Review the source in BB’s install prompt. Community plugins run with full trust. For development builds from the default branch, use `bb plugin install https://github.com/itsjustanks/bb-plugin-superpowers`.
 
 1. In **Settings → Appearance**, set **Sidebar thread list** to **Superpowers**. Choose it for **Navigation** too if you want the compact shortcuts.
 2. In **Settings → Plugins → Superpowers**, turn on **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
 3. Open a chat with children and select its count. Turn on **Main chats** to keep the child you use most at the top.
+
+**Looking for the browser controls?** On desktop, enable **Chat tools in desktop composer** under **Settings → Plugins → Superpowers → This device**. Open an existing chat and choose **Chat tools → Tools → Browser**. [Choose a browser](docs/guide.md#choose-a-browser)
 
 Already using Chat Sidebar? Your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
@@ -44,7 +53,9 @@ Already using Chat Sidebar? Your folders stay there. Switch back in Appearance a
 
 **All** keeps the chat tree. **Needs you** opens the exact chat waiting for a reply and separates failures from questions. **Activity** shows work in progress, queued messages and unread results. Your folders live under **View options**.
 
-Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Recent activity**.
+Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Tools → Recent activity**.
+
+For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
 Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**.
 
@@ -114,7 +125,7 @@ For a screenshot, use **Annotate** in the file preview or **Annotate image** in 
 
 ## Keep the final cut handy
 
-Choose **Pin output** on the reply that records a decision, or pin the file in **Chat tools → Files**. Open **Pinned outputs** in Thread context or Chat tools to jump back to the exact message or preview the file. Rename it “Approved cut” without changing the filename. [What a pin saves](docs/guide.md#pinned-outputs)
+Choose **Pin output** on the reply that records a decision, or pin the file in **Chat tools → Tools → Files**. Open **Pinned outputs** in Thread context or Chat tools to jump back to the exact message or preview the file. Rename it “Approved cut” without changing the filename. [What a pin saves](docs/guide.md#pinned-outputs)
 
 ## Give Browser the chat area
 

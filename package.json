@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
   "version": "0.20.0",
-  "description": "Find chats that need you, pin bots, review media, open MCP apps and turn email into inline cards with Generative UI.",
+  "description": "See who needs a reply in the BB sidebar and review results in chat.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Find chats that need you, pin bots, review media, open MCP apps and turn email into inline cards with Generative UI.",
+    "description": "See who needs a reply in the BB sidebar and review results in chat.",
     "branding": {
       "icon": "Zap",
       "experimental_icons": {

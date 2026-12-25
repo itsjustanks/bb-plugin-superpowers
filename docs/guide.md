@@ -1,6 +1,9 @@
 # Superpowers user guide
 
-[Install](../README.md#install) · [Find work](#find-work) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [MCP apps](mcp-apps.md) · [Child chats](#child-chats) · [Bots](#bots) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [Layouts](#screen-layouts) · [History](#message-history) · [Archive](#archive-review) · [Privacy](#data-and-switching-back)
+- **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
+- **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
+- **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
+- **Manage chats** · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
 
 ## First run
 
@@ -302,7 +305,7 @@ Each revision keeps decisions for its 12 most recent comparisons. Changing saved
 
 ## Pinned outputs
 
-Choose **Pin output** from a finished message’s menu. For a file, open **Chat tools → Files** and select the pin beside its name. In a review, **Compare → Pin file** also works when BB identifies a specific workspace or chat file.
+Choose **Pin output** from a finished message’s menu. For a file, open **Chat tools → Tools → Files** and select the pin beside its name. In a review, **Compare → Pin file** also works when BB identifies a specific workspace or chat file.
 
 Open **Thread context → Pinned outputs** for the three newest pins and **Show more** for the rest. The section appears after the first pin. On a phone, use **Chat tools → Tools → Pinned outputs**. Choose a pin to open the file or go to the message. Hover or focus a desktop row to rename or unpin it. On touchscreens those actions stay visible.
 
