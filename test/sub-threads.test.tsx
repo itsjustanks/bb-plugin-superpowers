@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 
 import app from "../app";
+import { toast } from "sonner";
+vi.mock("sonner", () => ({toast: {success:vi.fn(),error:vi.fn()}}));
 import { NOW, project, thread } from "./fixtures";
 
 beforeAll(() => {
@@ -31,6 +33,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -46,7 +50,7 @@ const threads = [
   thread("w2", { title: "Worker 2", parentThreadId: "lead", updatedAt: NOW - 2_000 }),
 ];
 
-async function render(activeThreadId: string | null = null) {
+async function render(activeThreadId: string | null = null, sdk?: unknown, rows = threads) {
   const loaded = await loadPluginApp(app);
   const registration = loaded.threadLists[0];
   if (registration === undefined) throw new Error("thread list is not registered");
@@ -54,7 +58,8 @@ async function render(activeThreadId: string | null = null) {
     registration,
     { activeThreadId, activeProjectId: null, isCompactViewport: false, onNavigate: vi.fn(), experimental_scrollElement: document.createElement("div") },
     {
-      sidebarThreads: { status: "ready", threads, projects: [project("proj_a", "Alpha")], sections: [] },
+      ...(sdk ? {sdk: sdk as never} : {}),
+      sidebarThreads: { status: "ready", threads: rows, projects: [project("proj_a", "Alpha")], sections: [] },
       settings: { language: "English", expandChildren: true },
     },
   );
@@ -128,5 +133,150 @@ describe("expandable sub-agents", () => {
     const current = document.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]?.textContent).toContain("Worker 1e");
+  });
+});
+
+describe("hold and drag a child to the top level", () => {
+  const down = { pointerId: 7, clientX: 62, clientY: 180, button: 0, isPrimary: true };
+  const over = { ...down, clientX: 352 };
+  async function tree(rows = threads) {
+    let parent: string | null = "lead";
+    const get = vi.fn(async ({ threadId }: {threadId:string}) => ({
+      id: threadId, parentThreadId: parent, projectId: "proj_a",
+      archivedAt: null, deletedAt: null, lifecycleOwnerThreadId: null, visibility: "visible",
+    }));
+    const update = vi.fn(async ({threadId, parentThreadId}: {threadId:string;parentThreadId:string|null}) => {
+      parent = parentThreadId;
+      return { id: threadId, parentThreadId };
+    });
+    const view = await render(null, { threads: { get, update } }, rows);
+    fireEvent.click(await screen.findByRole("button", {name:"Show 7 sub-agents"}));
+    const link = childRows()[0]!;
+    vi.useFakeTimers();
+    return { get, update, view, link, move: (id:string) => {parent=id;} };
+  }
+  function lift(link:HTMLAnchorElement, pointerType="mouse") {
+    fireEvent.pointerDown(link, {...down, pointerType});
+    act(() => vi.advanceTimersByTime(310));
+    const zone = screen.getByText("Move to top level").parentElement!;
+    zone.getBoundingClientRect = () => new DOMRect(300, 148, 180, 80);
+    return zone;
+  }
+  it("shows a right-side target, moves the existing chat once, and offers Undo",async () => {
+    const { link, update } = await tree();
+    const zone = lift(link);
+    expect(zone.dataset.over).toBeUndefined();
+    fireEvent.pointerMove(window, over);
+    expect(zone.dataset.over).toBe("true");
+    expect(document.querySelector(".sp-promote-ghost")).toBeNull();
+    expect(zone.textContent).toContain("Worker 1");
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.pointerUp(window, over);
+    fireEvent.pointerUp(window, over);
+    vi.useRealTimers();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce());
+    expect(update.mock.calls).toEqual([[{threadId:"w1",parentThreadId:null}]]);
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
+    const linkAction = vi.mocked(toast.success).mock.calls[0]![1]?.action;
+    if (!linkAction || typeof linkAction !== "object" || !("onClick" in linkAction)) throw new Error("Missing action");
+    linkAction.onClick({} as React.MouseEvent<HTMLButtonElement>);
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update).toHaveBeenLastCalledWith({threadId:"w1",parentThreadId:"lead"});
+  });
+
+  it.each(["release", "outside", "scroll", "blur", "resize", "escape", "touch cancel", "other finger", "unmount", "modifier"])("leaves the tree intact after %s", async why => {
+    const { link, view, get } = await tree();
+    lift(link);
+    if (why !== "release") fireEvent.pointerMove(window, over);
+    if (why === "escape") fireEvent.keyDown(window, {key:"Escape"});
+    if (why === "touch cancel") fireEvent.pointerCancel(window, over);
+    if (why === "other finger") fireEvent.pointerDown(window, {...down, pointerId:9});
+    if (why === "scroll") fireEvent.scroll(link);
+    if (why === "blur") fireEvent.blur(window);
+    if (why === "resize") fireEvent.resize(window);
+    if (why === "unmount") view.unmount();
+    fireEvent.pointerUp(window, why === "outside" ? down : {...over, metaKey:why==="modifier"});
+    expect(get).not.toHaveBeenCalled();
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
+  });
+
+  it("keeps the lift active while the conversation scrolls independently",async () => {
+    const { link, update } = await tree();
+    const feed = document.createElement("div");
+    document.body.appendChild(feed);
+    const zone = lift(link);
+    fireEvent.scroll(feed);
+    feed.remove();
+    fireEvent.pointerMove(window, over);
+    expect(zone.dataset.over).toBe("true");
+    fireEvent.pointerUp(window, over);
+    vi.useRealTimers();
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  });
+
+  it("preserves a slow, stationary click", async () => {
+    const { link, view, update } = await tree();
+    lift(link);
+    fireEvent.pointerUp(window, down);
+    fireEvent.click(link, { ...down, detail: 1 });
+    expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:"w1",options:{split:false}}]);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("suppresses the drop click but never a new press in the same spot", async () => {
+    const { link, view, update } = await tree();
+    const dragBack = () => {
+      lift(link);
+      fireEvent.pointerMove(window, over);
+      fireEvent.pointerUp(window, down);
+    };
+    dragBack();
+    fireEvent.click(link, { ...down, detail: 1 });
+    expect(view.inspection.navigateCalls).toHaveLength(0);
+    dragBack();
+    fireEvent.pointerDown(link, down);
+    fireEvent.pointerUp(window, down);
+    fireEvent.click(link, { ...down, detail: 1 });
+    expect(view.inspection.navigateCalls).toHaveLength(1);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("leaves native fast drags, taps, and double-click rename available",async () => {
+    const { link, get } = await tree();
+    fireEvent.pointerDown(link, down);
+    expect(fireEvent.pointerMove(window, over)).toBe(true);
+    act(() => vi.advanceTimersByTime(500));
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
+    fireEvent.pointerUp(window, over);
+    fireEvent.doubleClick(link);
+    expect(screen.getByDisplayValue("Worker 1")).toBeTruthy();
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("only takes over single-touch scrolling once lifted",async () => {
+    const {link} = await tree();
+    fireEvent.pointerDown(link, {...down,pointerType:"touch"});
+    expect(fireEvent.touchMove(window,{touches:[{}]})).toBe(true);
+    act(() => vi.advanceTimersByTime(310));
+    expect(fireEvent.touchMove(window,{touches:[{}]})).toBe(false);
+    fireEvent.touchMove(window,{touches:[{},{}]});
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
+  });
+  it("re-checks ownership before changing a moved child",async () => {
+    const { link, update, move } = await tree();
+    lift(link);
+    fireEvent.pointerMove(window, over);
+    move("other");
+    fireEvent.pointerUp(window, over);
+    vi.useRealTimers();
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(update).not.toHaveBeenCalled();
+  });
+  it("leaves lifecycle-owned chats alone",async () => {
+    const rows = threads.map(r => r.id === "w1" ? {...r, lifecycleOwnerThreadId:"lead"} : r);
+    const { link } = await tree(rows);
+    expect(link.dataset.promotable).toBeUndefined();
+    fireEvent.pointerDown(link, down);
+    act(() => vi.advanceTimersByTime(320));
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
   });
 });

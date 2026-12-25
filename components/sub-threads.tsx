@@ -9,14 +9,13 @@
 // menu (archive, delete, rename, …) plus "Make a separate chat", and the row's
 // quick actions on hover.
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { usePromoteChild } from "@/hooks/use-promote-child";
 import {
   ThreadTitle,
   experimental_ProviderIcon as ProviderIcon,
   experimental_ThreadActionsContextMenu as ThreadActionsContextMenu,
   experimental_THREAD_ACTION_GROUPS as GROUPS,
   experimental_useSidebarThreadSplit,
-  useSdk,
   type PluginThreadActionsInlineItem,
 } from "@get-bb/plugin-sdk/app";
 
@@ -120,15 +119,16 @@ function ChildRow({
 }) {
   const { i18n } = useChat();
   const { t } = i18n;
-  const sdk = useSdk();
   const { thread } = node;
+  const [renaming, setRenaming] = useState(false);
+  const drag = usePromoteChild(thread, parentId, renaming);
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const target = useMemo(() => toActionTarget(thread), [thread]);
   // Detaching clears the parent link: the thread leaves the tree, takes its
   // own children along, and stops reporting to its former parent. A thread
   // held only by a lifecycle owner (no parent) has nothing to detach.
   const inline: PluginThreadActionsInlineItem[] =
-    thread.parentThreadId === null || !!sessionOf(thread)
+    !drag.allowed
       ? []
       : [
           {
@@ -137,17 +137,10 @@ function ChildRow({
             action: {
               label: t("menu.detach"),
               icon: "Unlink",
-              run: async () => {
-                try {
-                  await sdk.threads.update({ threadId: thread.id, parentThreadId: null });
-                } catch {
-                  toast.error(t("toast.detachFailed"));
-                }
-              },
+              run: drag.promote,
             },
           },
         ];
-  const [renaming, setRenaming] = useState(false);
   const attention = laneOf(thread) === "attention";
   const indent = { paddingLeft: `${(Math.min(node.depth, MAX_INDENT) - 1) * 12 + 6}px` };
   if (renaming) {
@@ -169,7 +162,13 @@ function ChildRow({
           data-chat-depth={node.depth}
           aria-current={active ? "page" : undefined}
           draggable={false}
-          onPointerDown={splitProps.onPointerDown}
+          data-promotable={drag.allowed || undefined}
+          data-lifted={drag.overlay ? true : undefined}
+          title={drag.allowed ? t("row.holdChild") : undefined}
+          onPointerDown={(event) => {
+            drag.start(event);
+            splitProps.onPointerDown?.(event);
+          }}
           onClick={(event) => {
             if (event.button !== 0 || event.shiftKey || event.altKey) return;
             event.preventDefault();
@@ -214,6 +213,7 @@ function ChildRow({
         onClick={event => onArchive(event.currentTarget)}>
         <Icon name="Archive" className="size-3.5" />
       </button>}
+      {drag.overlay}
       <RowQuickActions thread={thread} onRename={() => setRenaming(true)} />
     </div>
   );
