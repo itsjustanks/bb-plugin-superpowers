@@ -17,6 +17,7 @@ import { ChatFiles } from "./chat-files";
 import { BrowserDesk } from "./browser-desk";
 import type { BrowserSession } from "@/lib/browser-routes";
 import { ChatTasks } from "./chat-tasks";
+import { ThreadContext } from "./thread-context";
 import { PinnedOutputs } from "./pinned-outputs";
 import { RecentWork } from "./visit-summary";
 import { Icon } from "./ui/icon";
@@ -32,6 +33,7 @@ const actions = [
   { id: "browser", name: "Browser", icon: "Globe", hint: "Connections and live view" },
   { id: "outputs", name: "Pinned outputs", icon: "Pin", hint: "Files and messages" },
   { id: "tasks", name: "Tasks", icon: "ListTodo", hint: "Plan and linked tasks" },
+  { id: "context", name: "Chat context", icon: "BookOpen", hint: "Preferences and memory" },
 ] as const;
 export type Action = typeof actions[number]["id"];
 export type Tool = "tools" | "messages" | "tabs" | Action;
@@ -167,6 +169,7 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
   voice: string; updateVoice: (text: string) => void;
 }) {
   const composer = useComposer();
+  const chatNav = useBbNavigate();
   const [notice, setNotice] = useState("");
   const [listening, listen] = useState(false);
   const submitting = useRef(false);
@@ -194,6 +197,8 @@ export function ExtraAction({ owner, action, query, search, change, leave, voice
     </button>
     {notice && <p role="alert">{notice}</p>}
     {action === "tasks" && <ChatTasks threadId={owner.threadId} projectId={owner.projectId} />}
+    {action === "context" && <ThreadContext threadId={owner.threadId} projectId={owner.projectId} add={add}
+      jump={messageSeq => { leave(); chatNav.toThread(owner.threadId,{messageSeq}); }} />}
     {action === "outputs" && <PinnedOutputs threadId={owner.threadId} environmentId={owner.environmentId} leave={leave} />}
     {action === "files" && <ChatFiles {...{ owner, query, search, add, leave, current }} />}
     {action === "browser" && <BrowserDesk {...{owner, add, leave, watch}} />}

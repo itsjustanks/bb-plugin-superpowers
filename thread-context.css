@@ -1,0 +1,149 @@
+.sp-children-dialog.sp-notes-dialog {
+  width: min(31rem, calc(100vw - 24px));
+  height: min(39rem, calc(100dvh - 40px));
+  max-height: calc(100dvh - 32px);
+}
+.sp-notes-dialog:not([data-bb-portaled-overlay]) { width: 100%; }
+.sp-notes-title {
+  flex: none; text-align: start; padding: 1rem max(46px, 2.875rem) .75rem 1rem;
+}
+.sp-notes-title h2 { font-size: 1rem; line-height: 1.35; font-weight: 610; }
+.sp-notes-title p {
+  font-size: .8125rem; margin: .125rem 0 0; min-width: 0; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.sp-context-open {
+  width: 100%; display: flex; align-items: center; gap: .5rem; border-radius: .5rem;
+  text-align: start; font-size: .8125rem; line-height: 1.4; padding: .4375rem .5rem;
+  color: var(--foreground); min-height: 32px; cursor: pointer; overflow-wrap: anywhere;
+}
+.sp-context-open svg { color: var(--muted-foreground); flex: none; }
+.sp-context-open svg:last-child { margin-inline-start: auto; }
+.sp-context-open:hover { background: var(--accent); }
+.sp-notes, .sp-lesson-inline {
+  --faint: color-mix(in srgb, var(--foreground) 70%, var(--background));
+  --positive: color-mix(in srgb, #14a683 62%, var(--foreground));
+  --caution: color-mix(in srgb, #e78542 68%, var(--foreground));
+  font-size: .875rem; line-height: 1.45; color: var(--foreground); overflow-wrap: anywhere;
+}
+.sp-notes {
+  display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1; container: notes / inline-size;
+}
+.sp-notes-dialog .sp-notes-body {
+  overflow-y: auto; overscroll-behavior: contain; padding-inline: 1rem;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.sp-notes-dialog .sp-notes-tabs { margin-inline: 1rem; }
+.sp-notes :is(button,summary), .sp-notes-enable {
+  display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+  text-align: start; font-size: .8125rem; font-weight: 530; cursor: pointer;
+  border-radius: .5rem; line-height: 1.35; min-height: 34px; padding: .375rem .625rem;
+}
+.sp-notes button:disabled { opacity: .54; cursor: default; }
+.sp-notes button:enabled:hover { background: var(--accent); }
+.sp-notes-tabs, .sp-notes-scopes {
+  display: flex; flex-wrap: wrap; gap: .125rem; justify-content: space-between;
+}
+.sp-notes-tabs {
+  flex: none; padding: .1875rem; border-radius: .75rem; background: var(--muted);
+}
+.sp-notes-tabs button { flex: 1 1 auto; min-width: min-content; justify-content: center; padding-inline: .375rem; }
+.sp-notes-tabs button span + span { display: none; }
+.sp-notes-tabs button[aria-pressed=true], .sp-extra-action .sp-notes-tabs button[aria-pressed=true] {
+  color: var(--foreground); background: var(--background); box-shadow: 0 1px 4px #0001; font-weight: 600;
+}
+.sp-notes-body, .sp-notes-fields { display: flex; flex-direction: column; gap: .75rem; }
+.sp-notes-body { min-width: 0; padding-top: .875rem; }
+.sp-notes-body > * { flex-shrink: 0; }
+.sp-notes :is(p,small), .sp-lesson-inline small {
+  display: block; color: var(--faint); font-size: .78125rem; line-height: 1.4; margin: 0; font-weight: 400;
+}
+.sp-notes :is([role=alert], [role=alert] p, [data-delete]) { color: color-mix(in srgb,#ef4444 66%,var(--foreground)); }
+.sp-notes strong, .sp-lesson-inline strong { font-weight: 570; }
+.sp-notes p.sp-notes-overlap { border-inline-start: .15rem solid var(--caution); padding-inline-start: .5rem; }
+.sp-notes-head, .sp-notes-actions, .sp-notes-fields label > span {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+}
+.sp-notes-head, .sp-notes-fields label > span { justify-content: space-between; }
+.sp-notes-head strong { font-weight: 590; font-size: .875rem; }
+.sp-notes-head button { background: color-mix(in srgb, var(--muted) 70%,transparent); }
+.sp-notes-head button svg { color: var(--positive); flex: none; }
+.sp-notes-fields label > span { font-weight: 550; margin-bottom: .3rem; }
+.sp-notes-fields label > span::before {
+  content: ""; width: .45rem; height: .45rem; background: var(--positive); border-radius: 50%;
+}
+.sp-notes-fields label + label > span::before { background: var(--caution); }
+.sp-notes-fields small { margin-inline-start: auto; font-size: .71875rem; font-variant-numeric: tabular-nums; }
+.sp-notes-fields textarea {
+  display: block; width: 100%; resize: vertical; border: 1px solid var(--border); border-radius: .625rem;
+  font: inherit; min-height: 3.25rem; background: color-mix(in srgb,var(--muted) 25%,transparent);
+  padding: .5rem .6875rem;
+}
+.sp-notes-enable { align-self: flex-start; padding: 0; font-weight: 550; gap: .5rem; }
+.sp-notes .sp-notes-enable input[type=checkbox] { width: 1rem; height: 1rem; flex: none; margin: 0; accent-color: var(--positive); }
+.sp-notes-enable + p { margin-top: -.5rem; }
+.sp-notes-actions button, .sp-notes-proposal button, .sp-notes-list button { border: 1px solid var(--border); }
+.sp-notes-actions [data-primary], .sp-extra-action .sp-notes-actions [data-primary]:hover, .sp-notes-actions [data-primary]:enabled:hover {
+  background: var(--primary); color: var(--primary-foreground); border-color: transparent;
+}
+.sp-notes [data-clear] { color: var(--faint); align-self: flex-start; }
+.sp-notes details { border-top: 1px solid var(--border); }
+.sp-notes summary { display: list-item; padding-inline: 0; padding-block: .625rem; }
+.sp-notes summary::marker { color: var(--muted-foreground); }
+.sp-notes-preview, .sp-notes-proposal, .sp-lesson-inline, .sp-notes p.sp-notes-empty {
+  padding: .75rem; border-radius: .75rem; border: 1px solid var(--border);
+  background: color-mix(in srgb,var(--muted) 44%,transparent);
+}
+.sp-notes-preview { white-space: pre-wrap; margin-bottom: .5rem; font-size: .8125rem; }
+.sp-notes-proposal, .sp-lesson-inline { display: grid; gap: .5rem; grid-template-columns: minmax(0,1fr); }
+.sp-notes-proposal blockquote { margin: 0; white-space: pre-wrap; }
+.sp-lesson-inline { margin-block: .75rem; }
+.sp-notes-scopes button { color: var(--faint); padding-inline: .375rem; }
+.sp-notes-scopes button[aria-pressed=true] { background: var(--accent); color: var(--foreground); }
+.sp-notes-scopes span { font-size: .75rem; font-variant-numeric: tabular-nums; }
+.sp-notes-list { padding: 0; margin: 0; list-style: none; }
+.sp-notes-list li { display: flex; flex-direction: column; align-items: flex-start; padding: .75rem 0; gap: .3125rem; }
+.sp-notes-list li + li { border-top: 1px solid var(--border); }
+.sp-notes-list li :is(strong,span) { max-width: 100%; white-space: pre-line; }
+.sp-notes-meter { padding: 1rem; border-radius: .75rem; border: 1px solid var(--border); font-size: .8125rem; }
+.sp-notes-meter strong { font-size: 1.625rem; letter-spacing: -.02em; margin-right: .125rem; }
+.sp-notes-meter > [aria-hidden] { height: .4375rem; background: var(--muted); margin: .5rem 0; border-radius: 1rem; }
+.sp-notes-meter > div > span { display: block; height: 100%; border-radius: inherit; background: var(--positive); }
+.sp-notes-meter[data-near=true] > div > span { background: var(--caution); }
+.sp-notes-series { display: flex; flex-wrap: wrap; gap: .625rem; align-items: center; font-size: .8125rem; }
+.sp-notes-series > div { display: flex; gap: 2px; align-items: end; height: 1.75rem; }
+.sp-notes-series > div span { width: .3rem; border-radius: 2px; background: var(--positive); }
+.sp-notes-usage { display: grid; gap: .375rem; }
+.sp-notes-usage > div {
+  font-size: .8125rem; border-radius: .3125rem; padding: .375rem .5rem; display: flex; flex-wrap: wrap;
+  justify-content: space-between; gap: .25rem; font-variant-numeric: tabular-nums;
+  background: linear-gradient(to right,color-mix(in srgb,var(--positive) 14%,transparent) var(--share), transparent var(--share));
+}
+@container notes (width < 21rem) {
+  .sp-notes-tabs button { padding-inline: .1875rem; font-size: .75rem; }
+  .sp-notes-dialog .sp-notes-tabs { margin-inline: .5rem; }
+  .sp-notes-dialog .sp-notes-body { padding-inline: .625rem; }
+  .sp-notes-fields textarea { height: 4.15rem; }
+}
+@container notes (width < 17rem) {
+  .sp-notes-tabs button { min-width: 0; padding-inline: .1rem; }
+  .sp-notes-tabs button span:first-child { display: none; }
+  .sp-notes-tabs button span + span { display: inline; }
+  .sp-notes-body { padding-top: .5rem; gap: .5rem; }
+  .sp-notes-stamp { justify-content: flex-start; gap: .375rem; }
+  .sp-notes-stamp strong { font-size: .75rem; color: var(--faint); }
+}
+@media (max-width: 430px), (max-height: 580px) {
+  .sp-notes-dialog .sp-notes-title { padding-block: .375rem .5rem; }
+  .sp-notes-title :is(p,h2) { margin-block: 0; }
+}
+@media (max-height: 620px) {
+  .sp-notes-title p { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+}
+@media (pointer: coarse) {
+  .sp-notes :is(button,summary), .sp-context-open, .sp-notes-enable { min-height: 44px; }
+}
+@media (max-height: 460px) {
+  .sp-notes-dialog .sp-notes { overflow-y: auto; overscroll-behavior: contain; }
+  .sp-notes-dialog .sp-notes-body { flex: none; overflow-y: visible; }
+}

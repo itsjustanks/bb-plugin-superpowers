@@ -53,6 +53,8 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 To give a subthread its own place in the sidebar, drag its six dots onto **Move to top level**. Its history and children move with it. To arrange regular pins, choose **View options → Pinned chats → Manual**.
 
+**Keep a chat’s taste consistent.** Highlight a correction, choose **Remember for this chat…** and put it under **Do** or **Avoid**. [Chat context](docs/guide.md#chat-context) keeps earlier versions and shows shared BB memories and provider usage on separate tabs. You choose whether to include the saved preferences in new sessions.
+
 Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**.
 
 A pulsing dot marks the step in progress. Select a linked title to open the ticket in **BB Tasks**. To save a new step, select **+**, check the board and chat, then choose **Add to BB Tasks**. [How plans and linked BB Tasks work](docs/guide.md#parent-tasks)

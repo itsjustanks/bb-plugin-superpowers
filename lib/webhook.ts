@@ -32,12 +32,12 @@ export function signingKey(root: Buffer, owner: string, endpoint: string) {
   return createHmac("sha256", root).update("superpowers/assistant-events/v1\0" + owner + "\0" + endpoint).digest();
 }
 
-export async function boundedBody(request: Request): Promise<Buffer | null> {
+export async function boundedBody(request: Request, maxBytes = MAX_BYTES): Promise<Buffer | null> {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json" ||
-      request.headers.has("content-encoding") || Number(request.headers.get("content-length")) > MAX_BYTES) return null;
+      request.headers.has("content-encoding") || Number(request.headers.get("content-length")) > maxBytes) return null;
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const buffer = Buffer.alloc(MAX_BYTES);
+  const buffer = Buffer.alloc(maxBytes);
   let used = 0;
   let expired = false;
   const timeout = setTimeout(() => { expired = true; void reader.cancel().catch(() => {}); }, 5000);
@@ -46,7 +46,7 @@ export async function boundedBody(request: Request): Promise<Buffer | null> {
       const { value, done } = await reader.read();
       if (expired || request.signal.aborted) return null;
       if (done) return used ? buffer.subarray(0, used) : null;
-      if (used + value.length > MAX_BYTES) {
+      if (used + value.length > maxBytes) {
         void reader.cancel().catch(() => {});
         return null;
       }

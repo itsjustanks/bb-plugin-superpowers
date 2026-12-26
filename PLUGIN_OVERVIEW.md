@@ -11,7 +11,9 @@ One agent is testing checkout, another is checking refund emails and a third is 
 ## Keep work in the right chat
 
 - **Separate a side task.** A draft about a different subject can suggest a subthread or a new chat. Choose **Keep here** to carry on writing.
-- **Pin a bot.** Give it a job, choose which chats it can look up and connect its own email inbox. The first bot stays in view as you scroll on desktop.
+- **Arrange your sidebar.** Drag a child’s grip to make it a top-level chat. Choose manual pin order to arrange pinned chats.
+- **Pin a bot.** Give it a job, choose which chats it can look up and connect its own email inbox. Open **Tasks** to see decisions, active checklists and upcoming schedules.
+- **Remember a preference.** Select a line from a reply to review it under **Do** or **Avoid**. Open **Chat context** to see earlier versions, BB Memory summaries and token usage.
 - **Review a result.** Circle a detail in a screenshot or mark the exact frame in a video. Add your comments and timecodes to the draft. Pin the final cut to find it later.
 
 ## What you need

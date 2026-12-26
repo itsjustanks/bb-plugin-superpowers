@@ -4,6 +4,7 @@ import "./app.css";
 import "./bot-callbacks.css";
 import "./experience.css";
 import "./chat-tasks.css";
+import "./thread-context.css";
 import "./child-work.css";
 import "./mcp-apps.css";
 import "./review.css";
@@ -14,6 +15,7 @@ import "./components/review-studio.css";
 import { BrowserTools } from "./components/browser-tools";
 import { MediaInPanel, MediaOpener } from "./components/media-opener";
 import { imageReview } from "./components/message-images";
+import { ContextSection, LessonDirective, rememberSelection, ReviewSelection } from "./components/context-entry";
 import { OutputSection, pinOutput } from "./components/pinned-outputs";
 import { reviewExtensions } from "./lib/media-review";
 import { interactiveReply } from "./lib/interactive-reply";
@@ -56,6 +58,8 @@ export default definePluginApp((app) => {
   app.slots.messageAction?.(interactiveReply);
   app.slots.messageAction?.(imageReview);
   app.slots.messageAction?.(pinOutput);
+  app.slots.messageAction?.(rememberSelection);
+  app.slots.messageDirective?.({ id:"chat-lesson", component:LessonDirective });
   app.slots.messageDirective?.({ id:"mcp-app", component:AppDirective });
   app.slots.experimental_codeFenceRenderer?.({
     id:"mcp-apps", languages:["mcp-app","mcp-ui"], component:AppFence,
@@ -141,6 +145,13 @@ export default definePluginApp((app) => {
   });
   app.slots.experimental_threadHeaderRow({
     id: "media-review", order: 60, component: MediaInPanel,
+  });
+  app.slots.experimental_threadHeaderRow({
+    id: "lesson-review", order: 70, component: ReviewSelection,
+  });
+  app.slots.experimental_threadContextItem?.({
+    id: "thread-context", title: "Chat context", group: sectionGroups.related, order: 40,
+    card: { section: ContextSection },
   });
   // Folder actions only operate when this list has mounted its bridge.
   app.slots.experimental_threadAction(addToFolderAction);

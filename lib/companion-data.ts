@@ -32,13 +32,19 @@ export type VisitRecap = z.infer<typeof companionRpc.visit_recap.output>;
 
 const memories = z.object({ memories: z.array(z.object({
   sourceThreadId: z.string().nullable(), scope, projectId: z.string().nullable(),
-  name: z.string(), summary: z.string(), updatedAt: stamp,
+  name: z.string(), summary: z.string(), updatedAt: stamp, pinned: z.boolean().optional(),
 })) });
+export async function readMemorySummaries(sdk: Host) {
+  const data = await sdk.plugins.callRpc({
+    pluginId:"memory", method:"listMemories", input:null, outputSchema:memories,
+  }).catch(() => { throw Error("Memory unavailable."); });
+  return data.memories;
+}
 const schedules = z.array(z.object({
   projectId: z.string(), name: z.string(), enabled: z.boolean(), nextRunAt: stamp.nullable(),
   lastRunStatus: result, execution: z.object({mode: z.string(), targetThreadId: z.string().optional()}),
 }));
-function plain(text: string, max = 120) {
+export function plain(text: string, max = 120) {
   return text.slice(0, max * 3).replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\s]+/g," ").trim().slice(0,max);
 }
 
@@ -69,10 +75,8 @@ export function companionReads(sdk: Host) {
       await verify(input, true);
       // Memory has no per-thread query. Do not call on mount. Its full details,
       // tags, unrelated projects and records without provenance stay out of BB's UI.
-      const data = await sdk.plugins.callRpc({
-        pluginId:"memory", method:"listMemories", input:null, outputSchema:memories,
-      }).catch(() => { throw Error("Memory unavailable."); });
-      const matches = data.memories.filter(m => m.sourceThreadId === input.threadId &&
+      const rows = await readMemorySummaries(sdk);
+      const matches = rows.filter(m => m.sourceThreadId === input.threadId &&
         (m.scope === "global" ? m.projectId === null : m.projectId === input.projectId))
         .sort((a,b) => b.updatedAt - a.updatedAt);
       await verify(input, true);

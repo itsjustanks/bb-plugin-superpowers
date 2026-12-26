@@ -3,7 +3,7 @@
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
-- **Manage chats** · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
+- **Manage chats** · [Chat context](#chat-context) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
 - **New in 0.22** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
 
 ## First run
@@ -30,6 +30,26 @@ If nothing changed, check which thread list you selected. BB displays one list a
 Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. Choose **Needs you** to see outstanding questions and errors, or **Activity** for running, queued and unread work. **View options** opens your folders. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
 
 If work changed while you were away, open **Since your last visit**. The recent activity view checks the latest messages and any saved BB Recap on demand. Follow the links to a reply, file or child chat for details. The view can miss work outside the recent history. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
+
+## Chat context
+
+Open **Chat context** in the thread’s floating card, or **Chat tools → Tools → Chat context**. Every chat, including a child, has its own notes.
+
+### Keep what worked
+
+Highlight a sentence in a finished reply or your own message. Choose **Remember for this chat…**, add the selection to **Do** or **Avoid** and edit it before saving. **Open source message** returns to the highlighted message when it’s still available. For a broader review, **Ask what changed** puts a request in your draft. Send it when ready. The agent can propose a pair of notes for review. A suggestion alone changes nothing.
+
+Use up to 400 characters per field. Leave out passwords, keys and confidential information. **Save notes** records your choices in Superpowers. **Use in draft** adds the saved preferences to the current composer for review.
+
+**Include in new sessions of this chat** is off by default. With it on, Superpowers offers BB the current pair when BB prepares instructions for the same thread and project. Open **Session guidance** to inspect the text and the latest handoff since plugin startup. A running session may keep older instructions until it is rebuilt. An offer to BB cannot confirm what the model read. A separate provider handoff with a new thread ID has separate notes.
+
+Review **Earlier versions** if a recommendation feels outdated. Choosing an earlier version copies the wording into the editor. Check the inclusion setting and save to use it again. **Clear notes and history** removes the saved pair and its history from Superpowers after confirmation. Existing messages and shared memories stay in BB.
+
+### Check what could be influencing replies
+
+- **Memory** shows summaries on demand. **Saved here** lists records whose source is this chat. Those same records also appear under their **Project** or **Global** scope. BB Memory decides which summaries go into its index and provides no per-session delivery receipt. The plugin never adds a second copy of that index.
+- **Usage** shows the provider’s reported or estimated token count. A category snapshot can be older than that count and has its own timestamp and total. Memory files can include instruction files. Recent readings stop at changes in the reported session or window and skip nested work. Some providers expose only a total.
+- Token growth alone cannot tell you whether an instruction has gone stale. Look for repeated corrections, compare versions and review the original reply before changing a preference.
 
 ## Parent tasks
 
@@ -274,6 +294,7 @@ In an existing chat, open **Chat tools → Tools**. On desktop, enable **Chat to
 - Open **MCP connections** to inspect connection names and scopes or [work with the last result](mcp-apps.md). **Make a searchable list** works even when the provider returned ordinary text. It adds a request to the draft.
 - Choose **Recent activity** to catch up or request an **Inline brief** to ask the agent a question.
 - Choose **Tasks** for the [parent’s checklist and linked tickets](#parent-tasks).
+- Choose **Chat context** to [review preferences, memory and token usage](#chat-context).
 - Choose **Browser** to [check connections, watch a session or prepare a browser request](#choose-a-browser).
 
 ### Choose a browser
@@ -520,6 +541,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Bot email | BB’s plugin secret store holds the AgentMail key. Plugin storage holds the address and identifiers for the assignment and its verification. AgentMail keeps the mail. Previews requested by a bot can enter its chat. |
 | Thread suggestions | A local, temporary check of the current draft and loaded preview text. A send action starts a separate BB conversation. |
+| Chat preferences | The current pair and four previous versions live in BB’s Superpowers storage, with optional source message numbers. Deleting a chat removes its notes. The owner-only panel reads BB Memory summaries and usage on demand. Superpowers keeps neither the shared memory list nor usage snapshots in storage. |
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Browser requests | The owner’s picker shows connection metadata. Chosen identifiers enter the draft. Review proposals can appear in BB history. Headless previews may contain page content. Superpowers displays them in memory while watching. |

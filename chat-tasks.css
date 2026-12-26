@@ -1,11 +1,5 @@
 /* BB places and folds the Tasks section. Keep the list readable in a narrow
    context card, phone popover and the Chat tools sheet at any UI Scale. */
-.sp-action-grid button[data-action="tasks"] {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  align-items: center;
-  padding-block: .625rem;
-}
 .sp-tasks {
   min-width: 0;
   color: var(--foreground);

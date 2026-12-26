@@ -5,6 +5,7 @@
 import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, reorderShortcuts, shortcutIds, type AssistantState, type ShortcutChange, type ShortcutOrder } from "./lib/assistant";
 import { companionReads } from "./lib/companion-data";
 import { registerChatTasks } from "./lib/chat-tasks";
+import { registerThreadContext } from "./lib/thread-context-store";
 import { registerBrowserDesk } from "./lib/browser-desk";
 import { registerCallbacks } from "./lib/bot-callbacks";
 import { assistantTarget } from "./lib/assistant-context";
@@ -329,5 +330,5 @@ export default function plugin(bb: BbPluginApi) {
     suggestPlans ??= values.suggestTaskPlans === true;
     offerMediaStudio ??= values.mediaStudioSkill === true;
   }).catch(() => { suggestViews ??= false; suggestPlans ??= false; offerMediaStudio ??= false; });
-  return Promise.all([assistants.ready, callbacks.ready, preferences]).then(() => undefined);
+  return Promise.all([assistants.ready, callbacks.ready, preferences, registerThreadContext(bb)]).then(() => undefined);
 }

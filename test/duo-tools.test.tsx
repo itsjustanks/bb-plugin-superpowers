@@ -292,13 +292,14 @@ it("moves keyboard focus into the monitor and back to this composer's trigger", 
   expect(request.mock.calls.map(c=>JSON.parse(c[1].body).action)).toEqual(["health","watch"]);
 });
 
-it("presents nine on-demand tools without requesting files, tasks, history or connections on open", async () => {
+it("presents ten on-demand tools without requesting files, tasks, history or connections on open", async () => {
   pointer();
   const rpc = vi.fn(), paths = vi.fn();
   const { click,view } = await setup({ extras:true, paths, rpc });
   expect(view.container.querySelectorAll("[data-tool]")).toHaveLength(1);
   click();
-  expect(document.querySelectorAll("button[data-action]")).toHaveLength(9);
+  expect(document.querySelectorAll("button[data-action]")).toHaveLength(10);
+  expect(document.querySelector('[data-action="context"]')?.textContent).toContain("Chat context");
   expect(document.querySelector('[data-action="browser"]')?.textContent).toContain("Browser");
   expect(document.querySelector('[data-action="outputs"]')?.textContent).toContain("Pinned outputs");
   expect(document.querySelector('[data-action="tasks"]')?.textContent).toContain("Tasks");
