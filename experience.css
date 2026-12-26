@@ -648,3 +648,79 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The title keeps BB's split drag. Only the grip takes the pointer right away. */
+.sp-child-grip, .sp-pin-grip, .sp-bot-grip {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; width: 26px; min-height: 28px; border-radius: .45rem;
+  color: var(--muted-foreground); cursor: grab; user-select: none;
+  -webkit-touch-callout: none;
+}
+.sp-child-grip {
+  margin-inline-start: -14px;
+  touch-action: none;
+  position: relative;
+  background: var(--sidebar);
+}
+.sp-child-grip svg, .sp-pin-grip svg, .sp-bot-grip svg {
+  width: clamp(12px, .875rem, 18px); flex: none;
+}
+.sp-child-grip:active, .sp-pin-grip:active, .sp-bot-grip:active { cursor: grabbing; }
+.sp-child-grip:is(:hover, :focus-visible, :active), .sp-pin-grip:hover, .sp-bot-grip:is(:hover,:focus-visible) {
+  background: var(--sidebar-accent); color: var(--sidebar-foreground);
+}
+.sp-child-grip:focus-visible, .sp-pin-order button:focus-visible, .sp-move-review button:focus-visible {
+  outline: 2px solid var(--ring); outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sp-child-row:not(:hover,:focus-within) .sp-child-grip svg { opacity: .65; }
+}
+.superpowers[data-phone] .sp-child-grip { margin-inline-start: -18px; }
+.superpowers[data-phone] :is(.sp-child-grip,.sp-pin-grip) { width: 36px; min-height: 44px; }
+.sp-pin-grip { display: none; }
+.superpowers [data-arranging] [data-chat-row]:has(> .sp-pin-grip) { display: flex; align-items: center; }
+.superpowers [data-arranging] .sp-pin-grip { display: inline-flex; align-self: stretch; }
+.sp-pin-order {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .625rem;
+  color: var(--sidebar-foreground); margin: 0 .375rem; padding: .4rem .5rem .6rem;
+  border-bottom: 1px solid var(--sidebar-border);
+  font-size: var(--sp-copy);
+}
+.sp-pin-order strong { flex: auto; font-weight: 550; }
+.sp-pin-order > div { display: flex; padding: 2px; background: var(--sidebar-accent); border-radius: .55rem; }
+.sp-pin-order button { padding-inline: .625rem; min-height: 28px; border-radius: .45rem; cursor: pointer; }
+.superpowers[data-phone] .sp-pin-order button { min-height: 40px; }
+.sp-pin-order button[aria-pressed=true] { background: var(--background); box-shadow: 0 1px 3px rgb(0 0 0 / .13); font-weight: 560; }
+.sp-pin-order small { flex: 1 0 100%; line-height: 1.4; font-size: var(--sp-copy); color: var(--sp-faint); }
+.sp-move-review bdi { display: block; color: var(--foreground); overflow-wrap: anywhere; margin-block: .5rem; font-weight: 550; }
+.sp-move-review button:not(.absolute) { font-size: .875rem; border-radius: .625rem; cursor: pointer; min-height: 44px; padding: .5rem 1rem; }
+.sp-move-review button:not(.absolute):last-child { color: var(--primary-foreground); background: var(--primary); }
+.sp-move-review button:not(.absolute):first-child { background: var(--muted); }
+
+.sp-bot-home .sp-order-start {
+  font-size: .8125rem; font-weight: 550; cursor: pointer; margin: 0 1rem .625rem;
+  border-radius: .625rem; background: var(--muted); min-height: 36px; padding-inline: .875rem;
+}
+.sp-bot-order { display: flex; flex-direction: column; min-height: 0; font-size: .875rem; }
+.sp-bot-order > p { padding: 0 1rem .875rem; color: var(--muted-foreground); font-size: .8125rem; }
+.sp-bot-order ul {
+  padding-inline: .75rem; border-block: 1px solid var(--border); list-style: none;
+  overflow-y: auto; min-height: 0; overscroll-behavior: contain;
+}
+.sp-bot-order li { display: flex; align-items: center; gap: .25rem; background: var(--background); padding-block: .375rem; }
+.sp-bot-order li + li { border-block-start: 1px solid var(--border); }
+.sp-bot-order li[data-lifted] { background: var(--accent); border-radius: .75rem; }
+.sp-bot-order li > span { min-width: 0; flex: 1; }
+.sp-bot-order strong, .sp-bot-order small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-bot-order strong { font-weight: 550; }
+.sp-bot-order small { font-size: .75rem; color: var(--muted-foreground); }
+.sp-bot-order li > button { display: grid; place-items: center; width: 40px; min-height: 42px; border-radius: .5rem; flex: none; }
+.sp-bot-order li > button:not(.sp-bot-grip) { cursor: pointer; }
+.sp-bot-order li > button:enabled:hover { background: var(--muted); }
+.sp-bot-order button:disabled { opacity: .4; cursor: default; }
+.sp-bot-order .sp-bot-actions { display: flex; gap: .5rem; padding-block: .75rem; }
+.sp-bot-order .sp-bot-actions button { min-width: 0; border-radius: .625rem; justify-content: center; }
+.sp-bot-order .sp-bot-actions button:last-child { background: var(--primary); color: var(--primary-foreground); }
+@media (pointer: coarse) {
+  .sp-bot-order li > button, .sp-bot-home .sp-order-start { min-height: 44px; min-width: 44px; }
+}

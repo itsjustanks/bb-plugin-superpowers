@@ -56,22 +56,20 @@ function ChildScope({ threadId, projectId, active, parentId, parentName, parentA
 
 type Load<T> = T | "loading" | "error";
 
-function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { active: boolean; chatLabel: string }) {
+// Callers key this component by chat ID. Activity previews read only a plan,
+// never the more expensive BB Tasks board or the chat's message history.
+export function useTaskPlan<T extends HTMLElement>({ threadId, projectId }: TaskTarget, active: boolean,
+  generation = 0, interval = 5_000) {
   const api = useRpc<typeof rpcContract>();
   const rpc = useRef(api);
   rpc.current = api;
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<T>(null);
   const [visible, show] = useState(false);
   const [opened, open] = useState(false);
   const [plan, setPlan] = useState<Load<ChatPlan>>("loading");
-  const [saved, setSaved] = useState<Load<TaskPage>>("loading");
-  const [generation, refresh] = useState(0);
   const [report, notify] = useState(0);
-  const [next, advance] = useState<TaskPage["next"]>(null);
-  const [more, loadingMore] = useState(false);
-  const [retry, setRetry] = useState(false);
   useEffect(() => {
-    // BB can keep an unpinned card mounted but hidden behind the pane.
+    // BB can keep a card mounted but hidden behind the pane.
     let onscreen = typeof IntersectionObserver === "undefined";
     const update = () => {
       const inView = onscreen && document.visibilityState !== "hidden";
@@ -94,16 +92,6 @@ function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { act
     if (event && typeof event === "object" && "threadId" in event && event.threadId === threadId)
       notify(n => n + 1);
   }, [threadId]));
-  const [linksChanged, changeLinks] = useState(0);
-  useRealtime(LINKS_CHANNEL, useCallback((event: unknown) => {
-    if (event && typeof event === "object" && "threadId" in event && event.threadId === threadId &&
-        "projectId" in event && event.projectId === projectId) {
-      notify(n => n + 1);
-      advance(null);
-      changeLinks(n => n + 1);
-    }
-  }, [threadId, projectId]));
-
   // Only a visible, running chat needs repeated head reads. Never poll the
   // task tracker along with the plan. Keep the current rows while refreshing.
   useEffect(() => {
@@ -117,11 +105,33 @@ function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { act
       } catch {
         if (!disposed) setPlan("error");
       }
-      if (active && !disposed) timer = setTimeout(read, 5000);
+      if (active && !disposed) timer = setTimeout(read, interval);
     }
     void read();
     return () => { disposed = true; clearTimeout(timer); };
-  }, [active, visible, threadId, projectId, generation, report]);
+  }, [active, visible, threadId, projectId, generation, report, interval]);
+
+  return { rpc, root, visible, opened, plan, notify };
+}
+
+// The bot overview already has an explicit, current selection. It must not
+// follow the regular child card's default of showing its parent's checklist.
+export function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget & { active: boolean; chatLabel: string }) {
+  const [saved, setSaved] = useState<Load<TaskPage>>("loading");
+  const [generation, refresh] = useState(0);
+  const [next, advance] = useState<TaskPage["next"]>(null);
+  const [more, loadingMore] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const { rpc, root, visible, opened, plan, notify } = useTaskPlan<HTMLDivElement>({ threadId, projectId }, active, generation);
+  const [linksChanged, changeLinks] = useState(0);
+  useRealtime(LINKS_CHANNEL, useCallback((event: unknown) => {
+    if (event && typeof event === "object" && "threadId" in event && event.threadId === threadId &&
+        "projectId" in event && event.projectId === projectId) {
+      notify(n => n + 1);
+      advance(null);
+      changeLinks(n => n + 1);
+    }
+  }, [threadId, projectId]));
 
   // Keep all inspected pages together. Scrolling the card away and back
   // doesn't repeat the board join. An explicit refresh starts at page one.

@@ -49,6 +49,11 @@ const collisionDetection: CollisionDetection = (args) => {
   return pointer.length > 0 ? pointer : closestCenter(args);
 };
 
+// BB's own split and mention drops happen outside these rows. A nearest-item
+// fallback there would also move the pin. Keyboards have no pointer position.
+const overRow: CollisionDetection = args =>
+  args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
+
 const vertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const horizontal: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
@@ -76,12 +81,20 @@ class HoldTouchSensor extends TouchSensor {
  * never see it.
  */
 function swallowNextClick() {
+  const clear = () => {
+    window.removeEventListener("click", swallow, true);
+    window.removeEventListener("pointerdown", clear, true);
+    window.clearTimeout(timeout);
+  };
   const swallow = (event: MouseEvent) => {
+    if (!event.detail) return;
     event.preventDefault();
     event.stopPropagation();
+    clear();
   };
-  window.addEventListener("click", swallow, { capture: true, once: true });
-  window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), CLICK_SUPPRESSION_MS);
+  const timeout = window.setTimeout(clear, CLICK_SUPPRESSION_MS);
+  window.addEventListener("click", swallow, true);
+  window.addEventListener("pointerdown", clear, true);
 }
 
 function setDraggingCursor(active: boolean) {
@@ -102,9 +115,11 @@ function sortableIndex(data: unknown): number | null {
 export function useReorderDnd({
   axis,
   onMove,
+  requireRow = false,
   hasHandles = true,
 }: {
   axis: "vertical" | "horizontal";
+  requireRow?: boolean;
   hasHandles?: boolean;
   onMove: (draggedId: string, targetId: string, place: "before" | "after") => void;
 }) {
@@ -125,7 +140,7 @@ export function useReorderDnd({
   >(
     () => ({
       sensors,
-      collisionDetection,
+      collisionDetection: requireRow ? overRow : collisionDetection,
       modifiers: [axis === "vertical" ? vertical : horizontal],
       onDragStart: (event: DragStartEvent) => {
         setDraggingCursor(true);
@@ -167,7 +182,7 @@ export function useReorderDnd({
         }
       },
     }),
-    [axis, sensors],
+    [axis, sensors, requireRow],
   );
 
   return { dndContextProps };

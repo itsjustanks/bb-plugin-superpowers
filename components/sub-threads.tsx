@@ -8,7 +8,7 @@
 // chats, and children appearing would renumber them. Each has bb's own thread
 // menu (archive, delete, rename, …) plus "Make a separate chat", and the row's
 // quick actions on hover.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { usePromoteChild } from "@/hooks/use-promote-child";
 import {
   ThreadTitle,
@@ -31,6 +31,8 @@ import { useChat } from "./chat-context";
 import { RenameInput } from "./rename-input";
 import { RowQuickActions } from "./row-actions";
 import { toActionTarget } from "./thread-actions";
+import { Grip } from "./sidebar-order";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 /** Deeper levels stop indenting: the sidebar is narrow. */
 const MAX_INDENT = 4;
@@ -121,6 +123,8 @@ function ChildRow({
   const { t } = i18n;
   const { thread } = node;
   const [renaming, setRenaming] = useState(false);
+  const [review, setReview] = useState(false);
+  const handle = useRef<HTMLButtonElement>(null);
   const drag = usePromoteChild(thread, parentId, renaming);
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const target = useMemo(() => toActionTarget(thread), [thread]);
@@ -152,6 +156,27 @@ function ChildRow({
   }
   return (
     <div className="group/row relative sp-child-row" data-archive-action={onArchive ? "" : undefined}>
+      {drag.allowed && <button type="button" className="sp-child-grip" ref={handle}
+        aria-label={t("row.moveChild") + " · " + thread.displayTitle}
+        aria-description={t("row.gripChild")} title={t("row.gripChild")} aria-haspopup="dialog"
+        onPointerDown={event => drag.start(event, true)}
+        onClick={() => setReview(true)}>
+        <Grip />
+      </button>}
+      {review && drag.allowed && <Dialog open onOpenChange={setReview}>
+        <DialogContent className="sp-move-review"
+          onCloseAutoFocus={e => e.preventDefault()}
+          onAfterCloseAutoFocus={() => handle.current?.focus({ preventScroll: true })}>
+          <DialogHeader>
+            <DialogTitle>{t("row.moveChild")}</DialogTitle>
+            <DialogDescription><bdi>{thread.displayTitle}</bdi>{t("row.moveDetails")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <button type="button" onClick={() => setReview(false)}>{t("folders.cancel")}</button>
+            <button type="button" onClick={() => { setReview(false); void drag.promote(); }}>{t("row.liftChild")}</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>}
       <ThreadActionsContextMenu thread={target} inline={inline} requestRename={() => setRenaming(true)}>
         <a
           data-main-chat={main || undefined}

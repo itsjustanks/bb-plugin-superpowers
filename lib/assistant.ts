@@ -11,6 +11,20 @@ export function shortcutIds(raw: unknown): string[] {
 }
 
 export type ShortcutChange = { expected: string[]; threadId: string; add: boolean };
+export type ShortcutOrder = { expected: string[]; order: string[] };
+
+/** Move only the requested shortcuts. Keep filtered and unavailable bots in
+ * their saved slots. A reorder must never turn into an unpin or re-key. */
+export function reorderShortcuts(value: unknown, { expected, order }: ShortcutOrder): string[] {
+  const saved = shortcutIds(value);
+  const unique = new Set(order);
+  if (expected.length < 2 || saved.join(",") !== expected.join(",") ||
+      order.length < 2 || unique.size !== order.length || order.some(id => !saved.includes(id)))
+    throw new Error("Bot shortcuts changed. Reopen the menu.");
+  let next = 0;
+  return saved.map(id => unique.has(id) ? order[next++]! : id);
+}
+
 export function changeShortcut(value: unknown, { expected, threadId, add }: ShortcutChange): string[] {
   const ids = shortcutIds(value);
   if ((value && !ids.length) || ids.join(",") !== expected.join(",") || ids.includes(threadId) === add)

@@ -19,7 +19,8 @@ function placement(row: HTMLElement, x: number, y: number) {
   const left = Math.max(10, Math.min(right + 10, window.innerWidth - width - 10));
   // On phones the drawer can fill the screen. Keep the initial touch clear
   // of the target so releasing a long press alone can never detach a chat.
-  const offset = x < left - 12 ? -40 : y > window.innerHeight / 2 ? -134 : 48;
+  const fitsBeside = left >= right;
+  const offset = fitsBeside && x < left - 12 ? -40 : y > window.innerHeight / 2 ? -158 : 48;
   const top = Math.max(10, Math.min(y + offset, window.innerHeight - Math.max(122, rem * 6)));
   return { left, top, width, x, y, over: false };
 }
@@ -81,17 +82,20 @@ export function usePromoteChild(thread: PluginSidebarThread, parentId: string, r
     }
   }
 
-  function start(e: ReactPointer<HTMLAnchorElement>) {
+  function start(e: ReactPointer<HTMLElement>, handle = false) {
     if (!allowed || changing.has(id) || cancel.current || e.button !== 0 || e.isPrimary === false ||
         e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return;
     const { pointerId, clientX: x, clientY: y, currentTarget: row } = e;
     let active: Lift | null = null;
     let moved = false;
-    const timer = window.setTimeout(() => {
+    function begin() {
       if (!row.isConnected || document.hidden) return finish();
       active = placement(row, x, y);
       show(active);
-    }, holdMs);
+    }
+    // The dedicated grip belongs only to us. A fast drag on the title
+    // still belongs to BB (split pane or mention), unless held first.
+    const timer = handle ? undefined : window.setTimeout(begin, holdMs);
     function finish() {
       window.clearTimeout(timer);
       window.removeEventListener("pointermove", move, true);
@@ -115,7 +119,7 @@ export function usePromoteChild(thread: PluginSidebarThread, parentId: string, r
       if (active && event.cancelable) event.preventDefault();
     }
     function context(event: MouseEvent) {
-      if (active && moved) {
+      if ((active && moved) || handle) {
         event.preventDefault();
         event.stopPropagation();
       } else finish();
@@ -136,8 +140,9 @@ export function usePromoteChild(thread: PluginSidebarThread, parentId: string, r
     function move(p: PointerEvent) {
       if (pointerId !== p.pointerId) return;
       const distance = Math.hypot(p.clientX - x, p.clientY - y);
+      if (handle && !active && distance > slop) begin();
       if (!active) {
-        if (distance > slop) finish();
+        if (!handle && distance > slop) finish();
         return;
       }
       // A quick drag belongs to BB. Once lifted, don't let this pointer
@@ -151,7 +156,7 @@ export function usePromoteChild(thread: PluginSidebarThread, parentId: string, r
       if (pointerId !== p.pointerId) return;
       const commit = active && row.isConnected && p.button === 0 &&
         !p.altKey && !p.ctrlKey && !p.metaKey && !p.shiftKey && over(p);
-      if (active && moved) ignoreDropClick(p.clientX, p.clientY);
+      if (active && (moved || handle)) ignoreDropClick(p.clientX, p.clientY);
       finish();
       if (commit) void changeParent();
     }

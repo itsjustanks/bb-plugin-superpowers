@@ -2,7 +2,7 @@
 // backend declares the settings bb shows on the plugin's page and keeps what
 // syncs across devices: the colour picked for each project, the folders, the
 // icons picked for chats, and the quick buttons on a row.
-import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, shortcutIds, type AssistantState, type ShortcutChange } from "./lib/assistant";
+import { ASSISTANT_CHANNEL, changeShortcut, defaultProfile, reorderShortcuts, shortcutIds, type AssistantState, type ShortcutChange, type ShortcutOrder } from "./lib/assistant";
 import { companionReads } from "./lib/companion-data";
 import { registerChatTasks } from "./lib/chat-tasks";
 import { registerBrowserDesk } from "./lib/browser-desk";
@@ -240,8 +240,13 @@ export default function plugin(bb: BbPluginApi) {
     return values.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
   }
   let profileQueue = Promise.resolve();
-  const updateShortcut = (input: ShortcutChange) => {
+  const updateShortcut = (input: ShortcutChange | ShortcutOrder) => {
     const task = profileQueue.then(async () => {
+      if ("order" in input) {
+        const ids = reorderShortcuts((await settings.get()).assistantThreadId, input);
+        await settings.experimental_set({ assistantThreadId: ids.join(",") });
+        return ids;
+      }
       if (input.add) await assistantTarget(bb.sdk, input.threadId);
       const ids = changeShortcut((await settings.get()).assistantThreadId, input);
       if (input.add) await assistants.revokeInbox(input.threadId);
@@ -278,6 +283,7 @@ export default function plugin(bb: BbPluginApi) {
     assistant_get: readAssistant,
     assistant_profiles: readProfiles,
     assistant_shortcut: updateShortcut,
+    assistant_order: updateShortcut,
     assistant_set: writeAssistant,
     switch_protected: switches.protected,
     switches_get: switches.get,
@@ -297,11 +303,12 @@ export default function plugin(bb: BbPluginApi) {
       bb.realtime.publish(ROW_ACTIONS_CHANNEL, keys);
       return keys;
     },
-    settings_set: async ({ folderLayout, phoneFolderLayout, folderNames }) => {
+    settings_set: async ({ folderLayout, phoneFolderLayout, folderNames, alphabeticalPins }) => {
       await settings.experimental_set({
         ...(folderLayout !== undefined ? { folderLayout: FOLDER_LAYOUT_LABELS[folderLayout] } : {}),
         ...(phoneFolderLayout !== undefined ? { phoneFolderLayout: PHONE_LAYOUT_LABELS[phoneFolderLayout] } : {}),
         ...(folderNames !== undefined ? { folderNames } : {}),
+        ...(alphabeticalPins !== undefined ? { alphabeticalPins } : {}),
       });
       return null;
     },

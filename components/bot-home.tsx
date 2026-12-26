@@ -1,4 +1,6 @@
+import { useRef, useState } from "react";
 import type { AssistantProfile } from "@/lib/assistant";
+import { BotOrder } from "./sidebar-order";
 import type { Chat } from "@/lib/model";
 import { avatarBackground, colorById } from "@/lib/colors";
 import { providerLabel } from "@/lib/provider-sessions";
@@ -20,21 +22,32 @@ export function BotTray({ count, open }: { count: number; open: (button: HTMLBut
 }
 
 type Bot = { chat: Chat; profile: AssistantProfile; shortcut: string };
-export function BotHome({ bots, counts, active, close, restore, select, edit, expanded, toggle }: {
+export function BotHome({ bots, shortcuts, counts, active, close, restore, select, edit, tasks, expanded, toggle }: {
   bots: Bot[]; counts: Map<string, number>; active: string | null; close: () => void; restore: () => void;
+  shortcuts: string[];
   select: (bot: Bot) => void; edit: (bot: Bot, inbox: boolean) => void; expanded: boolean; toggle?: () => void;
+  tasks: (bot: Bot) => void;
 }) {
   const colors = useProjectColors();
+  const [ordering, arrange] = useState(false);
+  const orderButton = useRef<HTMLButtonElement>(null);
   const lead = bots[0];
   const primary = lead?.chat.thread;
   return <Dialog open onOpenChange={open => { if (!open) close(); }}>
-    <DialogContent className="sp-children-dialog sp-bot-home gap-0 p-0"
+    <DialogContent className={`sp-children-dialog gap-0 p-0 ${ordering ? "sp-bot-arrange" : "sp-bot-home"}`}
       onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restore}>
       <DialogHeader className="p-4">
-        <DialogTitle>Bots and inbox</DialogTitle>
-        <DialogDescription className="sp-bot-note">Open a chat, check its inbox or edit its settings.</DialogDescription>
+        <DialogTitle>{ordering ? "Reorder bots" : "Bots and inbox"}</DialogTitle>
+        <DialogDescription className={ordering ? "sr-only" : "sp-bot-note"}>Open a chat, view its tasks or check its inbox.</DialogDescription>
       </DialogHeader>
-      <div className="sp-bot-scroll">
+      {ordering ? <BotOrder items={bots.map(bot => ({
+        id: bot.shortcut, name: bot.profile.name || bot.chat.thread.displayTitle,
+      }))} shortcuts={shortcuts} saved={close} cancel={() => {
+        arrange(false);
+        window.requestAnimationFrame?.(() => orderButton.current?.focus());
+      }} /> : <div className="sp-bot-scroll">
+        {bots.length > 1 && <button ref={orderButton} type="button" className="sp-order-start"
+          onClick={() => arrange(true)}>Reorder bots</button>}
         <ul>{bots.map(bot => {
           const { chat, profile, shortcut } = bot;
           const { thread } = chat;
@@ -51,6 +64,8 @@ export function BotHome({ bots, counts, active, close, restore, select, edit, ex
               <span style={{ background: avatarBackground(colorById(color)) }}><Icon name={profile.icon} className="size-4" /></span>
               <span><strong>{label}</strong><small>{description}</small></span>
             </button>
+            <button type="button" className="sp-tray-tasks" aria-label={"Tasks for " + label}
+              onClick={() => tasks(bot)}>Tasks</button>
             {connected && <button type="button" aria-label={`Inbox for ${label} · ${count} pending`}
               data-count={count > 0 || undefined} onClick={() => edit(bot, true)}>Inbox{count ? ` · ${count}` : ""}</button>}
             <button type="button" aria-label={`Settings for ${label}`} onClick={() => edit(bot, false)}>
@@ -69,7 +84,7 @@ export function BotHome({ bots, counts, active, close, restore, select, edit, ex
         {toggle && <div className="sp-browser-foot">
           <button type="button" onClick={toggle}>{expanded ? "Fold other bots" : "Show other bots in sidebar"}</button>
         </div>}
-      </div>
+      </div>}
     </DialogContent>
   </Dialog>;
 }

@@ -51,6 +51,8 @@ Open **Since your last visit** to see recent replies, supporting files and a sav
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
+To give a subthread its own place in the sidebar, drag its six dots onto **Move to top level**. Its history and children move with it. To arrange regular pins, choose **View options → Pinned chats → Manual**.
+
 Open **Thread context → Tasks** just below **Child threads** to see what the parent is working on, what’s blocked and what’s done. In a child, choose **This chat** to see its own checklist. On a phone, use **Chat tools → Tools → Tasks**.
 
 A pulsing dot marks the step in progress. Select a linked title to open the ticket in **BB Tasks**. To save a new step, select **+**, check the board and chat, then choose **Add to BB Tasks**. [How plans and linked BB Tasks work](docs/guide.md#parent-tasks)
@@ -71,7 +73,9 @@ If your agents use apps with hundreds of tools, review the optional [CLI Manager
 
 [![The Studio assistant has the Project lead role and a purpose you can edit.](screenshots/showcase/bots.png)](docs/guide.md#give-a-pinned-chat-a-job)
 
-Choose **Pin as bot** on a top-level chat. On desktop, your first bot stays above the tabs while you scroll. On a phone, it scrolls away to leave room for the chat list. The tray opens **Bots and inbox**.
+Choose **Pin as bot** on a top-level chat. On desktop, your first bot stays above the tabs while you scroll. On a phone, it scrolls away to leave room for the chat list. The tray opens **Bots and inbox**, where **Reorder bots** lets you choose which one comes first.
+
+Select **Tasks** beneath a bot to see what needs you, what’s running and what’s queued. Each running chat can show its current step. Open a checklist to see the plan and linked tickets, or check **Upcoming** for schedules. [Check a bot’s work](docs/guide.md#check-a-bots-work)
 
 - **Purpose.** In **Bot settings → Rules**, turn on **Use bot rules**. Give your project lead a job, link related chats and choose which apps to prefer. Preview the instructions before saving.
 - **Thread discovery.** Under **Find BB threads**, keep the linked chats or allow lookups in one project or all projects. Ask “Which chats need me, and what is each one for?” The directory looks up titles and status on demand. [What goes to the provider](docs/guide.md#what-enters-the-bots-context)

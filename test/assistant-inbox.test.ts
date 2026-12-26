@@ -119,6 +119,20 @@ describe("Assistant webhook inbox", () => {
     expect(await b.send(key)).toBe(401);
     expect((await b.view()).endpoint).toBeNull();
   });
+  it("reorders shortcuts in one write without revoking either inbox, and refuses stale or changed membership", async () => {
+    const b = await boot(), a = await b.create(), other = await b.create(second);
+    const expected = [primary, second];
+    const order = [second, primary];
+    for (const invalid of [[second, second], [primary, "thr_unknown"], [second]]) {
+      await expect(b.h.callRpc("assistant_order", { expected, order: invalid })).rejects.toThrow();
+    }
+    expect(await b.h.callRpc("assistant_order", { expected, order })).toEqual(order);
+    await expect(b.h.callRpc("assistant_order", { expected, order })).rejects.toThrow();
+    expect((await b.view()).endpoint).toBe(a.endpoint);
+    expect((await b.view(second)).endpoint).toBe(other.endpoint);
+    expect(await b.send(a)).toBe(204);
+    expect(await b.send(other)).toBe(204);
+  });
   it("routes two separately keyed assistants without passing secrets, credentials, or prompts to the model",async () => {
     const b = await boot();
     const a = await b.create(), other = await b.create(second);

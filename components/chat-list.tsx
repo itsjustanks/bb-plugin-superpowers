@@ -61,6 +61,9 @@ import { focusTabs } from "@/lib/device-toggle";
 import { chatActivity, type FocusView } from "@/lib/chat-activity";
 import { FocusList, FocusTabs, WaitingChild } from "./focus-views";
 import { BotHome } from "./bot-home";
+import { BotWorkDialog, BotWorkStrip, type WorkSection } from "./bot-work";
+import { indexBotWork } from "@/lib/bot-work";
+import { PinOrder } from "./sidebar-order";
 import { ChatIconsProvider } from "./chat-icons";
 import { ChatRow, SortableChatRow, type ProviderSummary } from "./chat-row";
 import { FolderEditor } from "./folder-editor";
@@ -210,6 +213,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const roster = useAssistantRoster();
   const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement; inbox?: boolean } | null>(null);
   const [tray, setTray] = useState<HTMLButtonElement | null>(null);
+  const [workView, setWorkView] = useState<{
+    id: string; shortcut: string; trigger: HTMLButtonElement; section: WorkSection;
+  } | null>(null);
   const [showOtherBots, setShowOtherBots] = useState(false);
   const restoreAssistantFocus = () => {
     if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
@@ -313,6 +319,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // Extra shortcuts are visual siblings of the main bot's subthreads. Never
   // reparent them in BB or let one bot inherit another's settings or inbox.
   const [leadBot, ...otherBots] = visibleAssistants.values();
+  const workFor = useMemo(() => shortcuts.length ? indexBotWork(threads) : null, [threads, shortcuts.length]);
+  const workBot = workView && visibleAssistants.get(workView.id);
+  const work = workView && workBot?.shortcut === workView.shortcut && workFor?.(workView.id);
+  useEffect(() => { if (workView && !work) setWorkView(null); }, [workView, work]);
   const leadId = leadBot?.chat.thread.id;
   const pending = [...visibleAssistants.values()].reduce((n, bot) =>
     n + (bot.shortcut === bot.chat.thread.id ? inboxCounts.get(bot.shortcut) ?? 0 : 0), 0);
@@ -373,7 +383,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     [pinDragAllowed, visible],
   );
 
-  const pinDnd = useReorderDnd({ axis: "vertical", onMove: movePin, hasHandles: pinnedIds.length > 0 });
+  const pinDnd = useReorderDnd({ axis: "vertical", requireRow: true, hasHandles: pinnedIds.length > 0, onMove: (id, target, place) => {
+    if (pinnedIds.includes(id) && pinnedIds.includes(target)) movePin(id, target, place);
+  } });
   const expandable = !search && settings.foldChildren && settings.expandChildren;
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
@@ -397,6 +409,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     };
     const waiting = focused && !archiveMode && !search && !isOpen && !subView
       ? activity.previews.get(id) : undefined;
+    const preview = isAssistant && !nested && !subView && profile.detail !== "minimal" &&
+      workFor?.(id, muted);
     const props = {
       row: chat,
       focused,
@@ -431,7 +445,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     return (
       <Fragment key={id}>
         {chatRow}
-        {waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
+        {preview && shortcut ?
+          <BotWorkStrip work={preview} name={profile.name || chat.thread.displayTitle} open={open}
+            show={(trigger, section) => setWorkView({ id, shortcut: shortcut.shortcut, trigger, section })} /> :
+          waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
         {isOpen && hasChildren ? (
           <SubThreadRows
             nested={nested}
@@ -540,7 +557,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
               top={newChat}
             />
           ) : null}
-          <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
+          <div ref={treeRef} onKeyDown={draggingPin ? undefined : onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
             <div ref={dockRef} className="sp-list-dock"
               style={!touch && scrollArea.viewportHeight ? {
@@ -577,11 +594,13 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                   />
                 )}
                 {compactSearch && searchTools}
+                {focused && options && !subView && !archiveMode && !showSearch && <PinOrder />}
               </div>
             </div>
 
             <div
               ref={listRef}
+              data-arranging={focused && options && !showSearch && pinDragAllowed || undefined}
               tabIndex={-1}
               role="region"
               aria-label={t("list.label")}
@@ -661,7 +680,17 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
         </div>
         </div>
         <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
-        {tray && leadBot && focused && <BotHome bots={[leadBot, ...otherBots]} active={activeThreadId} counts={inboxCounts}
+        {workView && work && workBot && <BotWorkDialog key={workView.id} work={work} profile={workBot.profile}
+          initial={workView.section} connected={workView.shortcut === work.bot.id} close={() => setWorkView(null)}
+          open={open} onNavigate={onNavigate} restore={() => {
+            if (workView.trigger.isConnected && !workView.trigger.closest('[inert],[aria-hidden="true"]'))
+              workView.trigger.focus({ preventScroll: true });
+          }} />}
+        {tray && leadBot && focused && <BotHome bots={[leadBot, ...otherBots]} shortcuts={shortcuts} active={activeThreadId} counts={inboxCounts}
+          tasks={({ chat, shortcut }) => {
+            setTray(null);
+            setWorkView({ id: chat.thread.id, shortcut, trigger: tray, section: "Tasks" });
+          }}
           expanded={showOtherBots || revealBots}
           toggle={otherBots.length ? () => {
             setShowOtherBots(!(showOtherBots || revealBots));
@@ -669,7 +698,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
             setTray(null);
           } : undefined}
           restore={() => {
-            if (tray.isConnected && !tray.closest('[inert],[aria-hidden="true"]')) tray.focus({ preventScroll: true });
+            const trigger = tray.isConnected ? tray : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
+            if (trigger && !trigger.closest('[inert],[aria-hidden="true"]')) trigger.focus({ preventScroll: true });
           }} close={() => setTray(null)} select={({ chat, profile }) => {
             setTray(null);
             open(chat.thread.id, profile.split && !isCompactViewport);

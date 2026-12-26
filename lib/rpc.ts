@@ -117,6 +117,13 @@ export const rpcContract = defineRpcContract({
   ...inboxRpc,
   assistant_get: { input: z.object({ threadId: sidebarId }).strict(), output: assistantState },
   assistant_profiles: { input: z.null(), output: z.array(assistantState).max(MAX_SHORTCUTS) },
+  assistant_order: {
+    input: z.object({
+      expected: z.array(sidebarId).min(2).max(MAX_SHORTCUTS),
+      order: z.array(sidebarId).min(2).max(MAX_SHORTCUTS),
+    }).strict(),
+    output: z.array(sidebarId).max(MAX_SHORTCUTS),
+  },
   assistant_shortcut: {
     input: z.object({ threadId: sidebarId, expected: z.array(sidebarId).max(MAX_SHORTCUTS), add: z.boolean() }).strict(),
     output: z.array(sidebarId).max(MAX_SHORTCUTS),
@@ -194,6 +201,7 @@ export const rpcContract = defineRpcContract({
         folderLayout: z.enum(["tabs", "rail"]),
         phoneFolderLayout: z.enum(["tabs", "same"]),
         folderNames: z.boolean(),
+        alphabeticalPins: z.boolean(),
       })
       .partial()
       .strict(),

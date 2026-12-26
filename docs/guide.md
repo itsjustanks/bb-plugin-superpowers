@@ -69,7 +69,7 @@ A parent can show **Needs you** because one of its children needs input. Select 
 
 - **Send as new subthread.** Open **Send options** in an existing chat. Use the arrow beside **Send** on desktop or hold **Send** for about a second on a compact touch screen. The child gets this draft, mentions, attachments, selected provider, model and permission mode. Machine-based agents reuse the same workspace, so concurrent edits affect the same files. For providers running on the BB server, BB passes the workspace as a hint. In a chat without a workspace, keep the current provider. New children have a fresh conversation. Mention the parent if the child needs its history. You stay here and receive the child's report. Choose **Open** on the confirmation to follow it.
 - **Protect the draft.** BB needs an available workspace, a complete model selection and a sendable draft. Attach files stored in the current chat before sending them to a child. An edit during creation stays in the parent. If BB cannot confirm creation, check the child list before trying again.
-- **Move to top level.** Hold a nested row for a moment, then drag it onto the target to the right. In a phone drawer, the target appears within reach above or below the row. Release outside or press Escape to cancel. Quick drags keep BB's usual behavior. The child menu also offers **Make a separate chat**. Moving a chat removes its parent link and future reports to that parent. It keeps the same ID, conversation, children and workspace. Choose **Undo** to put it back. BB-owned lifecycle rows and grouped provider sessions cannot be moved this way.
+- **Move to top level.** Expand a parent. Drag the six dots beside a child onto **Move to top level**. You can also click the dots or press Enter to review the move first. Holding the title for a moment starts the same drag. In a phone drawer, the target appears within reach above or below the row. Release outside or press Escape to cancel. A quick drag on the title keeps BB’s usual behavior. The child menu also offers **Make a separate chat**. Moving a chat removes its parent link and future reports to that parent. It keeps the same ID, conversation, children and workspace. Choose **Undo** to put it back. BB-owned lifecycle rows and grouped provider sessions cannot be moved this way.
 - **Keep one conversation first.** With **Main chats** enabled, open the parent’s menu to choose, open or clear its main chat. An eligible child belongs directly to that parent, is visible and unarchived, and shares its project.
 - **Find a sibling.** Select the count in the chat header. The picker offers a link back to the parent from a child, and a switcher on a leaf that has siblings. With six or more children, type a name, provider or status and press Enter. Opening this picker uses sidebar metadata. Archive checks run separately.
 - **Use the keyboard.** Right Arrow expands a branch or enters it. Left Arrow collapses a branch or returns to the parent. Each branch keeps its own expanded state.
@@ -93,19 +93,31 @@ The hint uses English phrases and word overlap. After 800 ms it compares a singl
 
 Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
 
-**Alphabetical pins** sorts the pins you see by title. Turn it off to use your saved drag order. **Child chat providers** labels each child with the provider it already uses.
+Under **View options → Pinned chats**, choose **Manual** to show drag handles. Drag one regular pin onto another. On touch, hold briefly before dragging. With a chat focused, press Space, move with the arrow keys and press Space again. Escape cancels. Choosing **A–Z** sorts by title without replacing the saved order. This is the same shared setting as **Alphabetical pins** in plugin settings. Unpinned chats keep their normal sort order.
+
+**Child chat providers** labels each child with the provider it already uses.
 
 <a id="assistant-shortcut"></a>
 
 ## Bots
 
-In a pinned bot’s chat, use **Brief** to choose an editable request or the phone button to open the call controls. The label reflects active work, a pending callback or new voicemail. Neither button submits your draft. Other chats and child threads keep the normal composer. To hide this bar on one device, turn off **Call and brief shortcuts in bot chats** under **Superpowers → This device**.
+In a pinned bot’s chat, open **Tasks** to see its work. Use **Brief** to choose an editable request or the phone button to open the call controls. The label reflects active work, a pending callback or new voicemail. These controls leave your draft intact. Other chats and child threads keep the normal composer. To hide this bar on one device, turn off **Call and brief shortcuts in bot chats** under **Superpowers → This device**.
 
 Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads. The tray button opens **Bots and inbox**. Select a bot, open its settings, check its pending inbox or call your primary bot. **Show other bots in sidebar** expands the group without changing BB’s pins.
 
-Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
+Open **Bots and inbox → Reorder bots**. Drag with the grips or use the arrows, then choose **Save order**. The first visible bot becomes primary. Shortcuts outside the current view keep their saved positions.
+
+Superpowers groups up to 36 shortcuts. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. It can open in a split on desktop and uses the current pane on small screens.
+
+### Check a bot’s work
+
+Select **Tasks** under the first bot, beside any bot in **Bots and inbox**, or in its composer. The sidebar count is the number of chats waiting for you, running or queued. A highlighted name goes straight to that chat. Minimal bot rows omit the extra strip.
+
+- **Activity** groups this bot and its real subthreads in the same project. Select a title to open that chat or the checklist beside it to see its own plan. Up to three visible running rows preview their current step every 15 seconds. Closing the panel stops those checks.
+- **Tasks** shows the selected chat’s plan and linked BB Tasks tickets. Switch chats using the selector. Saving a step still requires review.
+- **Upcoming** shows schedules targeting the bot. Provider continuations keep their own tasks and do not gain access to another chat’s schedules.
 
 On desktop, the first visible bot stays above the tabs as you scroll. An expanded bot group gets its own scroll area so you can still reach the chats below. In a phone drawer the bot scrolls away. Search and Archive use the available space for results.
 

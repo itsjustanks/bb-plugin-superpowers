@@ -487,7 +487,7 @@ export function pinNeighbors(
   target: string,
   place: "before" | "after",
 ): { previousThreadId: string | null; nextThreadId: string | null; order: string[] } | null {
-  if (dragged === target) return null;
+  if (dragged === target || !pinnedOrder.includes(dragged)) return null;
   const rest = pinnedOrder.filter((id) => id !== dragged);
   const index = rest.indexOf(target);
   if (index === -1) return null;

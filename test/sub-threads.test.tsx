@@ -162,6 +162,34 @@ describe("hold and drag a child to the top level", () => {
     zone.getBoundingClientRect = () => new DOMRect(300, 148, 180, 80);
     return zone;
   }
+  it.each(["mouse", "touch"])("lifts immediately from the %s grip without opening the thread", async (pointerType) => {
+    const { link, update, view } = await tree();
+    const grip = link.closest(".sp-child-row")!.querySelector("button.sp-child-grip")!;
+    fireEvent.pointerDown(grip, { ...down, pointerType });
+    expect(document.querySelector(".sp-promote-drop")).toBeNull();
+    fireEvent.pointerMove(window, { ...down, clientX: 84 });
+    const zone = screen.getByText("Move to top level").parentElement!;
+    zone.getBoundingClientRect = () => new DOMRect(300, 148, 180, 80);
+    fireEvent.pointerMove(window, over);
+    fireEvent.pointerUp(window, over);
+    vi.useRealTimers();
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+    expect(update).toHaveBeenCalledWith({ threadId: "w1", parentThreadId: null });
+    expect(view.inspection.navigateCalls).toHaveLength(0);
+  });
+  it("offers an explicit keyboard or tap alternative and never promotes on cancel", async () => {
+    const { update } = await tree();
+    vi.useRealTimers();
+    const grip = screen.getByRole("button", { name: "Make a parent chat · Worker 1" });
+    fireEvent.click(grip);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    fireEvent.click(screen.getByText("Cancel"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.click(grip);
+    fireEvent.click(screen.getByText("Move to top level"));
+    await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  });
   it("shows a right-side target, moves the existing chat once, and offers Undo",async () => {
     const { link, update } = await tree();
     const zone = lift(link);

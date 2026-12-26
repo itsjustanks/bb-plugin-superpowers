@@ -8,6 +8,7 @@ import { botComposer } from "@/lib/device-toggle";
 import { providerLabel } from "@/lib/provider-sessions";
 import { useAssistants } from "./assistant-settings";
 import { BotCall } from "./bot-call";
+import { ComposerTasks } from "./bot-work";
 import { useDeviceToggle } from "./device-settings";
 import { openBrief } from "./inline-brief";
 import { Icon } from "./ui/icon";
@@ -47,6 +48,7 @@ function BotBar({owner, target, title, working}: {owner: DraftOwner; target: Cal
         <Icon name={profile.icon} className="size-4" />
         <span className="truncate">{label}</span>
       </div>
+      <ComposerTasks id={target.id} project={target.projectId} profile={profile} />
       <button type="button" className="sp-bot-brief" disabled={composer.isSubmitting}
         title="Request an inline brief" aria-label="Inline brief" aria-haspopup="dialog"
         onClick={() => { if (ownsDraft(composer, owner)) openBrief(composer); }}>

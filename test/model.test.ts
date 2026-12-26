@@ -317,6 +317,7 @@ describe("pinNeighbors", () => {
     expect(pinNeighbors(["a", "b"], "a", "a", "before")).toBeNull();
     expect(pinNeighbors(["a", "b"], "a", "b", "before")).toBeNull();
     expect(pinNeighbors(["a", "b"], "a", "missing", "after")).toBeNull();
+    expect(pinNeighbors(["a", "b"], "missing", "b", "after")).toBeNull();
   });
 });
 

@@ -27,6 +27,7 @@ import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
 import { laneOf, statusMessage } from "@/lib/status";
 import { BotTray } from "./bot-home";
+import { Grip } from "./sidebar-order";
 import { reasonFor } from "@/lib/chat-activity";
 import { formatChatTime, shortChatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -356,12 +357,13 @@ export function ChatRow({
     <li
       ref={bindItem}
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
-      {...sortable?.handleProps}
       data-chat-row={thread.id}
       data-sp-pinned={thread.isPinned || undefined}
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
+      {sortable && !renaming && <span aria-hidden="true" className="sp-pin-grip" title={t("order.hint")}
+        onMouseDown={sortable.handleProps.onMouseDown} onTouchStart={sortable.handleProps.onTouchStart}><Grip /></span>}
       {!renaming && assistant?.touch && <button type="button" className="sp-bot-portrait sp-strip-button"
         aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
         title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
@@ -381,6 +383,7 @@ export function ChatRow({
           if (trigger) onRules(trigger);
         } : undefined}>
           <a
+            {...sortable?.handleProps}
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
             title={assistant ? assistant.profile.name || thread.displayTitle : undefined}

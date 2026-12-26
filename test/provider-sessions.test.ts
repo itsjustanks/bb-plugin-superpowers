@@ -218,6 +218,17 @@ describe("Assistant profile ownership",()=>{
     expect(await h.call("assistant_get",{threadId:to})).toMatchObject({profile,revision:1});
     await expect(h.call("assistant_shortcut",{threadId:"thr_unknown",add:true,expected:[from,to]})).rejects.toThrow();
   });
+  it("keeps unavailable shortcut slots in place, without changing BB's own pin list", async () => {
+    const h = fake();
+    const expected = [from, "thr_hidden", to];
+    h.settings.assistantThreadId = expected.join(",");
+    const update = () => h.call("assistant_order", { expected, order: [to, from] });
+    const results = await Promise.allSettled([update(), update()]);
+    expect(results.map(r=>r.status)).toEqual(["fulfilled", "rejected"]);
+    expect(h.settings.assistantThreadId).toBe([to, "thr_hidden", from].join(","));
+    await h.call("settings_set", { alphabeticalPins:false });
+    expect(h.settings).toMatchObject({ alphabeticalPins:false, groupProviderSwitches:true });
+  });
   it("updates only the current shortcut, isolates earlier profiles and rejects concurrent edits",async()=>{
     const h=fake();
     const profile={...defaultProfile,name:"Notes",icon:"Star"};
