@@ -29,6 +29,7 @@ import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
 import { MobileCallbacks } from "./components/phone-alerts";
+import { TopicGuide } from "./components/topic-guide";
 import { BotComposer } from "./components/bot-composer";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
@@ -84,6 +85,7 @@ export default definePluginApp((app) => {
       { id: "quick-access", chrome: "bare", component: DuoTools },
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
       { id: "pinned-bot", chrome: "bare", component: BotComposer },
+      { id: "topic-guide", chrome: "bare", component: TopicGuide },
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);

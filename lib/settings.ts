@@ -23,6 +23,13 @@ export const SETTINGS = {
     description: "Choose Pin as bot in each chat’s menu. The first visible bot leads the row. Use the tray to see other bots and subthreads. IDs are in display order, separated by commas.",
     default: "",
   },
+  agentMailApiKey: {
+    type: "string",
+    secret: true,
+    label: "AgentMail API key",
+    description: "Optional. Use an AgentMail key with inbox_read and message_read. Only add inbox_create if you want to create new addresses from BB. Assign one inbox per pinned bot under Inbox.",
+    default: "",
+  },
   preferMcpViews: {
     type: "boolean",
     label: "Suggest interactive MCP results",

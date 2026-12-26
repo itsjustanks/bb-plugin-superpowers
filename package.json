@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.21.0",
-  "description": "See who needs a reply in the BB sidebar and review results in chat.",
+  "version": "0.22.0",
+  "description": "See which agent needs you, give side tasks their own threads and mark up the results in chat.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
@@ -11,9 +11,9 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "See who needs a reply in the BB sidebar and review results in chat.",
+    "description": "See which agent needs you, give side tasks their own threads and mark up the results in chat.",
     "branding": {
-      "icon": "Zap",
+      "icon": "./assets/bolt.svg",
       "experimental_icons": {
         "airplane": "./assets/icons/airplane.svg",
         "apple": "./assets/icons/apple.svg",
@@ -80,7 +80,9 @@
     },
     "server": "./server.ts",
     "app": "./app.tsx",
-    "skills": ["skills"]
+    "skills": [
+      "skills"
+    ]
   },
   "files": [
     "dist/server.js",
@@ -155,7 +157,7 @@
     "folders",
     "provider-switching",
     "mobile",
-    "mentions",
+    "agentmail",
     "genui",
     "media-review"
   ],
@@ -165,12 +167,12 @@
       "thread-content"
     ],
     "screenshots": [
-      "./screenshots/threads.png",
-      "./screenshots/media-studio.png",
-      "./screenshots/inline-email.png",
-      "./screenshots/interactive-results.png",
-      "./screenshots/sessions.png",
-      "./screenshots/archive.png"
+      "./screenshots/showcase/threads.png",
+      "./screenshots/showcase/focus.png",
+      "./screenshots/showcase/bots.png",
+      "./screenshots/showcase/media.png",
+      "./screenshots/showcase/email.png",
+      "./screenshots/showcase/mobile.png"
     ]
   }
 }

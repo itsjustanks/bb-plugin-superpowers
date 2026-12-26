@@ -190,6 +190,7 @@ export default function plugin(bb: BbPluginApi) {
     bb, currentPins, () => suggestViews === true,
     () => suggestPlans === true,
     () => offerMediaStudio === true,
+    async () => (await settings.get()).agentMailApiKey ?? "",
   );
   const loadProfile = async (threadId: string): Promise<AssistantState> => {
     const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));

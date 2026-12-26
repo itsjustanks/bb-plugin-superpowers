@@ -28,7 +28,7 @@ const behaviors = [
   ["handoff", "Finish with a handoff", "Summarize the outcome, evidence and open decisions."],
 ] as const;
 
-export function Rules({ rules, change, fresh }: Controls & { fresh: boolean }) {
+export function Rules({ rules, change, fresh, pinned }: Controls & { fresh: boolean; pinned?: boolean }) {
   const firstRole = useRef<HTMLButtonElement>(null);
   const preview = instructions({ ...rules, enabled: true });
   return <>
@@ -64,6 +64,18 @@ export function Rules({ rules, change, fresh }: Controls & { fresh: boolean }) {
         <span>{label}<small>{hint}</small></span>
       </label>)}
     </div>
+    {pinned && rules.checkThreads && <div>
+      <div className="sp-app-row">
+        <label htmlFor="sp-directory">Find BB threads</label>
+        <select id="sp-directory" value={rules.directory}
+          onChange={e => change({ directory:e.currentTarget.value as AssistantRules["directory"] })}>
+          <option value="selected">Linked chats only</option>
+          <option value="project">This project</option>
+          <option value="all">All projects</option>
+        </select>
+      </div>
+      <small>Let this bot find chats by title or ID and suggest what each is for. The directory returns status and titles. Only linked chats share saved recaps. BB’s other tools keep their own permissions.</small>
+    </div>}
     <fieldset className="sp-rule-list">
       <legend>Reply style</legend>
       <label>

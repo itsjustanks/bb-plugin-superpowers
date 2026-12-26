@@ -83,7 +83,6 @@ import type { Parent } from "@/lib/child-archive";
 import { publishFolderBridge } from "./thread-actions";
 
 const PAGE_SIZE = 60;
-const NO_DRAG: never[] = [];
 
 function focusAfterReview({ button, fallback }: { button: HTMLElement; fallback: HTMLElement | null }) {
   const node = button.isConnected ? button : fallback;
@@ -171,10 +170,12 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   };
   const listRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
-  // Sticky project headings sit right under the search bar and tabs.
-  const topHeight = useHeight(topRef);
+  const dockRef = useRef<HTMLDivElement>(null);
+  // Keyboard reveal and sticky group headings must clear the same rows as
+  // the host scroller. On phones only the tabs stay in view.
+  const topHeight = useHeight(touch ? topRef : dockRef);
   const { treeRef, expanded, folded, toggleChat, toggleBranch, onTreeKeyDown } = useChatTree(scroller, topHeight);
-  const scrollArea = useScrollArea(scroller, rail, touch, topHeight);
+  const scrollArea = useScrollArea(scroller, rail || !touch, touch, topHeight);
   const focusTop = () => {
     // Do not open the software keyboard or shift the host drawer.
     const target = searchToggle.current ??
@@ -282,7 +283,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     () => settings.alphabeticalPins ? alphabetizePins(chats, i18n.locale) : manual,
     [chats, i18n.locale, manual, settings.alphabeticalPins],
   );
-  const pinDnd = useReorderDnd({ axis: "vertical", onMove: movePin });
   const [draggingPin, setDraggingPin] = useState(false);
 
   const needle = query.trim().toLocaleLowerCase();
@@ -373,6 +373,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     [pinDragAllowed, visible],
   );
 
+  const pinDnd = useReorderDnd({ axis: "vertical", onMove: movePin, hasHandles: pinnedIds.length > 0 });
   const expandable = !search && settings.foldChildren && settings.expandChildren;
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
@@ -541,37 +542,42 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           ) : null}
           <div ref={treeRef} onKeyDown={onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
-            {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
-              {renderRow(leadBot.chat)}
-              {otherBots.length > 0 && ((focused ? showOtherBots : expanded.has(leadBot.chat.thread.id)) || revealBots) &&
-                <li className="sp-other-bots">
-                  <ul aria-label="Other bots">
-                    {otherBots.map(({ chat }) => renderRow(chat))}
-                  </ul>
-                </li>}
-            </ul>}
-            <div ref={topRef} className="sp-list-head sticky top-0 z-10 bg-sidebar pt-1.5">
-              {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} choose={selectView}
-                search={searchButton} create={!showSearch && newChat} top={toTop}
-                options={optionsVisible} folder={!subView && activeFolder !== "all"}
-                toggleOptions={() => {
-                  if (optionsVisible && activeFolder !== "all" && view === "all") setFolder("all");
-                  if (optionsVisible && showSearch) closeSearch();
-                  setOptions(!optionsVisible);
-                }} />}
-              {compactSearch ? null : searchTools}
-              {rail || (focused && !optionsVisible) ? null : (
-                <FolderTabs
-                  leading={searchButton}
-                  trailing={compactSearch ? toTop : undefined}
-                  compact={touch}
-                  folders={folders}
-                  rows={chats}
-                  active={activeFolder}
-                  onSelect={setFolder}
-                />
-              )}
-              {compactSearch && searchTools}
+            <div ref={dockRef} className="sp-list-dock"
+              style={!touch && scrollArea.viewportHeight ? {
+                "--sp-shelf-room": Math.floor(scrollArea.viewportHeight * 0.36) + "px",
+              } as CSSProperties : undefined}>
+              {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
+                {renderRow(leadBot.chat)}
+                {otherBots.length > 0 && ((focused ? showOtherBots : expanded.has(leadBot.chat.thread.id)) || revealBots) &&
+                  <li className="sp-other-bots">
+                    <ul aria-label="Other bots">
+                      {otherBots.map(({ chat }) => renderRow(chat))}
+                    </ul>
+                  </li>}
+              </ul>}
+              <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
+                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} choose={selectView}
+                  search={searchButton} create={!showSearch && newChat} top={toTop}
+                  options={optionsVisible} folder={!subView && activeFolder !== "all"}
+                  toggleOptions={() => {
+                    if (optionsVisible && activeFolder !== "all" && view === "all") setFolder("all");
+                    if (optionsVisible && showSearch) closeSearch();
+                    setOptions(!optionsVisible);
+                  }} />}
+                {compactSearch ? null : searchTools}
+                {rail || (focused && !optionsVisible) ? null : (
+                  <FolderTabs
+                    leading={searchButton}
+                    trailing={compactSearch ? toTop : undefined}
+                    compact={touch}
+                    folders={folders}
+                    rows={chats}
+                    active={activeFolder}
+                    onSelect={setFolder}
+                  />
+                )}
+                {compactSearch && searchTools}
+              </div>
             </div>
 
             <div
@@ -583,7 +589,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
             >
               <DndContext
                 {...pinDnd.dndContextProps}
-                sensors={pinnedIds.length ? pinDnd.dndContextProps.sensors : NO_DRAG}
                 onDragStart={(event) => {
                   setDraggingPin(true);
                   pinDnd.dndContextProps.onDragStart?.(event);

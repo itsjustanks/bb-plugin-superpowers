@@ -1,55 +1,49 @@
-<p align="center">
-  <img src="assets/superpowers.svg" alt="" width="200">
-</p>
+# BB Superpowers
 
-<h1 align="center">BB Superpowers</h1>
+See who needs a reply, split off a side task and review the result without losing your place in [BB](https://getbb.app).
 
-<p align="center">
-  A sidebar and chat tools for running several agents in BB. See who needs a reply, what’s still running and what’s ready to review.
-</p>
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [User guide](docs/guide.md) · [What’s new](CHANGELOG.md) · [MIT](LICENSE)
 
-<p align="center">
-  <a href="#install">Install</a> ·
-  <a href="https://getbb.app/marketplace/superpowers">Marketplace</a> ·
-  <a href="docs/guide.md">Guide</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="LICENSE">MIT</a>
-</p>
-
-<picture>
-  <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="screenshots/compact-dark.png">
-  <source media="(max-width: 560px)" srcset="screenshots/compact-light.png">
-  <source media="(prefers-color-scheme: dark)" srcset="screenshots/threads-dark.png">
-  <img src="screenshots/threads.png" width="100%" alt="Checkout review needs a decision. The sidebar links directly to Receipt copy, one of three children.">
-</picture>
-
-**Three agents, one question.** The payment test is running and the refund email is queued. The agent writing the receipt needs to know whether to show the full address or just the city. Select **Receipt copy** under **Checkout review** to answer it. The other two chats stay grouped under the same parent.
+[![One chat, three agents. The Studio assistant stays above a checkout review with three child threads in Codex and Claude Code.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
 
 ## What can I do with it?
 
-- **Catch up.** Open [Needs you](#go-straight-to-the-next-decision) for questions and errors. Use **Activity** to see what’s running, queued or unread.
-- **Check the work.** Inspect a [child chat’s branch and checks](#when-the-work-is-done), watch a [browser test](docs/guide.md#choose-a-browser) or [mark a video frame](#review-a-cut-or-a-screenshot) and add the timecode to your draft.
-- **Pick up later.** [Pin a result](#keep-the-final-cut-handy) for your next visit or [ask a bot to call you back in BB](#talk-to-your-bot) when it finishes.
+A checkout test is running, a refund email is queued and an agent needs a decision. Where do you start?
+
+| I want to… | Open |
+| --- | --- |
+| Answer the agent waiting on me | [Needs you](#go-straight-to-the-next-decision) |
+| Give a side task its own context | [Send as subthread](#keep-a-side-task-separate) |
+| Give an assistant a job and an inbox | [Pin as bot](#give-each-pin-a-job) |
+| Show an editor the exact frame to change | [Media Studio](#review-a-cut-or-a-screenshot) |
+| Read a draft, explore a tool result or check a deployment | [Inline brief](#get-a-brief-without-leaving-the-chat) |
+| Find a decision after a week away | [Pinned outputs](#keep-the-final-cut-handy) |
 
 ## Install
 
-You need **BB 0.52.0 or later** and Git on the BB server. The sidebar needs no extra account or API key. Install the Marketplace release once on the server.
+Install on the server running **BB 0.52.0 or later**. You need Git. The sidebar works with your existing providers and needs no extra key.
 
 ```sh
 bb plugin install superpowers@bb-community
 ```
 
-Review the source in BB’s install prompt. Community plugins run with full trust. For development builds from the default branch, use `bb plugin install https://github.com/itsjustanks/bb-plugin-superpowers`.
+Review the source in BB’s install prompt. Community plugins run with full trust.
 
-1. In **Settings → Appearance**, set **Sidebar thread list** to **Superpowers**. Choose it for **Navigation** too if you want the compact shortcuts.
-2. In **Settings → Plugins → Superpowers**, turn on **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
-3. Open a chat with children and select its count. Turn on **Main chats** to keep the child you use most at the top.
+1. In **Settings → Appearance**, set **Sidebar thread list** to **Superpowers**. Choose it for **Navigation** too if you want compact shortcuts.
+2. In **Settings → Plugins → Superpowers**, enable **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
+3. Select the number beside a parent chat. Turn on **Main chats** to keep your most-used child at the top.
 
-**Looking for the browser controls?** On desktop, enable **Chat tools in desktop composer** under **Settings → Plugins → Superpowers → This device**. Open an existing chat and choose **Chat tools → Tools → Browser**. [Choose a browser](docs/guide.md#choose-a-browser)
+Coming from Chat Sidebar? Your folders stay there. You can switch back in Appearance. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
-Already using Chat Sidebar? Your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
+## Keep a side task separate
+
+Start writing “While you’re at it, check the checkout flow on phones.” Superpowers can suggest **Send as subthread**. For an unrelated request it can suggest **Send as new chat**. **Keep here** dismisses the suggestion and leaves your draft alone.
+
+The check runs locally on eligible English drafts. It makes no model calls. Prefer to choose every time? Open **Send options → Send as new subthread**, or hold **Send** on a phone. [Draft checks and limits](docs/guide.md#thread-suggestions)
 
 ## Go straight to the next decision
+
+[![Needs you lists two questions. Activity groups the other threads under Working, Queued and Unread.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
 
 **All** keeps the chat tree. **Needs you** opens the exact chat waiting for a reply and separates failures from questions. **Activity** shows work in progress, queued messages and unread results. Your folders live under **View options**.
 
@@ -67,7 +61,7 @@ Choose **+ → Inline brief** or search for **GenUI** in BB’s command palette.
 
 For automatic suggestions, enable **Suggest interactive MCP results** in Superpowers settings, or **Visual replies** in a bot’s rules. New sessions get the [Inline results skill](skills/inline-results/SKILL.md). Its [email layouts](skills/inline-results/references/email.md) work with Slashy and other mail tools. A suggestion stays in chat. After a save, the agent can show **Open in Slashy** for a verified draft link and **Copy draft** for the saved text. Neither button sends mail.
 
-![A fictional workshop email rendered by ComicBit’s Generative UI in BB, with a suggested reply, message tab and Copy reply button](screenshots/inline-email.png)
+[![Read a workshop invitation and review a suggested, unsent reply using Generative UI.](screenshots/showcase/email.png)](screenshots/inline-email.png)
 
 For inline cards, open **Settings → Plugins → Superpowers → Sidebar setup**. Review the optional [Generative UI](https://getbb.app/marketplace/genui) install from ComicBit or manage your existing copy. Under **Visual shortcuts**, save up to three requests in this browser. [See the shortcuts and setup guide](docs/guide.md#inline-briefs)
 
@@ -75,19 +69,16 @@ If your agents use apps with hundreds of tools, review the optional [CLI Manager
 
 ## Give each pin a job
 
-Choose **Pin as bot** to keep a main conversation above the chat list. The tray opens **Bots and inbox**. See who has new items, call the primary bot or open a bot’s settings. **Memory** shows shared notes written from that chat. **Schedules** shows automations targeting it.
+[![The Studio assistant has the Project lead role and a purpose you can edit.](screenshots/showcase/bots.png)](docs/guide.md#give-a-pinned-chat-a-job)
 
-Open the gear and choose **Rules → Use focused setup**. Give the bot a purpose, link the chats it should check and choose which apps to prefer. Preview the instructions before saving.
+Choose **Pin as bot** on a top-level chat. On desktop, your first bot stays above the tabs while you scroll. On a phone, it scrolls away to leave room for the chat list. The tray opens **Bots and inbox**.
 
-Ask your project lead to check what’s blocked and your reviewer to flag missing tests. Each pinned chat has its own settings. **Focus mode** keeps the next action clear. For progress cards and visual comparisons, Sidebar setup recommends [Generative UI](https://github.com/ComicBit/bb-plugin-genui). Both options work independently.
+- **Purpose.** In **Bot settings → Rules**, turn on **Use bot rules**. Give your project lead a job, link related chats and choose which apps to prefer. Preview the instructions before saving.
+- **Thread discovery.** Under **Find BB threads**, keep the linked chats or allow lookups in one project or all projects. Ask “Which chats need me, and what is each one for?” The directory looks up titles and status on demand. [What goes to the provider](docs/guide.md#what-enters-the-bots-context)
+- **Bot email.** Add one optional **AgentMail API key** in **Settings → Plugins → Superpowers**. In each bot’s **Inbox → Bot email**, connect an existing address or review a new one. The bot can check recent mail on request. It cannot send through this integration. [Set up AgentMail](docs/guide.md#bot-email)
+- **Memory and schedules.** See shared notes written from that chat and automations that target it.
 
-Rules are off by default. Enabling them takes effect at the next provider session. A saved briefing can go to that chat’s provider. App preferences grant no permissions. [See the setup screen](screenshots/assistant.png) · [Choose a bot’s context](docs/guide.md#bots)
-
-<p align="center">
-  <a href="screenshots/assistants.png"><img src="screenshots/assistants.png" width="32%" alt="Bots and inbox showing each bot, its status, pending items and settings"></a>
-  <a href="screenshots/inbox.png"><img src="screenshots/inbox.png" width="32%" alt="Helpdesk inbox with two example ticket IDs and controls to manage the signing key"></a>
-  <a href="screenshots/user-servers.png"><img src="screenshots/user-servers.png" width="32%" alt="User servers grouped by name and filtered by provider"></a>
-</p>
+Each bot has its own settings. Rules start off and apply at the next provider session. Saved briefs can reach the provider. App preferences grant no permissions.
 
 **Inbox** lets a signed webhook flag a ticket for the right bot. A badge shows how many references are waiting. Ask the bot to check them when you’re ready. Receiving a reference starts no agent work and sends no reply. [Connect a sender](docs/guide.md#webhook-inboxes)
 
@@ -114,6 +105,8 @@ BB can keep authenticated results and native tool events inside a provider. Supe
 
 ## Review a cut or a screenshot
 
+[![Media Studio with a timecoded red pen mark, editable caption and motion keyframes.](screenshots/showcase/media.png)](screenshots/media-studio.png)
+
 Open an MP4 from chat and select **Annotate**. Step to the frame, circle a caption with the red **Pen** and write “Move this above the controls.” Select a comment marker and press **Loop** to replay the edit. On a phone, expand the frame and pinch to zoom.
 
 **Show exactly where the caption should go.** Open **Studio** in the viewer, choose a colour and font, then drag the caption inside the safe area. Set two keyframes to preview a move. **Add as comment** records the position and style at the playhead. **Export** downloads a clean or marked PNG. Save a preset to reuse the look on the next cut. [Media Studio guide](docs/guide.md#media-studio)
@@ -131,6 +124,8 @@ For a screenshot, use **Annotate** in the file preview or **Annotate image** in 
 Choose **Pin output** on the reply that records a decision, or pin the file in **Chat tools → Tools → Files**. Open **Pinned outputs** in Thread context or Chat tools to jump back to the exact message or preview the file. Rename it “Approved cut” without changing the filename. [What a pin saves](docs/guide.md#pinned-outputs)
 
 ## Give Browser the chat area
+
+On desktop, enable **Chat tools in desktop composer** under **Settings → Plugins → Superpowers → This device**. In an existing chat, open **Chat tools → Tools → Browser**.
 
 On desktop, a single BB Browser pane opens full width by default. **Back to chat** keeps the page open. The **×** beside it closes the browser tab. Keep a side-by-side layout by turning off **Open Browser full width** in [This device](docs/guide.md#browser-width).
 
@@ -158,11 +153,7 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 
 ## On a small screen
 
-<p align="center">
-  <a href="screenshots/phone-sidebar.png"><img src="screenshots/phone-sidebar.png" width="32%" alt="Phone drawer pointing to Receipt copy, the child waiting for a reply"></a>
-  <a href="screenshots/phone-family.png"><img src="screenshots/phone-family.png" width="32%" alt="Child picker showing which agent is working, idle or queued"></a>
-  <a href="screenshots/phone-mentions.png"><img src="screenshots/phone-mentions.png" width="32%" alt="Two matching chat names with distinct provider and pin badges above the phone composer"></a>
-</p>
+[![Since your last visit shows new replies, and the phone drawer opens a child chat that needs input.](screenshots/showcase/mobile.png)](docs/guide.md#screen-layouts)
 
 **Send work to a child.** Write in an existing chat. Open the arrow beside **Send**, or hold **Send** in a compact touch layout. Choose **Send as new subthread**. The child uses the selected model and reports back here. BB reuses the workspace for machine-based providers and passes a workspace hint to server-based providers. **Open** takes you to the new chat.
 
@@ -196,9 +187,11 @@ For a conversation without tapping Send, turn on **Hands-free** for that call. A
 
 Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches, media reviews and Studio presets. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
-The screenshots use fictional chats and services in a BB test window. The MCP app example uses the official MCP Apps client.
+Screenshots use fictional chats and services. The sidebar and bot captures use the installed plugin bundle with test data. The MCP app example uses the official MCP Apps client.
 
 ## Development
+
+To try the default branch, use `bb plugin install https://github.com/itsjustanks/bb-plugin-superpowers`.
 
 Use Node.js 24, npm and the BB CLI. Run these checks from the repository root before opening a pull request.
 

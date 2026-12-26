@@ -3,7 +3,7 @@ import { useSettings } from "@get-bb/plugin-sdk/app";
 import { parseSettings } from "@/lib/settings";
 import {
   botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
-  phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, type DeviceLayout, type DeviceToggle,
+  phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, topicGuide, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
 
@@ -70,6 +70,8 @@ export function DeviceSettings() {
     </fieldset>
     <fieldset><legend>Chat tools</legend>
       <DeviceSwitch toggle={botComposer} label="Call and brief shortcuts in bot chats" />
+      <DeviceSwitch toggle={topicGuide} label="Suggest a separate thread" />
+      <small>In ordinary chats, compare your draft with the title and recent prompts on this device. Only you can send it elsewhere.</small>
       <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
       <PhoneComposerSetting />
       <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
@@ -83,7 +85,7 @@ export function DeviceSettings() {
     <div className="sp-setup-actions">
       <button type="button" onClick={() => {
         deviceLayout.set(deviceLayout.defaultValue());
-        for (const t of [focusTabs, botComposer, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
+        for (const t of [focusTabs, botComposer, topicGuide, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
           returnBrief, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  APP_MODES, EXTRA_LIMIT, MAX_APPS, MAX_LINKS, NOTES_LIMIT, PURPOSE_LIMIT,
+  APP_MODES, DIRECTORY_SCOPES, EXTRA_LIMIT, MAX_APPS, MAX_LINKS, NOTES_LIMIT, PURPOSE_LIMIT,
   ROLES, SOURCES, routeKey,
 } from "./assistant-rules";
 
@@ -19,6 +19,7 @@ export const savedRules = target.extend({
   rules: z.object({
     enabled: z.boolean(), role: z.enum(ROLES),
     purpose: field(PURPOSE_LIMIT), extra: field(EXTRA_LIMIT), notes: field(NOTES_LIMIT),
+    directory: z.enum(DIRECTORY_SCOPES).default("selected"),
     checkThreads: z.boolean(), selfRecap: z.boolean(), conserveSpace: z.boolean(), handoff: z.boolean(),
     focusReplies: z.boolean().default(false), visualReplies: z.boolean().default(false),
     links: z.array(id).max(MAX_LINKS).refine(ids => new Set(ids).size === ids.length),

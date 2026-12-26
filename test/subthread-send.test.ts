@@ -4,7 +4,7 @@ import type { ExperimentalComposerActionContext, PluginComposerApi } from "@get-
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import app from "../app";
-import { subthreadMenu as action } from "../lib/subthread-send";
+import { subthreadMenu as action, sendSeparately } from "../lib/subthread-send";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 beforeEach(() => vi.clearAllMocks());
@@ -127,6 +127,27 @@ describe("the Send menu", () => {
     expect(f.composer.draft.attachments).toHaveLength(2);
     expect(f.replace).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("starts a separate root with no parent, preserving the chosen provider and workspace", async () => {
+    const f = fixture();
+    f.spawn.mockResolvedValue({...child, parentThreadId:null as never});
+    await Promise.all([sendSeparately(f.ctx, "root"), f.run()]);
+    expect(f.spawn).toHaveBeenCalledOnce();
+    const sent = vi.mocked(f.ctx.sdk.threads.spawn).mock.calls[0]![0];
+    expect(sent).toMatchObject({...pick,projectId:parent.projectId,environment:{type:"reuse",environmentId:parent.environmentId}});
+    expect(sent).not.toHaveProperty("parentThreadId");
+    expect(sent).not.toHaveProperty("parentNotifications");
+    expect(f.replace).toHaveBeenCalledOnce();
+    expect(f.submit).not.toHaveBeenCalled();
+  });
+  it("preserves the draft on an unexpected parent and refuses automatic retries",async()=>{
+    const f=fixture();
+    await sendSeparately(f.ctx,"root");
+    await sendSeparately(f.ctx,"root");
+    expect(f.spawn).toHaveBeenCalledOnce();
+    expect(f.replace).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Check your chats"));
   });
 
   it("does not attempt a spawn or lock the draft if BB limits nesting", async () => {

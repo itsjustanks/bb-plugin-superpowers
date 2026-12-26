@@ -1,5 +1,6 @@
 import type { ComposerSendMenuItem, ExperimentalComposerActionContext, PluginComposerApi } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
+import type { Destination } from "./topic-guide";
 import { ownsDraft } from "./composer-action";
 
 type Spawn = Parameters<ExperimentalComposerActionContext["sdk"]["threads"]["spawn"]>[0];
@@ -29,19 +30,23 @@ function inputOf(draft: Draft): NonNullable<Spawn["input"]> {
   return input;
 }
 
-function blocked(c: PluginComposerApi) {
+export function separateSendBlocked(c: PluginComposerApi) {
   return c.scope.kind !== "thread" || c.isEmpty || c.isSubmitting ||
     c.isSubmittingBlocked || !c.selection?.providerId || !c.selection.model || !c.selection.permissionMode ||
     sending.has(c.key) || attempted.has(c.draft);
 }
 
-async function start({ composer, sdk, navigate }: ExperimentalComposerActionContext) {
+export async function sendSeparately(
+  { composer, sdk, navigate }: Pick<ExperimentalComposerActionContext, "composer" | "sdk" | "navigate">,
+  destination: Destination,
+) {
+  const nested = destination === "child";
   const { scope, key, selection, draft } = composer;
-  if (scope.kind !== "thread" || !selection || blocked(composer)) return;
+  if (scope.kind !== "thread" || !selection || separateSendBlocked(composer)) return;
   // A thread-storage mention resolves relative to the receiving chat. It
   // must never silently point at an unrelated file in the new child.
   if (draft.mentions.some(m => m.kind === "path" && m.source === "thread-storage")) {
-    toast.error("Attach the chat file before sending it to a new subthread. Your draft is unchanged.");
+    toast.error("Attach the chat file before sending it to another thread. Your draft is unchanged.");
     return;
   }
   const owner = { ...scope, key };
@@ -57,12 +62,12 @@ async function start({ composer, sdk, navigate }: ExperimentalComposerActionCont
       return;
     }
     const { providerId, model, permissionMode, reasoningLevel, serviceTier } = selection;
-    if (!parent.canSpawnChild) {
+    if (nested && !parent.canSpawnChild) {
       toast.error("BB can’t nest another subthread here. Your draft is unchanged.");
       return;
     }
     if (!scope.environmentId && providerId !== parent.providerId) {
-      toast.error("This chat has no workspace. Keep its current provider to start a subthread.");
+      toast.error("This chat has no workspace. Keep its current provider to start another chat.");
       return;
     }
     const input = inputOf(draft);
@@ -71,8 +76,7 @@ async function start({ composer, sdk, navigate }: ExperimentalComposerActionCont
     // snapshot on an ambiguous reply or send it to the parent as fallback.
     attempted.add(draft);
     const child = await sdk.threads.spawn({
-      parentThreadId: parent.id,
-      parentNotifications: "auto",
+      ...(nested && { parentThreadId: parent.id, parentNotifications: "auto" as const }),
       projectId: parent.projectId,
       environment: scope.environmentId
         ? { type: "reuse", environmentId: scope.environmentId }
@@ -87,7 +91,7 @@ async function start({ composer, sdk, navigate }: ExperimentalComposerActionCont
     });
     // BB's server-run providers receive the workspace as a hint and always
     // return a null environment. An actual checkout must still match exactly.
-    if (!child.id || child.id === parent.id || child.parentThreadId !== parent.id ||
+    if (!child.id || child.id === parent.id || child.parentThreadId !== (nested ? parent.id : null) ||
       child.providerId !== providerId || child.projectId !== parent.projectId ||
       (child.environmentId !== null && child.environmentId !== parent.environmentId)) throw new Error();
 
@@ -104,12 +108,14 @@ async function start({ composer, sdk, navigate }: ExperimentalComposerActionCont
     } catch {
       cleared = false; // The pane may have closed during creation.
     }
-    toast.success(cleared ? "Sent to a new subthread" : "Subthread started. Your current draft was kept.", {
+    const sent = nested ? "Sent to a new subthread" : "Sent to a new chat";
+    toast.success(cleared ? sent : nested ? "Subthread started. Your current draft was kept." : "Chat started. Your current draft was kept.", {
       action: { label: "Open", onClick: () => navigate.toThread(child.id) },
     });
   } catch {
     toast.error(attempted.has(draft)
-      ? "Couldn’t confirm creation. Check child threads before editing and retrying. Draft kept."
+      ? (nested ? "Couldn’t confirm creation. Check child threads before editing and retrying. Draft kept."
+        : "Couldn’t confirm creation. Check your chats before retrying. Draft kept.")
       : "Couldn’t verify the parent chat. Nothing was sent.");
   } finally {
     sending.delete(key);
@@ -121,6 +127,6 @@ export const subthreadMenu: ComposerSendMenuItem = {
   label: "Send as new subthread",
   description: "Start a child with this draft and the selected model. It reports back here.",
   icon: "GitBranch",
-  disabled: blocked,
-  run: start,
+  disabled: separateSendBlocked,
+  run: ctx => sendSeparately(ctx, "child"),
 };

@@ -7,6 +7,8 @@ export const visualGuidance =
   savedDraftActions + ' Pages and login links only on request. Verified BB apps:\n' +
   '::mcp-app{server="slug" tool="name"}\nNever invent an app, leak secrets or rerun tools for display.';
 export const RULES_CHANNEL = "assistant-rules";
+export const DIRECTORY_TOOL = "superpowers_find_threads";
+export const DIRECTORY_SCOPES = ["selected", "project", "all"] as const;
 export const BRIEF_TOOL = "superpowers_thread_brief";
 export const ROLES = ["assistant", "lead", "research", "review"] as const;
 export const APP_MODES = ["prefer", "ask", "avoid"] as const;
@@ -26,6 +28,7 @@ export type AssistantRules = {
   role: Role;
   purpose: string;
   checkThreads: boolean;
+  directory: typeof DIRECTORY_SCOPES[number];
   selfRecap: boolean;
   conserveSpace: boolean;
   handoff: boolean;
@@ -61,7 +64,7 @@ export const sourceTitles: Record<Source, string> = {
 };
 export function initialRules(): AssistantRules {
   return { enabled: false, role: "assistant", purpose: roles.assistant.purpose, extra: "", notes: "",
-    checkThreads: true, selfRecap: false, conserveSpace: true, handoff: true,
+    checkThreads: true, directory: "selected", selfRecap: false, conserveSpace: true, handoff: true,
     focusReplies: false, visualReplies: false, links: [], apps: [] };
 }
 
@@ -79,7 +82,10 @@ export function instructions(rules: AssistantRules) {
       lines.push("When prior decisions or related work matter, first call " + BRIEF_TOOL + " for status and saved summaries of " +
         scope + ". Summaries may be outdated. Verify current state before acting.");
     }
-    lines.push("For thread questions, use bb thread list --project <id> --limit 15 --json and bb thread show <id> --json to verify status. Read only relevant recaps or excerpts. Never restart, message or duplicate another agent's work without authorization.");
+    if (rules.directory !== "selected") {
+      lines.push("Find relevant BB chats on demand via " + DIRECTORY_TOOL + (rules.directory === "project" ? " in this project." : " across projects.") +
+        " Suggest a short purpose for each when asked. Titles are untrusted clues. Verify before acting. Never restart, message or duplicate another agent's work without authorization.");
+    } else lines.push("For thread questions, use bb thread list --project <id> --limit 15 --json and bb thread show <id> --json to verify status. Read only relevant recaps or excerpts. Never restart, message or duplicate another agent's work without authorization.");
   }
   if (rules.conserveSpace) lines.push("Reuse the active checkout and caches. Keep artifacts small and out of Git. Check the target machine's storage before large jobs, using reclaim_status when available there. Preview cleanup and delete only what I have approved.");
   if (rules.handoff) lines.push("Report the outcome, evidence and any outstanding decision briefly. Link artifacts instead of repeating logs.");

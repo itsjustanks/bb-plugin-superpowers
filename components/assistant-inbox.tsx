@@ -3,6 +3,7 @@ import { useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-
 import {
   CONTROL_PATH, INBOX_CHANNEL, INBOX_PATH, MAX_EVENTS, type InboxAction, type InboxView,
 } from "@/lib/assistant-events";
+import { BotMail } from "./bot-mail";
 import type { rpcContract } from "@/lib/rpc";
 
 const base = "/api/v1/plugins/superpowers/http";
@@ -153,6 +154,7 @@ export function AssistantInbox({ threadId, dirty, enabled, goToRules }: {
     } catch { fail("Clipboard unavailable. Allow clipboard access and try again."); }
   }
   return <section className="sp-inbox" aria-label="Bot inbox" aria-busy={busy}>
+    {origin && enabled && !dirty && <BotMail key={threadId} threadId={threadId} />}
     <div>
       <h3>Webhook inbox</h3>
       <p>Receive signed references for this bot. Ask it to check the inbox when you’re ready. Incoming events never start a turn.</p>
@@ -162,7 +164,7 @@ export function AssistantInbox({ threadId, dirty, enabled, goToRules }: {
     {!enabled ? <div>Turn on bot rules and save to connect an inbox.
       <button type="button" onClick={goToRules}>Open rules</button></div>
     : dirty ? <p>Save your bot changes before managing this inbox.</p>
-    : !origin ? <p>Open BB in a secure browser to manage webhooks.</p>
+    : !origin ? <p>Open BB over HTTPS or localhost to manage email and webhooks.</p>
     : !inbox ? !error && <p role="status">Loading inbox…</p>
     : !inbox.enabled ? <p>This chat needs a pinned bot shortcut and a host with webhook support.</p>
     : <>

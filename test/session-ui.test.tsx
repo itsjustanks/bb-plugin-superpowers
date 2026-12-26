@@ -172,6 +172,28 @@ describe("Navigating provider switches",()=>{
   });
 });
 
+describe("Desktop bot shelf", () => {
+  it.each([false, true])("reserves the sticky area for the active layout (compact = %s)", async compact => {
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.matches(".sp-list-dock") ? 108 : this.matches(".sp-list-head") ? 44 : 0;
+      return { ...new DOMRect(), height } as DOMRect;
+    });
+    try {
+      const fixture = await setup({ assistantThreadId: previous.id });
+      const view = fixture.list(compact);
+      const bot = await screen.findByRole("list", {name: "Bot shortcut"});
+      expect(bot.closest(".sp-list-dock")).toBeTruthy();
+      expect(bot.closest(".sp-list-head")).toBeNull();
+      const root = bot.closest<HTMLElement>(".superpowers")!;
+      expect(root.style.getPropertyValue("--chat-top")).toBe(compact ? "44px" : "108px");
+      expect(listProps.experimental_scrollElement.style.scrollPaddingTop).toBe(compact ? "47px" : "111px");
+      expect(document.querySelectorAll(".sp-assistant")).toHaveLength(1);
+      view.unmount();
+      expect(listProps.experimental_scrollElement.style.scrollPaddingTop).toBe("");
+    } finally { bounds.mockRestore(); }
+  });
+});
+
 describe("Bot shortcut linked to an earlier session",()=>{
   it("applies a focused draft in one click, checks linked status locally and resets only the open tab",async()=>{
     const h = await setup({assistantThreadId:previous.id});

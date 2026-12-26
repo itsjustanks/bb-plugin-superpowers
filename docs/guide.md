@@ -4,6 +4,7 @@
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
 - **Manage chats** · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
+- **New in 0.22** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
 
 ## First run
 
@@ -74,6 +75,20 @@ A parent can show **Needs you** because one of its children needs input. Select 
 - **Use the keyboard.** Right Arrow expands a branch or enters it. Left Arrow collapses a branch or returns to the parent. Each branch keeps its own expanded state.
 - **Search across folders.** Enable **Search button** and select the magnifier beside the folder tabs. Child matches include the parent’s name underneath. Escape clears the search and restores focus to the button.
 
+### Thread suggestions
+
+After a short pause in an ordinary chat, you may see a suggestion above the composer. It only appears when Superpowers has enough context for a guess.
+
+| Example draft during a checkout review | What the button does |
+| --- | --- |
+| “While you’re at it, check the checkout flow on phones.” | **Send as subthread** starts a child that reports to this chat. |
+| “New topic, plan a weekend trip in Wellington.” | **Send as new chat** starts a separate top-level conversation in the same project. |
+| Either draft | **Keep here** dismisses the hint. Continue editing or use BB’s normal Send. |
+
+The two send buttons start work immediately with your selected model and permissions. The new chat starts with your draft and can share the same checkout. It gets no copy of this conversation. If you edit while BB is creating the chat, the new draft stays put. If creation is uncertain, check the chat list before resending.
+
+The hint uses English phrases and word overlap. After 800 ms it compares a single line of 26–800 characters with the chat title and up to four recent user previews BB already has open. It skips pinned bots, mentions, attachments and commands. It makes no model call, requests no older history and saves no prompt. Turn off **Suggest a separate thread** under **Settings → Plugins → Superpowers → This device** to hide the hint.
+
 ### Folders and pins
 
 Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
@@ -92,7 +107,9 @@ Superpowers groups up to 36 shortcuts in the order you pin them. BB keeps each c
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. It can open in a split on desktop and uses the current pane on small screens.
 
-**Remove bot shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use bot rules** and save. Either action disconnects that bot’s webhook and clears its pending references. Other bots keep their settings and inboxes.
+On desktop, the first visible bot stays above the tabs as you scroll. An expanded bot group gets its own scroll area so you can still reach the chats below. In a phone drawer the bot scrolls away. Search and Archive use the available space for results.
+
+**Remove bot shortcut** puts that chat back in the regular list. Removing a shortcut keeps its profile and rules. To stop using the instructions, turn off **Use bot rules** and save. Either action disconnects that bot’s email and webhook and clears its pending webhook references. Its mailbox remains in AgentMail. Other bots keep their settings and inboxes.
 
 ### Voice calls
 
@@ -167,6 +184,32 @@ Open **Schedules** to check BB Automations for up to 24 agent schedules targetin
 The standing brief is limited to 700 characters and goes into each enabled session. Leave secrets out of it. With chat checks enabled, the bot can request current status and short saved summaries of the chats you selected via `superpowers_thread_brief`. Each summary is limited to 700 characters, marked as reference material and may be stale. No transcript is copied. If BB Recap is unavailable, the bot can still check status. Linking chats can make their summaries visible to the selected provider.
 
 App discovery runs when you open Apps or save a new preference. The bot receives saved connection names, their sources and your preferences. The plugin does not import credentials or change provider configuration.
+
+### Find BB threads
+
+In a pinned bot’s **Rules**, enable **Check related BB chats**. Choose a scope under **Find BB threads** and save. Try “Find the checkout threads and suggest a one-line purpose for each. Flag any waiting for me.”
+
+- **Linked chats only** keeps the directory off. Use **Briefing** to link up to four specific chats.
+- **This project** lets the bot search active chat titles and IDs in its project.
+- **All projects** extends that search to visible, active chats across BB projects. Use it only if the bot’s provider may see those titles.
+
+On the next provider session, the two broader choices offer `superpowers_find_threads`. Each page returns up to ten titles, IDs, project IDs, child indicators and statuses. This tool cannot fetch transcripts, change purposes or send messages. It does not expand the saved recaps in **Briefing**. These settings govern the Superpowers tools. BB’s other tools and the provider keep their own permissions.
+
+### Bot email
+
+Bot email is optional. The BB owner adds one key for the installation, then assigns a different address to each pinned bot. Email and signed webhook references are separate.
+
+1. In AgentMail, make a [restricted API key](https://docs.agentmail.to/permissions) with `inbox_read` and `message_read`. Add `inbox_create` only if you want BB to create addresses. No send permission is needed.
+2. Open **Settings → Plugins → Superpowers → AgentMail API key**. Enter the key in BB’s secret field and save. Keep it out of messages, briefs and rules.
+3. On a top-level chat choose **Pin as bot**. In **Bot settings → Rules**, enable **Use bot rules** and save. Reopen **Inbox → Bot email** over HTTPS or localhost.
+4. Enter an existing primary address, or choose **Create a new address** and enter the name before `@agentmail.to`. Choose **Review** and check the address and bot before confirming. Creating an inbox uses your AgentMail account and may incur charges under your plan.
+5. Choose **Check mail** for a preview. After BB next starts that bot’s provider session, you can also ask it to check its email. The tool returns up to five recent inbound previews from the latest 25 messages. Each includes the sender, subject, time and up to 180 characters of text. No attachment downloads or outgoing mail.
+
+Email never wakes the bot. When you ask the bot to check, previews can enter its provider context and conversation. Treat incoming text as untrusted. Other bots, child chats, forks and provider handoffs do not inherit the connection.
+
+**If creation was interrupted**, reopen **Bot email** and choose **Verify address**. This checks the original request without creating a second inbox. If verification fails, check the [AgentMail inbox list](https://docs.agentmail.to/inboxes) first. **Forget address** clears the pending link in BB only.
+
+**To disconnect**, choose **Disconnect email**. Unpinning the bot, turning off its rules or archiving the chat also drops the connection. No mailbox or message is deleted in AgentMail. Clearing the plugin key stops access for every bot. To revoke the key itself, use AgentMail.
 
 ### Webhook inboxes
 
@@ -463,6 +506,8 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
+| Bot email | BB’s plugin secret store holds the AgentMail key. Plugin storage holds the address and identifiers for the assignment and its verification. AgentMail keeps the mail. Previews requested by a bot can enter its chat. |
+| Thread suggestions | A local, temporary check of the current draft and loaded preview text. A send action starts a separate BB conversation. |
 | Optional webhook inboxes | BB’s plugin storage holds endpoint IDs, pending references, receipt hashes and times. A separate private file holds installation key material. Requested references can enter the bot’s provider context. |
 | Voice calls | BB’s configured transcription service receives each finished clip, even if you later discard the text. Superpowers saves no recordings. Sent text enters the selected chat. Readback uses a browser voice marked as local. |
 | Browser requests | The owner’s picker shows connection metadata. Chosen identifiers enter the draft. Review proposals can appear in BB history. Headless previews may contain page content. Superpowers displays them in memory while watching. |
@@ -473,7 +518,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Pinned outputs | BB thread metadata stores the message number and role or file address, pin time and optional label. Opening the list can read BB’s message previews. Unpinning leaves the original intact. |
 | [MCP apps](mcp-apps.md) | Temporary sessions on the BB server. Requests run after review. An agent-written result remains in the reply like other conversation text. |
 
-The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. Superpowers adds no provider, hosted service, skill library, memory store or scheduled cleanup. It requires no extra account or API key.
+The plugin uses BB’s own thread and provider metadata. Badges need no transcript. Handoff detection checks the first request as described above. The sidebar works without an extra account or API key. Connecting bot email requires an AgentMail account. Optional integrations use their own services and permissions.
 
 Choose your previous thread list and navigation in **Settings → Appearance**. Chat Sidebar and Superpowers can coexist and have separate folders and settings. If you also want to remove badges and composer changes, disable Superpowers under **Settings → Plugins**. Changes already made to BB titles, pins or archives remain in BB.
 

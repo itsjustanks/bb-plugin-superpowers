@@ -212,7 +212,7 @@ function Form({ assistant, inbox, row, initial, automatic, choices, provider, pr
           <input type="checkbox" role="switch" aria-label="Use bot rules" checked={rules.enabled}
             onChange={event => change({ enabled: event.currentTarget.checked })} />
         </label>
-        {tab==="Rules" && <Rules rules={rules} change={change} fresh={setup.fresh} />}
+        {tab==="Rules" && <Rules rules={rules} change={change} fresh={setup.fresh} pinned={initial?.threadId === id} />}
         {tab==="Briefing" && <Briefing rules={rules} change={change} choices={choices} threadId={id} />}
         {tab==="Memory" && <>
           <div><div className="sp-field-heading"><label htmlFor={group+"notes"}>Bot notes</label>
@@ -235,8 +235,8 @@ function Form({ assistant, inbox, row, initial, automatic, choices, provider, pr
         onClick={() => {
           if (tab==="Profile") edit(defaultProfile);
           else if (tab==="Rules") {
-            const {role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies} = initialRules();
-            change({role, purpose, extra, checkThreads, conserveSpace, handoff, focusReplies, visualReplies});
+            const {role, purpose, extra, checkThreads, directory, conserveSpace, handoff, focusReplies, visualReplies} = initialRules();
+            change({role, purpose, extra, checkThreads, directory, conserveSpace, handoff, focusReplies, visualReplies});
           } else if (tab==="Briefing") change({notes:"",links:[],selfRecap:false});
           else if (tab==="Memory") change({notes:""});
           else if (tab==="Apps") change({apps:[]});

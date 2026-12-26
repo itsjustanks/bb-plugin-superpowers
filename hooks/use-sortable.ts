@@ -52,6 +52,13 @@ const collisionDetection: CollisionDetection = (args) => {
 const vertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 const horizontal: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
+// DndContext uses the sensor classes as effect dependencies. Keep the
+// array length stable as a filter hides the last handle, but release the
+// non-passive touch listener while the list has no sortable rows.
+class IdleTouchSensor extends TouchSensor {
+  static override setup() { return () => {}; }
+}
+
 /** A touch sensor that keeps the page from scrolling under a dragged item. */
 class HoldTouchSensor extends TouchSensor {
   static override setup(): () => void {
@@ -95,8 +102,10 @@ function sortableIndex(data: unknown): number | null {
 export function useReorderDnd({
   axis,
   onMove,
+  hasHandles = true,
 }: {
   axis: "vertical" | "horizontal";
+  hasHandles?: boolean;
   onMove: (draggedId: string, targetId: string, place: "before" | "after") => void;
 }) {
   const onMoveRef = useRef(onMove);
@@ -105,7 +114,7 @@ export function useReorderDnd({
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }),
-    useSensor(HoldTouchSensor, { activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: TOUCH_TOLERANCE_PX } }),
+    useSensor(hasHandles ? HoldTouchSensor : IdleTouchSensor, { activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: TOUCH_TOLERANCE_PX } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: KEYBOARD_CODES }),
   );
 

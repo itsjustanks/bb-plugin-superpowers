@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0
+
+- Keep the first visible bot above the desktop chat list. Extra bots and their children share a scrollable area. On phones the bot still scrolls away.
+- Give each pinned bot its own optional AgentMail inbox. Enter a key once under **Settings → Plugins → Superpowers**. Review each connection or creation separately and check recent mail on request. Incoming email never starts a turn.
+- In a pinned bot’s **Rules**, choose whether it can find other threads in this project or across projects. The directory looks up titles and status on demand.
+- Get an occasional suggestion to send a related task to a subthread or start a new chat for a change of subject. The check runs on this device. **Keep here** leaves the draft in place.
+- Explore the new screenshot gallery and quick start. The [guide](docs/guide.md) covers setup, permissions and how to disconnect a mailbox.
+
 ## 0.21.0
 
 - Choose **Send as new subthread** from the arrow beside **Send**, or hold **Send** on a phone. The child receives the draft, attachments, mentions and selected model. You stay in the parent and get the child’s report there.

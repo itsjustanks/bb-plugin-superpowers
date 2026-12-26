@@ -1,28 +1,21 @@
-Three agents are working on checkout. One is testing payments, one has a refund email queued and one asks, “Should the receipt show the full address or just the city?”
+## One chat, three agents
 
-Open **Needs you → Receipt copy** to answer. **Activity** shows how the other two are doing.
+One agent is testing checkout, another is checking refund emails and a third is waiting for a decision. Open **Needs you** to answer the question. Switch to **Activity** to see the work still running or queued.
 
-## Set up your sidebar
+## Start with the sidebar
 
 1. In **Settings → Appearance**, set **Sidebar thread list** to **Superpowers**.
-2. In **Settings → Plugins → Superpowers**, enable **Fold sub-agents into their parent chat** and **Expandable sub-agents**.
-3. Select the number beside a parent chat to see its children.
+2. In **Settings → Plugins → Superpowers**, turn on **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
+3. Select the number beside a parent to see its children. To start another, open the arrow beside **Send** or hold **Send** on a phone.
 
-Choose **Send options → Send as new subthread**. On a phone, hold **Send** to open the menu. To make it independent later, hold its row and drag it to **Move to top level**.
+## Keep work in the right chat
 
-## Pick up where you left off
+- **Separate a side task.** A draft about a different subject can suggest a subthread or a new chat. Choose **Keep here** to carry on writing.
+- **Pin a bot.** Give it a job, choose which chats it can look up and connect its own email inbox. The first bot stays in view as you scroll on desktop.
+- **Review a result.** Circle a detail in a screenshot or mark the exact frame in a video. Add your comments and timecodes to the draft. Pin the final cut to find it later.
 
-See recent replies in **Since your last visit** and the plan in **Tasks**. Use **Pin output** to save a decision. Choose **+ → Inline brief → Catch me up** to draft a request for progress, blockers and next steps.
+## What you need
 
-## Review the work in chat
-
-- **Watch a test.** Open **Chat tools → Tools → Browser** to pick a browser for your draft or watch a live session. On desktop, enable **Chat tools in desktop composer** under **This device** in plugin settings first.
-- **Find a tool.** In **Chat tools → Tools → MCP connections**, check for apps on a connection enabled in BB. Composio connections can also search their tools after review.
-- **Mark a fix.** Choose **Annotate** on a screenshot or video and circle the edit. Select **Attach drawing** before **Add to chat** to include the marked image and any timecode in your draft.
-- **Get a callback.** Choose **Pin as bot** on a top-level chat. While it works, tap the phone and choose **Call me when done**. Answer in BB or read **Voicemail**.
-
-## Requirements
-
-Use BB 0.52.0 or later and Git on the server. The sidebar needs no extra account or API key. Browser previews require BB Browser Automation. Normal provider charges apply.
+BB 0.52.0 or later and Git on the server. The sidebar needs no key. Provider charges still apply. Bot email is optional and uses your [AgentMail](https://docs.agentmail.to/inboxes) account and plan. Inline cards such as the email example use the optional [Generative UI plugin](https://getbb.app/marketplace/genui).
 
 [User guide](https://github.com/itsjustanks/bb-plugin-superpowers/blob/main/docs/guide.md) · Adapted from [Chat Sidebar](https://github.com/seoperin/bb-plugin-chat-sidebar) by Evgeniy Perin.
