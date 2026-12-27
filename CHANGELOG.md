@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.23.1
+
+- Cleaner labels in the marketplace pictures. Nothing in the plugin itself changed.
+
 ## 0.23.0
 
 - Keep **Do** and **Avoid** notes for each chat. Select text in a message and choose **Remember for this chat…** to review the wording before saving. Including notes in new sessions of that chat is optional and off by default.
