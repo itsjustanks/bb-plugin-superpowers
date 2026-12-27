@@ -3,6 +3,7 @@ import { directChildren } from "./child-archive";
 import { reasonFor } from "./chat-activity";
 import { returnBrief } from "./device-toggle";
 import { readStored, writeStored } from "./storage";
+import { summaryText } from "./work-so-far";
 
 // BB can mark a thread read before its header mounts. Remember that instant
 // before navigating. Persist only IDs and times, never the title or reply.
@@ -63,17 +64,32 @@ export function attention(rows: readonly Thread[]) {
   });
 }
 
+// A child can be the only reason the visit header appeared. Give it an
+// exact destination even after the parent has been marked read.
+export function changedChildren(rows: readonly Thread[], parent: string, since: number | null, now: number) {
+  if (!since) return [];
+  return rows.flatMap(row => {
+    if (row.id === parent || !changedWhileAway([row], since, now)) return [];
+    const reason = reasonFor(row);
+    if (reason === "reply" || reason === "failed") return [];
+    const label = reason === "working" ? "Working" : reason === "queued" ? "Queued" : "Updated";
+    return [{ row, label }];
+  });
+}
+
 type ThreadTimelineResult = Awaited<ReturnType<ReturnType<typeof useSdk>["threads"]["timeline"]>>;
-type Reply = { seq: number; preview: string; evidence: boolean };
+type Reply = { seq: number; preview: string; evidence: boolean; turnId: string | null };
 export function recentActivity(page: ThreadTimelineResult, id: string, since: number | null) {
   if (!("rows" in page)) throw Error("A fresh timeline page is required.");
   const turns = new Set<string>();
   const replies: Reply[] = [];
   const cutoff = since ?? 0;
+  let latestAt = cutoff;
   for (const row of page.rows) {
     if (row.threadId !== id) continue;
     if (row.kind === "turn" && row.status === "completed" && row.completedAt && row.completedAt > cutoff) {
       turns.add(row.turnId);
+      latestAt = Math.max(latestAt, row.completedAt);
     }
     if (row.kind !== "conversation" || row.role !== "assistant" || row.createdAt <= cutoff ||
         !Number.isSafeInteger(row.messageSeq) || row.messageSeq <= 0) continue;
@@ -83,10 +99,22 @@ export function recentActivity(page: ThreadTimelineResult, id: string, since: nu
     const text = row.text.slice(0, 2048);
     const evidence = !!(a?.localImages || a?.webImages || a?.localFiles || a?.imageUrls.length ||
       a?.localFilePaths.length || a?.localImagePaths.length || /!?\[[^\]\n]{0,140}\]\([^)]+\)|\b(?:Image|Gallery|Compare)\(/.test(text));
-    const preview = text.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069\s]+/g, " ").trim();
-    if (preview || evidence) replies.push({ seq: row.messageSeq, evidence,
-      preview: preview.length > 160 ? preview.slice(0, 159) + "…" : preview });
+    latestAt = Math.max(latestAt, row.createdAt);
+    const preview = summaryText(text, 320);
+    replies.push({ seq: row.messageSeq, evidence, preview, turnId: row.turnId });
   }
-  return { completed: turns.size, latest: replies.at(-1), evidence: replies.filter(row => row.evidence).reverse().slice(0, 3),
+  // Keep the last useful update of a turn even when it ends with a gallery.
+  // No message text goes into storage or a model request.
+  replies.reverse();
+  const updates: Reply[] = [];
+  for (const reply of replies) {
+    if (!reply.preview || updates.some(item => item.preview === reply.preview ||
+        (reply.turnId && item.turnId === reply.turnId))) continue;
+    updates.push(reply);
+    if (updates.length === 3) break;
+  }
+  const evidence = replies.filter(r => r.evidence).slice(0, 3);
+  const sources = replies.filter((r, i) => i === 0 || updates.includes(r) || evidence.includes(r));
+  return { completed: turns.size, latestAt, latest: replies[0], updates, evidence, sources,
     bounded: !!page.timelinePage.olderCursor };
 }

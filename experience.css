@@ -325,8 +325,9 @@
 
 /* A single quiet disclosure at the top of the conversation. */
 .sp-visit {
+  --sp-visit-ink: color-mix(in srgb, #8960ed 48%, var(--foreground));
   width: 100%; min-width: 0; border-block-end: 1px solid var(--border);
-  background: color-mix(in srgb, var(--accent) 27%, var(--background));
+  background: color-mix(in srgb, #8960ed 5%, var(--background));
 }
 .sp-visit-header, .sp-recent-work { max-width: 50rem; margin-inline: auto; padding-inline: .625rem; }
 .sp-visit-header { display: flex; align-items: center; gap: .25rem; }
@@ -337,29 +338,50 @@
 .sp-visit-header button, .sp-recent-work button {
   display: flex; align-items: center; justify-content: center; padding: .3125rem; gap: .5rem;
 }
-.sp-visit-header button:first-child { flex: 1; justify-content: flex-start; font-weight: 520; }
+.sp-visit-header button:first-child { flex: 1; justify-content: flex-start; font-weight: 550; color: var(--foreground); }
+.sp-visit-header button:first-child > svg:first-child { color: var(--sp-visit-ink); }
+.sp-visit-header span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-visit-header .sp-visit-chevron { margin-inline-start: auto; color: var(--muted-foreground); }
 .sp-visit-header svg, .sp-recent-work svg { flex: none; }
 .sp-visit-header b {
   border-radius: 1rem; padding: 0 .375rem; color: var(--foreground);
   background: color-mix(in srgb, #f9b434 23%, transparent);
 }
-.sp-visit-header button:hover, .sp-recent-work button:hover {
-  color: var(--foreground); background: var(--accent);
+@media (hover: hover) {
+  .sp-visit-header button:hover, .sp-recent-work button:hover {
+    color: var(--foreground); background: var(--accent);
+  }
 }
-.sp-visit-header span, .sp-recent-work { overflow-wrap: anywhere; }
 .sp-recent-work {
-  font-size: .8125rem; width: 100%; min-height: 0;
-  overscroll-behavior: contain; overflow-y: auto; padding-block: .375rem .75rem;
+  --sp-ink: color-mix(in srgb, #8960ed 48%, var(--foreground));
+  font-size: .8125rem; width: 100%; min-height: 0; min-width: 0; line-height: 1.45;
+  overscroll-behavior: contain; overflow-y: auto; overflow-wrap: anywhere;
+  padding-block: .125rem .5rem; scrollbar-width: thin;
 }
-.sp-visit .sp-recent-work { max-height: min(34dvh, 22rem); }
-.sp-recent-work > * + * { margin-top: .375rem; }
-.sp-recent-work > :is(button, strong, small) { padding-inline: .4375rem; }
-.sp-recent-work > :is(strong, small) { display: block; }
-.sp-recent-work small, .sp-recent-work p { color: var(--muted-foreground); font-size: .75rem; }
+.sp-visit .sp-recent-work { max-height: min(45dvh, 22rem); }
+.sp-recent-work > :not(:empty) + :not(:empty) { margin-top: .375rem; }
+.sp-recent-work > :is(button, small, p, .sp-visit-meta) { padding-inline: .375rem; }
+.sp-recent-work small, .sp-recent-work p, .sp-visit-meta { color: var(--muted-foreground); font-size: .75rem; }
+.sp-recent-work small { display: block; }
+.sp-visit-meta { display: flex; align-items: baseline; flex-wrap: wrap; gap: .125rem .875rem; }
+.sp-visit-meta span:last-child:not(:only-child) { margin-inline-start: auto; }
+.sp-recent-work p.sp-recent-copy {
+  font-size: .875rem; line-height: 1.48; color: var(--foreground); user-select: text; -webkit-user-select: text;
+}
 .sp-recent-work button { width: 100%; justify-content: space-between; }
 .sp-recent-work button span { min-width: 0; flex: 1; }
 .sp-recent-work .sp-visit-decision { background: color-mix(in srgb,#e8a317 11%,transparent); color: var(--foreground); }
-.sp-recent-work .sp-recent-answer { color: var(--foreground); flex-direction: column; align-items: start; gap: .125rem; }
+.sp-recent-work :is(.sp-visit-decision, .sp-visit-child) strong { font-weight: 580; max-width: 50%; }
+.sp-recent-work :is(.sp-visit-decision, .sp-visit-child) span {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.sp-recent-work .sp-progress-step:not(:empty) {
+  margin: .625rem .375rem; padding-inline-start: .625rem; border-inline-start: .15rem solid var(--sp-ink);
+}
+.sp-recent-work .sp-progress-step small { color: var(--sp-ink); font-weight: 550; }
+.sp-visit-sources { border-top: 1px solid var(--border); }
+.sp-visit-sources > button { color: var(--sp-ink); font-weight: 550; }
+.sp-visit-sources button span { color: var(--foreground); }
 .sp-recent-work details { padding: 0 .4375rem; }
 .sp-recent-work summary { padding-block: .5rem; }
 .sp-recent-work :focus-visible, .sp-visit-header :focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }

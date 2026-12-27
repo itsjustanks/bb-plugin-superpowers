@@ -25,15 +25,18 @@ afterEach(() => {
   localStorage.clear();
   window.dispatchEvent(new StorageEvent("storage", {key:null}));
 });
-async function render(current = row, children = [child], timeline = vi.fn(async (_args: unknown) => page)) {
+async function render(current = row, children = [child], timeline = vi.fn(async (_args: unknown) => page),
+  saved = {threadId:"home",projectId:"proj_a",summary:"Verified",generatedAt: NOW-3000}) {
   const loaded = await loadPluginApp(app);
-  const recap = vi.fn(() => ({threadId:"home",projectId:"proj_a",summary:"Verified",generatedAt: NOW-3000}));
+  const recap = vi.fn(() => saved);
+  const plan = vi.fn(() => ({threadId:"home",projectId:"proj_a",live:true,completed:2,total:3,
+    source:"provider",steps:[{status:"active",text:"Testing the phone layout"}]}));
   const target = loaded.threadHeaderRows.find(s => s.id === "since-visit")!;
   const view = renderSlot(target,{threadId:current.id,projectId:current.projectId,environment:null},{
-    sdk:{threads:{timeline}} as never, rpc:{visit_recap:recap},
+    sdk:{threads:{timeline}} as never, rpc:{visit_recap:recap,chat_plan:plan},
     sidebarThreads:{status:"ready",threads:[current,...children],projects:[project("proj_a","Demo")],sections:[]},
   });
-  return {view,timeline,recap};
+  return {view,timeline,recap,plan};
 }
 const toggle = () => screen.getByRole("button",{name:/Since your last visit/});
 describe("Return summary", () => {
@@ -62,6 +65,21 @@ describe("Return summary", () => {
     expect(result).toMatchObject({completed:1,bounded:true,latest:{seq:10,preview:reply.text},evidence:[{seq:9}]});
     expect(JSON.stringify(result)).not.toMatch(/Foreign reply|Do not show|Private command|Old reply/);
   });
+  it("extracts recent outcomes once per turn and never prints raw links, tool blocks or secrets", () => {
+    const data = {rows:[
+      {...reply,messageSeq:1,turnId:"a",text:"Checking the toolbar."},
+      {...reply,messageSeq:2,turnId:"a",text:"The toolbar fits."},
+      {...reply,messageSeq:3,turnId:"b",text:"**Tests passed.** [View](https://example.invalid/tests)"},
+      {...reply,messageSeq:4,turnId:"b",text:"Done."},
+      {...reply,messageSeq:5,turnId:"c",text:"[Image](https://example.invalid/one)"},
+      {...reply,messageSeq:6,turnId:"d",text:"Authorization: Bearer demo"},
+      {...reply,messageSeq:7,turnId:"e",text:"```ui\nImage('private')\n```"},
+    ],timelinePage:{olderCursor:null}};
+    const result = recentActivity(data as never,"home",NOW-1000);
+    expect(result.updates.map(item => item.preview)).toEqual(["Tests passed.","The toolbar fits."]);
+    expect(JSON.stringify(result)).not.toMatch(/Bearer|private|https:|Checking the toolbar/);
+    expect(result.evidence.map(item => item.seq)).toContain(5);
+  });
   it("reads only on expansion, marks older recaps, and opens the source BB message", async () => {
     beforeOpen(row);
     const {view,timeline,recap} = await render({...row,lastReadAt:Date.now()});
@@ -72,9 +90,45 @@ describe("Return summary", () => {
     expect(screen.getByText(/Earlier recap/)).toBeTruthy();
     expect(timeline.mock.calls[0]?.[0]).toMatchObject({threadId:"home",segmentLimit:12,includeNestedRows:false,deferContent:true});
     expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText(reply.text).tagName).toBe("P");
+    expect(document.body.textContent).not.toContain("https://");
+    fireEvent.click(screen.getByText(/Source messages/));
     fireEvent.click(screen.getByRole("button",{name:/Message 9/}));
     expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:"home",options:{messageSeq:9}}]);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+  const fresh = {threadId:"home",projectId:"proj_a",summary:"Payments are ready. [Report](https://example.org)",generatedAt:NOW};
+  it("leads with a current recap and keeps the original reply a tap away",async () => {
+    const {view,plan} = await render(row,[],undefined,fresh);
+    fireEvent.click(toggle());
+    expect((await screen.findByText("Payments are ready.")).tagName).toBe("P");
+    expect(screen.queryByText(reply.text)).toBeNull();
+    expect(screen.queryByText(/Earlier recap/)).toBeNull();
+    expect(plan).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(/Source messages/));
+    fireEvent.click(screen.getByRole("button",{name:/Message 10/}));
+    expect(view.inspection.navigateCalls[0]).toMatchObject({threadId:"home",options:{messageSeq:10}});
+  });
+  it("uses the current step only for an open running chat and keeps a previous recap secondary",async () => {
+    const {plan} = await render({...row,status:"active"},[],undefined,fresh);
+    expect(plan).not.toHaveBeenCalled();
+    fireEvent.click(toggle());
+    expect(await screen.findByText("Testing the phone layout")).toBeTruthy();
+    expect(screen.getByText(/Earlier recap/)).toBeTruthy();
+    expect(screen.getByText(reply.text).tagName).toBe("P");
+    fireEvent.keyDown(toggle(),{key:"Escape"});
+    expect(screen.queryByText("Testing the phone layout")).toBeNull();
+    expect(plan).toHaveBeenCalledTimes(1);
+  });
+  it("shows a changed child when nothing changed in the parent",async () => {
+    const updated = {...child,hasPendingInteraction:false,experimental_statusChangedAt:NOW};
+    const timeline = vi.fn().mockResolvedValue({rows:[],timelinePage:{olderCursor:null}});
+    const {view} = await render({...row,experimental_statusChangedAt:0},[updated],timeline);
+    fireEvent.click(toggle());
+    const target = await screen.findByRole("button",{name:/Updated Receipt/});
+    expect(screen.queryByText(/No new replies/)).toBeNull();
+    fireEvent.click(target);
+    expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:"child"}]);
   });
   it("opens just the waiting child even when recent messages failed", async () => {
     const timeline = vi.fn().mockRejectedValue(new Error("private error"));

@@ -1,0 +1,46 @@
+.sp-pref {
+  --sp-pref-ink: color-mix(in srgb, #8960ed 78%, var(--foreground));
+  display:flex; flex-direction:column; gap:.675rem; color:var(--foreground);
+  background:var(--background); padding:0; min-width:0; width:100%; font-size:.875rem;
+  max-height:min(34rem,56dvh); overflow:hidden; overscroll-behavior:contain; line-height:1.45;
+  border:1px solid var(--border); border-radius:1rem; overflow-wrap:anywhere;
+}
+.sp-pref-choices {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.875rem;
+  min-height:0; overflow:auto; overscroll-behavior:contain;
+  scroll-padding-block:.5rem; align-content:start; padding:1rem 1rem .35rem;
+}
+.sp-pref > p { padding-inline:1rem; flex:none; }
+.sp-pref header, .sp-pref footer, .sp-pref button, .sp-pref label {
+  display:flex; align-items:center; gap:.5rem; justify-content:space-between;
+}
+.sp-pref strong { font-weight:610; font-size:.95rem; }
+.sp-pref small { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sp-pref small, .sp-pref p { color:var(--muted-foreground); font-size:.8rem; margin:0; }
+.sp-pref fieldset { min-width:0; border:0; padding:0; margin:0; }
+.sp-pref legend { font-weight:525; padding:0; margin-bottom:.4rem; }
+.sp-pref fieldset div { display:flex; flex-wrap:wrap; gap:.375rem; }
+.sp-pref label, .sp-pref button {
+  cursor:pointer; min-height:2.25rem; padding:.44rem .75rem; border-radius:.625rem;
+  justify-content:flex-start; font-size:.8125rem; touch-action:manipulation;
+}
+.sp-pref label { border:1px solid var(--border); }
+.sp-pref label:hover, .sp-pref button:enabled:hover { background:var(--accent); color:var(--accent-foreground); }
+.sp-pref label:has(:checked) { background:color-mix(in srgb,var(--sp-pref-ink) 9%,transparent); border-color:var(--sp-pref-ink); }
+.sp-pref input { appearance:auto; accent-color:var(--sp-pref-ink); margin:0; flex:none; }
+.sp-pref bdi { min-width:0; }
+.sp-pref label:focus-within, .sp-pref button:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.sp-pref footer { flex:none; border-top:1px solid var(--border); padding:.675rem 1rem; flex-wrap:wrap; }
+.sp-pref button + button { background:var(--primary); color:var(--primary-foreground); font-weight:550; }
+.sp-pref button svg { width:1rem; height:1rem; }
+.sp-pref button:disabled { opacity:.55; cursor:default; }
+@media(pointer:coarse) {
+  .sp-pref label, .sp-pref button { min-height:44px; }
+}
+@media(max-height:42rem), (max-width:22rem) {
+  .sp-pref { gap:.375rem; }
+  .sp-pref-choices { padding:.75rem .75rem .375rem; gap:.625rem; }
+  .sp-pref > p { padding-inline:.75rem; font-size:.75rem; }
+  .sp-pref label, .sp-pref button { padding-inline:.625rem; }
+  .sp-pref footer { padding:.375rem .75rem; }
+}

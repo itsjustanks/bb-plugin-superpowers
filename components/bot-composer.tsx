@@ -42,7 +42,8 @@ function BotBar({owner, target, title, working}: {owner: DraftOwner; target: Cal
   const label = profile.name || title;
   const accent = profile.color ? swatch(colorById(profile.color)) : "var(--primary)";
   const provider = providerLabel(target.providerId);
-  return <div className="sp-bot-composer" style={{"--sp-bot-tint":accent} as CSSProperties}>
+  return <div className="sp-bot-composer" data-sp-composer-glow={profile.color ?? "bot"}
+    style={{"--sp-bot-tint":accent} as CSSProperties}>
     <div className="sp-bot-bar" role="group" aria-label={"Bot controls for " + label}>
       <div className="sp-bot-identity" title={label + " · " + provider}>
         <Icon name={profile.icon} className="size-4" />

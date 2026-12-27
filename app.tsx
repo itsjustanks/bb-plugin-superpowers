@@ -11,6 +11,8 @@ import "./mcp-apps.css";
 import "./review.css";
 import "./browser.css";
 import { WorkSoFar } from "./components/work-so-far";
+import { BotPreferences } from "./components/bot-preferences";
+import { preferencesRenderer } from "./lib/bot-preferences";
 import { BrowserApproval } from "./components/browser-approval";
 import { reviewId } from "./lib/browser-review";
 import "./components/review-studio.css";
@@ -35,6 +37,7 @@ import { BotCallbacks } from "./components/bot-callbacks";
 import { MobileCallbacks } from "./components/phone-alerts";
 import { TopicGuide } from "./components/topic-guide";
 import { BotComposer } from "./components/bot-composer";
+import { mountComposerGlow } from "./components/composer-glow";
 import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
 import { ChildContextSection } from "./components/child-context";
@@ -52,6 +55,7 @@ export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artifacts",icon:"Layers",component:AllArtefacts});
   app.slots.experimental_tab(artefactsTab);
+  app.slots.pendingInteraction?.({id:preferencesRenderer, component:BotPreferences});
   app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});
   app.slots.experimental_browserToolbarAction?.({
     id: "browser-tools", title: "Browser and chat", component: BrowserTools,
@@ -73,6 +77,7 @@ export default definePluginApp((app) => {
   });
   app.experimental_icons.register({ name: sparkleIcon, component: Sparkles });
   app.contentScripts.register({ id: "phone-composer", mount: mountPhoneSpacing });
+  app.contentScripts.register({ id: "composer-glow", mount: mountComposerGlow });
   app.contentScripts.register({ id: "history-loading", mount: mountHistoryLoading });
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });

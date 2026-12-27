@@ -86,7 +86,7 @@ export function Rules({ rules, change, fresh, pinned }: Controls & { fresh: bool
       <label>
         <input type="checkbox" checked={rules.visualReplies}
           onChange={e => change({ visualReplies: e.currentTarget.checked })} />
-        <span>Visual replies<small>Show a verified MCP app or a Gen UI card when it helps. Otherwise use plain text.</small></span>
+        <span>Visual replies<small>Show a verified MCP app or a Gen UI card when helpful. Pinned bots can ask about scope, priority, audience or format in chat.</small></span>
       </label>
       {rules.visualReplies && <GenUiCompanion inline />}
     </fieldset>

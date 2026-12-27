@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   experimental_useSidebarThreads, useBbNavigate, useRpc, useSdk,
   type PluginSidebarThread as Thread,
@@ -7,16 +7,18 @@ import {
 import type { VisitRecap } from "@/lib/companion-data";
 import type { rpcContract } from "@/lib/rpc";
 import { returnBrief } from "@/lib/device-toggle";
-import { attention, beforeOpen, changedWhileAway, family, markVisit, previousVisit, recentActivity } from "@/lib/visits";
+import { attention, beforeOpen, changedChildren, changedWhileAway, family, markVisit, previousVisit, recentActivity } from "@/lib/visits";
+import { summaryText } from "@/lib/work-so-far";
 import { useDeviceToggle } from "./device-settings";
 import { Icon } from "./ui/icon";
+import { WorkStep } from "./work-step";
 
 type Location = { threadId: string; projectId: string };
 const active = { experimental_lifecycles: ["active"] } as const;
 const title = "Since your last visit";
 
 export function VisitHeader(props: Location) {
-  return useDeviceToggle(returnBrief) ? <CurrentVisit key={props.threadId} {...props} /> : null;
+  return useDeviceToggle(returnBrief) ? <CurrentVisit key={props.projectId+"/"+props.threadId} {...props} /> : null;
 }
 
 function CurrentVisit({ threadId, projectId }: Location) {
@@ -31,6 +33,7 @@ function Visit({ root, rows }: { root: Thread; rows: Thread[] }) {
   // a row above the conversation and move the viewport.
   const [visible, setVisible] = useState(() => changedWhileAway(rows, since, Date.now()));
   const [expanded, expand] = useState(false);
+  const detailsId = useId();
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const mark = () => { if (document.visibilityState === "visible") markVisit(root.id); };
@@ -58,7 +61,8 @@ function Visit({ root, rows }: { root: Thread; rows: Thread[] }) {
       }
     }}>
     <div className="sp-visit-header">
-      <button ref={button} type="button" aria-label={title + (waiting ? ", " + waitingLabel : "")} aria-expanded={expanded} onClick={() => expand(!expanded)}>
+      <button ref={button} type="button" aria-label={title + (waiting ? ", " + waitingLabel : "")}
+        aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined} onClick={() => expand(!expanded)}>
         <Icon name="Sparkles" className="size-4" /><span>{title}</span>
         {!!waiting && <b aria-label={waitingLabel}>{waiting}</b>}
         <Icon name="ChevronDown" className="size-3.5 sp-visit-chevron" />
@@ -67,7 +71,7 @@ function Visit({ root, rows }: { root: Thread; rows: Thread[] }) {
         <Icon name="X" className="size-4" />
       </button>
     </div>
-    {expanded && <RecentWork root={root} rows={rows} since={since} leave={collapse} />}
+    {expanded && <RecentWork id={detailsId} root={root} rows={rows} since={since} leave={collapse} />}
   </section>;
 }
 
@@ -78,8 +82,8 @@ function date(at: number) {
 
 // Used from the expanded header and from the explicit Chat tools menu.
 // Fetch one bounded page. A slow or missing Recap plugin never blocks it.
-export function RecentWork({ root, rows, since = null, leave }: {
-  root: Thread; rows: Thread[]; since?: number | null; leave: () => void;
+export function RecentWork({ id, root, rows, since = null, leave }: {
+  id?: string; root: Thread; rows: Thread[]; since?: number | null; leave: () => void;
 }) {
   const api = useSdk();
   const rpc = useRpc<typeof rpcContract>();
@@ -89,6 +93,8 @@ export function RecentWork({ root, rows, since = null, leave }: {
   const [page, show] = useState<Activity | "unavailable" | null>(null);
   const [recap, save] = useState<VisitRecap | null>(null);
   const [attempt, retry] = useState(0);
+  const [sourcesOpen, showSources] = useState(false);
+  const sourceId = useId();
   const { id: threadId, projectId } = root;
   useEffect(() => {
     const { api, rpc } = source.current;
@@ -96,6 +102,7 @@ export function RecentWork({ root, rows, since = null, leave }: {
     const { signal } = controller;
     show(null);
     save(null);
+    showSources(false);
     void (async () => {
       try {
         const data = await api.threads.timeline({
@@ -120,32 +127,58 @@ export function RecentWork({ root, rows, since = null, leave }: {
     else if (row.id !== threadId) navigate.toThread(row.id);
   }
 
-  return <div className="sp-recent-work">
-    {since && <small>Since {date(since)}</small>}
-    {attention(rows).map(({ row, label }) => (
-      <button className="sp-visit-decision" key={row.id} type="button" onClick={() => open(row)}
-        aria-label={label + " " + (row.id === threadId ? "This chat" : row.displayTitle)}>
-        <strong>{label}</strong><span>{row.id === threadId ? "This chat" : row.displayTitle}</span>
-        <Icon name="ChevronRight" className="size-4" />
-      </button>
-    ))}
+  const decisions = attention(rows);
+  const children = changedChildren(rows, threadId, since, Date.now());
+  const busy = ["starting","active","stopping"].includes(root.status);
+  const saved = recap?.summary && recap.generatedAt ? summaryText(recap.summary, 500) : "";
+  const activity = page && page !== "unavailable" ? page : null;
+  // Only lead with a saved recap if it covers the visible work. An older
+  // snapshot is still useful, but it must not pass for a new update.
+  const current = !!(saved && recap?.generatedAt && !busy && root.status !== "error" &&
+    recap.generatedAt > (since ?? 0) && recap.generatedAt >= root.latestAttentionAt &&
+    recap.generatedAt >= (activity?.latestAt ?? 0) && recap.generatedAt <= Date.now());
+  const update = current ? saved : activity?.updates[0]?.preview;
+  const destination = (row: Thread, label: string, decision: boolean) => {
+    const name = row.id === threadId ? "This chat" : row.displayTitle;
+    return <button className={decision ? "sp-visit-decision" : "sp-visit-child"} key={row.id}
+      type="button" onClick={() => open(row)} aria-label={label + " " + name}>
+      <strong>{label}</strong><span>{name}</span>
+      <Icon name="ChevronRight" className="size-4" />
+    </button>;
+  };
+  return <div className="sp-recent-work" id={id}>
+    {decisions.map(({row,label}) => destination(row, label, true))}
+    {(since || current || !!activity?.completed) && <div className="sp-visit-meta">
+      {current && <span>Saved recap</span>}
+      {!!activity?.completed && <span>{activity.completed} {activity.completed === 1 ? "turn" : "turns"} completed</span>}
+      {since && <span>Since {date(since)}</span>}
+    </div>}
+    {update && <p className="sp-recent-copy">{update}</p>}
+    {busy && <WorkStep threadId={threadId} projectId={projectId} />}
+    {children.map(({row,label}) => destination(row, label, false))}
     {page === null ? <p role="status">Checking recent messages…</p> :
       page === "unavailable" ? <button type="button" onClick={() => retry(n => n + 1)}>Messages unavailable · Try again</button> :
       <>
-        {page.completed > 0 && <strong>{page.completed} {page.completed === 1 ? "turn" : "turns"} completed</strong>}
-        {page.latest ? <button type="button" onClick={() => open(root, page.latest?.seq)} className="sp-recent-answer">
-          <small>{page.latest.evidence ? "Latest reply with links or attachments" : "Latest reply"}</small>
-          <span>{page.latest.preview || "Open attachments"}</span>
-        </button> : !page.completed && <p>No new replies in the recent messages.</p>}
-        {page.evidence.filter(r => r.seq !== page.latest?.seq).map(row =>
-          <button type="button" key={row.seq} onClick={() => open(root, row.seq)}>
-            Links or attachments · Message {row.seq}<Icon name="ChevronRight" className="size-4" />
-          </button>)}
+        {!update && !page.latest && !page.completed && !busy && !decisions.length && !children.length &&
+          <p>No new replies in the recent messages.</p>}
+        {!!page.sources.length && <div className="sp-visit-sources">
+          <button type="button" aria-expanded={sourcesOpen} aria-controls={sourcesOpen ? sourceId : undefined}
+            onClick={() => showSources(!sourcesOpen)}>
+            Source messages ({page.sources.length})
+            <Icon name={sourcesOpen ? "ChevronUp" : "ChevronDown"} className="size-3.5" />
+          </button>
+          {sourcesOpen && <div id={sourceId}>{page.sources.map(row =>
+            <button type="button" key={row.seq} onClick={() => open(root, row.seq)}>
+              <span><small>{row.evidence ? "Links or attachments" : "Reply"} · Message {row.seq}</small>
+                {row.preview}</span>
+              <Icon name="ArrowUpRight" className="size-4" />
+            </button>)}</div>}
+        </div>}
         {page.bounded && <small>Showing the latest part of the conversation.</small>}
       </>}
-    {recap?.summary && recap.generatedAt && <details>
-      <summary>{since && recap.generatedAt < since ? "Earlier recap" : "Saved recap"} · {date(recap.generatedAt)}</summary>
-      <p>{recap.summary}</p>
+    {saved && !current && recap?.generatedAt && <details>
+      <summary>Earlier recap · {date(recap.generatedAt)}</summary>
+      <p>{saved}</p>
     </details>}
   </div>;
 }

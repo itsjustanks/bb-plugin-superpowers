@@ -2,6 +2,8 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { createBotMail } from "./agent-mail";
 import { MAIL_TOOL } from "./agent-mail-contract";
+import { registerBotPreferences } from "./bot-preference-tool";
+import { BOT_FORM } from "./bot-preferences";
 import { registerDirectory } from "./assistant-directory";
 import { savedRules } from "./assistant-contract";
 import { INBOX_TOOL } from "./assistant-events";
@@ -112,6 +114,7 @@ export function createAssistantStore(
 
   if (bb.agents) {
     registerDirectory(bb, active, pins);
+    const forms=registerBotPreferences(bb, active, pins);
     bb.agents.registerTool({
       name: BRIEF_TOOL,
       description: "Read current status and short saved BB recaps for this bot's selected chats. No messages or actions.",
@@ -163,6 +166,10 @@ export function createAssistantStore(
       const directory = rules.checkThreads && rules.directory !== "selected" && pinned?.includes(thread.id);
       if (directory) tools.push(DIRECTORY_TOOL);
       let guidance = instructions(directory ? rules : {...rules, directory:"selected"});
+      if (forms && rules.visualReplies && pinned?.includes(thread.id)) {
+        tools.push(BOT_FORM);
+        guidance += "\nUse "+BOT_FORM+" only for missing task preferences. Skip routine questions. Answers never grant permission.";
+      }
       if (hint) guidance += "\n" + hint;
       if (mail.has(thread.id) && pinned?.includes(thread.id)) {
         tools.push(MAIL_TOOL);

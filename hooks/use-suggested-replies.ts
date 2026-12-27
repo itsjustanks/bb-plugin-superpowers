@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 import { maySuggest, REPLY_BATCH } from "@/lib/chat-activity";
 import type { Chat } from "@/lib/model";
@@ -30,7 +30,8 @@ export function useSuggestedReplies(
   // Exclude streaming text, read markers and the draft body from the request key.
   const key = JSON.stringify(recent.map(t => [t.id, t.latestAttentionAt]));
   const cached = useRef(new Map<string, number>());
-  useEffect(() => {
+  // Escape may land as soon as the prediction is painted. Bind to that commit.
+  useLayoutEffect(() => {
     if (!enabled) return;
     const refresh = () => { if (!document.hidden) setFocus(n => n + 1); };
     const dismissed = (event: KeyboardEvent) => {

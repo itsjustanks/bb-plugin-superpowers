@@ -44,7 +44,7 @@ export function summaryText(input: string, limit = 200) {
   const prose = raw.replace(markdownLink, "").replace(rawUrl, "");
   if (!/[\p{L}\p{N}]/u.test(prose)) return "";
   // Keep link labels used in a sentence, drop trailing evidence galleries.
-  const clean = raw.replace(/([.!?。！？])\s+(?:!?\[[^\]]*\]\([^)]*(?:\)|$)[\s·|,–—-]*)+$/u, "$1");
+  const clean = raw.replace(/([.!?。！？][*_`]{0,3})\s+(?:!?\[[^\]]*\]\([^)]*(?:\)|$)[\s·|,–—-]*)+$/u, "$1");
   let text = excerpt(clean, limit);
   if (clean.length >= limit && !/[.!?。！？]$/u.test(text)) {
     const end = Array.from(text.matchAll(/[.!?。！？](?=\s|$)/gu)).at(-1);

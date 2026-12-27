@@ -2,11 +2,12 @@ import { type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, use
 import {
   experimental_useConversationOutline, experimental_useThread, useBbNavigate, useComposer, useRpc,
 } from "@get-bb/plugin-sdk/app";
+import { useTouchLayout } from "@/hooks/use-touch-layout";
 import { ownsDraft, type DraftOwner } from "@/lib/composer-action";
 import { workSoFar } from "@/lib/device-toggle";
 import type { rpcContract } from "@/lib/rpc";
-import { conciseUpdate, summaryText, workPoints, type WorkPoint } from "@/lib/work-so-far";
-import { useTaskPlan } from "./chat-tasks";
+import { summaryText, workPoints, type WorkPoint } from "@/lib/work-so-far";
+import { WorkStep } from "./work-step";
 import { useDeviceToggle } from "./device-settings";
 import { Icon, Sparkles } from "./ui/icon";
 
@@ -14,6 +15,9 @@ import { Icon, Sparkles } from "./ui/icon";
 // inside a message editor. Don't read or render a recap there.
 export function WorkSoFar() {
   const composer = useComposer();
+  // On phones the visit header and Recent activity share the catch-up view.
+  // Unmount the reader too so a hidden card cannot keep fetching recaps.
+  const touch = useTouchLayout();
   const enabled = useDeviceToggle(workSoFar);
   const marker = useRef<HTMLSpanElement>(null);
   const [pane, setPane] = useState(false);
@@ -21,8 +25,9 @@ export function WorkSoFar() {
   const threadId = scope.kind === "thread" ? scope.threadId : null;
   useLayoutEffect(() => {
     setPane(!!marker.current && !marker.current.closest("[data-inline-message-editor-frame]"));
-  }, [enabled, key, threadId]);
+  }, [enabled, key, threadId, touch]);
   if (!enabled || scope.kind !== "thread") return null;
+  if (touch) return composer.isRunning ? <span hidden aria-hidden="true" data-sp-composer-glow="working" /> : null;
   return <>
     <span ref={marker} hidden aria-hidden="true" />
     {pane && <BoundSummary key={JSON.stringify([key,scope.threadId,scope.projectId,scope.environmentId])}
@@ -38,20 +43,6 @@ function BoundSummary({ owner }: {owner: DraftOwner}) {
       thread.visibility !== "visible" || thread.archivedAt !== null || thread.deletedAt !== null) return null;
   const busy = composer.isRunning || ["starting","active","stopping"].includes(thread.status);
   return <Summary owner={owner} busy={busy} failed={thread.status === "error"} attention={thread.latestAttentionAt} />;
-}
-
-function PlanLine({ owner }: { owner: DraftOwner }) {
-  // Mount this reader only for a visible, expanded, running turn.
-  const { root, plan } = useTaskPlan<HTMLDivElement>(owner, true, 0, 15_000);
-  const step = typeof plan === "object" && plan.live
-    ? plan.steps.find(s => s.status === "active" || s.status === "blocked") : undefined;
-  const line = step && conciseUpdate(step.text);
-  return <div ref={root} className="sp-progress-step">
-    {line && typeof plan === "object" && <>
-      <small>{step?.status === "blocked" ? "Blocked" : "In progress"} · {plan.completed} of {plan.total} done</small>
-      <span>{line}</span>
-    </>}
-  </div>;
 }
 
 function Summary({owner,busy,failed,attention}: {
@@ -116,7 +107,7 @@ function Summary({owner,busy,failed,attention}: {
   const preview = summary || (failed ? "The last run stopped with an error."
     : current?.unavailable ? "The latest reply has no text preview."
     : requestSeq ? "Waiting for a reply to the latest request." : "Waiting for the first update.");
-  return <div className="sp-work-so-far" data-running={busy || undefined} onKeyDown={event => {
+  return <div className="sp-work-so-far" data-sp-composer-glow={busy ? "working" : undefined} data-running={busy || undefined} onKeyDown={event => {
     if (open && event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -139,7 +130,7 @@ function Summary({owner,busy,failed,attention}: {
         {earlier.length > 0 && <p className="sp-work-earlier">
           <strong>Earlier</strong> · {earlier.map(item => item.text).join(" · ")}
         </p>}
-        {busy && <PlanLine owner={owner} />}
+        {busy && <WorkStep threadId={threadId} projectId={projectId} />}
       </Details>
     </div>}
   </div>;

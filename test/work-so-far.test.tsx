@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
+import { touchQuery } from "../hooks/use-touch-layout";
 import { workSoFar } from "../lib/device-toggle";
 import { conciseUpdate, workPoints } from "../lib/work-so-far";
 import { NOW, thread } from "./fixtures";
@@ -27,6 +28,7 @@ const saved = {...target,summary:"The form is ready to test.",generatedAt:NOW};
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
   localStorage.clear();
   window.dispatchEvent(new StorageEvent("storage",{key:null}));
@@ -73,6 +75,42 @@ async function mount({id=target.threadId,active=false,foreign=false,recap=async(
 const wait = (ms=0) => act(async()=>{await vi.advanceTimersByTimeAsync(ms);});
 const toggle = () => screen.getByRole("button",{name:/Work so far/});
 const sources = () => screen.getByRole("button",{name:/Source messages/});
+it("leaves phone drafts free of recap UI and reads, including across folds", async () => {
+  vi.useFakeTimers();
+  let phone = true;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return query === touchQuery && phone; },
+    addEventListener(_: string, f: () => void) { if (query === touchQuery) listeners.add(f); },
+    removeEventListener(_: string, f: () => void) { listeners.delete(f); },
+  }));
+  function resize(next: boolean) {
+    act(() => { phone = next; for (const notify of [...listeners]) notify(); });
+  }
+  const {view,read,plan,timeline} = await mount();
+  await wait(1000);
+  expect(view.container.childElementCount).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+  resize(false);
+  expect(toggle().textContent).toContain("Keyboard checks passed");
+  // Shrink before the desktop read starts. Its timer must be cancelled.
+  resize(true);
+  await wait(1000);
+  expect(view.container.childElementCount).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+  resize(false);
+  fireEvent.click(toggle());
+  await wait();
+  expect(screen.getByText(saved.summary)).toBeTruthy();
+  resize(true);
+  resize(false);
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(plan).not.toHaveBeenCalled();
+  expect(timeline).not.toHaveBeenCalled();
+  expect(view.composer.text).toBe("Unsent");
+  expect(view.composer.submits).toHaveLength(0);
+});
 it("starts compact, expands to a current saved recap, links back and leaves the draft intact",async()=>{
   vi.useFakeTimers();
   const {view,read,plan,timeline}=await mount();
