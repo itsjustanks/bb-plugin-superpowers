@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Drag a chat’s avatar over a new parent and move right. A preview shows the new tree before **Move chat** applies it. Use a long press on phones or Space and the arrow keys on a keyboard. Vertical drags between pins still reorder.
+- Browse **Artifacts** as tiles or a list. **Storage** shows the latest available BB size reports and lets you pin a file by reference. **Handoff** in a chat prepares a short, copyable summary on demand.
+- Phones use **Since your last visit** and **Recent activity** for catch-up. Desktop keeps **Work so far**. A soft outline highlights the active composer.
+- Pinned bots with rules and visual replies enabled can ask for task preferences in a short, skippable form.
+- **Replace** starts checked for verified provider switches on new setups. An explicit off setting still wins.
+
 ## 0.24.1
 
 - Read **Work so far** in a compact card above the composer. Expand it for the summary and live step. **Source messages** opens the original request and reply links separately.

@@ -20,7 +20,7 @@ Open **Settings → Plugins → Superpowers → Sidebar setup**. Select **Open A
 
 For the layout in the [screenshots](../README.md), return to **Settings → Plugins → Superpowers**.
 
-- Leave **Fold sub-agents into their parent chat** on. Turn on **Expandable sub-agents** to see the arrow beside a parent.
+- Leave **Fold sub-agents into their parent chat** and **Expandable sub-agents** on to see the arrow beside a parent.
 - Turn on **Main chats**, **Child chat providers** and **Search button**. Leave **Child thread bar** on for the controls in the conversation header.
 - Under **This device**, turn on **Compact desktop navigation** and **Chat tools in desktop composer** if you want the desktop shortcuts.
 
@@ -34,11 +34,11 @@ Start in **All** for the whole tree. An attention row beneath a parent opens the
 
 The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. The optional count can therefore change as a suggestion finishes or a draft is cleared.
 
-If work changed while you were away, open **Since your last visit**. The recent activity view checks the latest messages and any saved BB Recap on demand. Follow the links to a reply, file or child chat for details. The view can miss work outside the recent history. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
+If work changed while you were away, open **Since your last visit**. See what finished, the current step if available and which children need a decision. Follow the links to a reply, file or child chat. An older saved summary appears separately under **Earlier recap**. This view checks recent messages on demand and may miss older work. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
 
 ## Work so far
 
-Above the composer, **Work so far** shows up to two lines of the latest summary. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible.
+On desktop, **Work so far** shows up to two lines of the latest summary above the composer. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible. On compact touch screens the card stays off. Use **Since your last visit** or **Recent activity** instead. A subtle outline around the composer takes no extra space.
 
 - **After a reply**, a current saved [Recap](https://getbb.app/marketplace/bb-recap) takes priority. Set Recap’s display mode to **On demand** if you see two banners.
 - **Without a current recap**, Superpowers uses the agent’s words from message previews already loaded in this pane. It keeps up to three distinct updates, skips link galleries and short acknowledgements, and labels older work **Earlier**. The previews may omit parts of a long answer or chat.
@@ -46,7 +46,7 @@ Above the composer, **Work so far** shows up to two lines of the latest summary.
 
 Superpowers never requests a new recap, loads the full transcript or inserts the summary into a model prompt. It leaves the draft untouched.
 
-Turn it off in **Settings → Plugins → Superpowers → This device → Chat tools → Work so far above the composer**. **Since your last visit** is a separate on-demand view.
+Turn it off in **Settings → Plugins → Superpowers → This device → Chat tools → Work so far above the desktop composer**. **Since your last visit** is a separate on-demand view.
 
 <a id="artefacts"></a>
 
@@ -62,9 +62,19 @@ Thread Pages creates pages for top-level chats with a workspace. Child chats, fo
 
 ### Across chats
 
-Open **Artifacts** from BB’s main menu or choose **All artifacts** in a chat tab. Use **Pages** or **Pinned** to narrow results. Filter by project or search for a title, filename or chat. Use **Archived chats** to browse retained outputs separately. Hidden chats are excluded. Viewing the index never resumes a chat. Files already removed by BB retention cannot be recovered here.
+Open **Artifacts** from BB’s main menu or choose **All artifacts** in a chat tab. Switch between tiles and a list. Use **Pinned**, **Pages**, **Files** or **Messages** to narrow results. Filter by project or search for a title, filename or chat. Use **Archived chats** to browse retained outputs separately. Hidden chats are excluded. Viewing the index never resumes a chat. Files already removed by BB retention cannot be recovered here.
 
 The index reads pin metadata in batches. It checks storage names for 16 chats at first, with at most two concurrent lookups. **Check more chats** brings in the next batch. Search by chat name to prioritise one you know. Open **Refresh** after a manual edit, a connection change or enabling Thread Pages. The index also rechecks a chat when BB reports a new answer. A partial result can mean an offline machine or a file list that hit the limit of 80 HTML matches.
+
+### Storage and handoffs
+
+**Library** shows the outputs you chose to keep close. **Storage** shows the space used by a whole chat, including scratch work. The owner sees BB’s cached measurements for up to 20 of the largest chats per machine. **Unmeasured** means there is no matching reading. Opening Storage never starts a disk scan. If the report is missing, check BB’s **Storage & Retention** plugin.
+
+1. Open one chat in **Storage** and select **Review files**. BB lists up to 120 file paths at a time. Search for a specific name to narrow the sample. Superpowers groups likely outputs by filename and hides other working files behind a disclosure. Review the contents in BB before deciding what to keep.
+2. **Pin** adds a reference to the library. Save important originals outside temporary storage. Check **What happens on archive?** before archiving. BB’s retention policy can remove original files even if they are pinned.
+3. Select **Prepare handoff** in the central Storage list or open **+ → Artifacts → Handoff** inside a chat. The note uses up to eight recent timeline segments and can include a running step or a current saved recap. Archived chats use only retained messages. Check any unfinished work and the source links before copying the note. It stays out of your draft and model context until you choose to use it.
+
+Context compaction shortens what goes to a model. It leaves files on disk. **Draft a storage review** adds a read-only request to the current composer for you to edit or send. Superpowers never archives the chat, changes retention or deletes files through this view.
 
 ### Where pages live
 
@@ -156,7 +166,11 @@ The hint uses English phrases and word overlap. After 800 ms it compares a singl
 
 Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
 
-In **All**, drag a regular pinned chat by its avatar onto another pin. Hold briefly on a touch screen. With the chat focused, press Space, use the arrow keys and press Space again. Escape cancels. Close search first. Pin dragging stays out of **Needs you**, **Activity** and the archive.
+Start in **All** with search closed. Hover a chat to reveal the grip in place of the avatar. On a phone, hold the avatar briefly before dragging. You can still scroll normally from the title.
+
+- **Reorder pins.** Drag straight up or down between two pinned chats. On the keyboard, focus a row, press Space, move with ↑ or ↓ and press Space again.
+- **Move under another chat.** Drag over a top-level chat and move right until you see both titles indented together. If either chat is unpinned, hovering the destination already shows the nesting preview. On the keyboard, lift with Space, move with ↑ or ↓, press → and drop with Space. Press ← to return to sorting between pins or Escape to cancel.
+- **Review the move.** Check the chat names and projects before choosing **Move chat**. Its children move with it. Each chat keeps its history and workspace. Thread Pages needs a top-level chat to serve active pages. BB can notify the new parent and start a turn. **Undo** can restore the original relationship while both chats are unchanged. It cannot recall a notification. Bots, grouped provider sessions, forks and plugin-managed chats are excluded from nesting.
 
 - **A–Z** keeps the positions you choose. Other pins fill the gaps alphabetically as you add and rename chats. In the moved chat’s menu, choose **Return to A–Z** to release its position. Unpinning and pinning it again also starts fresh.
 - **Manual** uses BB’s own pinned order. The two orders are independent. Change the mode in **View options → Pinned chats** or with **Alphabetical pins** in plugin settings.
@@ -257,6 +271,8 @@ Open **Schedules** to check BB Automations for up to 24 agent schedules targetin
 **Focus mode** adapts the MIT-licensed *I Have ADHD* skill. It leads with the outcome, groups instructions into short steps and ends with one next action when needed. Ask for a full explanation or normal mode at any time. You don’t need to install a second skill.
 
 **Visual replies** asks for an inline card when a comparison, decision or screenshot is easier to understand visually. [Set up Generative UI](#visual-shortcuts) to render cards in chat. Bot settings only show the companion’s status. For searchable lists and supported server views, Superpowers can also render [interactive MCP results](mcp-apps.md) on its own.
+
+With **Use bot rules** and **Visual replies** enabled, a pinned bot can ask for missing preferences in a native **Task preferences** form. Choose one option per question and select **Send answers**, or choose **Skip**. The form covers scope, priority, audience and format. It expires after ten minutes and cannot grant permission to take an action. It needs a provider that can use BB tools.
 
 <a id="what-enters-the-assistants-context"></a>
 
@@ -495,13 +511,13 @@ Changing models under one provider keeps the chat. Changing providers starts a n
 
 In this example, *Checkout review* is pinned in Claude Code. The new Codex thread is called *Checkout review · final pass*.
 
-1. **Group only** is the default. Open **Sessions** to visit either history. The shared row reflects the group’s pin. Both underlying BB chats keep their names and pins.
+1. **Group only** keeps both names. Open **Sessions** to visit either history. The shared row reflects the group’s pin. Both underlying BB chats keep their names and pins.
 2. **Sessions → Replace** previews the changes. If you confirm, the Codex thread becomes *Checkout review* at the original pin position. The earlier thread becomes *Checkout review · Claude Code* and loses its pin. If the earlier thread was unpinned, the new one will also be unpinned. Alphabetical pins still follow title order.
 3. **Show separately** splits the row again. You can regroup it later. To reverse a previous rename or pin change, edit the affected chat in BB.
 
-### Make Replace the default
+### Choose the default
 
-Enable **Settings → Plugins → Superpowers → Replace on provider switch**. Clear the checkbox above the composer to group just the next switch without moving pins or changing names. BB may generate a title during handoff. Replace can still give the new thread the earlier title. If the names or pins change while you review, reopen **Sessions** for an updated preview.
+Superpowers now defaults to **Replace**. To keep both titles, turn off **Settings → Plugins → Superpowers → Replace on provider switch**. An explicitly saved preference still wins. Clear the checkbox above the composer to group just the next switch without moving pins or changing names. BB may generate a title during handoff. Replace can still give the new thread the earlier title. If the names or pins change while you review, reopen **Sessions** for an updated preview.
 
 ### Why two sessions might stay separate
 

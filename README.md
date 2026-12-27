@@ -43,7 +43,9 @@ Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread l
 
 **In one chat**, choose **+ → Artifacts**. A tab opens beside the conversation. Pick a page to use it, a pinned file to preview it, or a saved reply to jump to the original message.
 
-**Across chats**, open **Artifacts** in BB’s main menu. Search by name, choose a project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
+**Across chats**, open **Artifacts** in BB’s main menu. Choose tiles or a list, search by name, filter by project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
+
+**Before you archive**, check **Storage** for the latest sizes BB recorded. Review a chat’s filenames and pin a final file by reference. Pins depend on the original, so save important work somewhere durable. In a chat’s Artifacts tab, **Handoff** prepares a short summary with links to the source messages. [Storage and handoffs](docs/guide.md#storage-and-handoffs)
 
 **For a new page**, enable [Thread Pages](https://getbb.app/marketplace/thread-pages), then choose **Draft a page request** in a top-level workspace chat. Add what you need and review the draft before you send. Try this request.
 
@@ -55,7 +57,7 @@ The dashboard stays in the chat’s storage. A future edit can update the same p
 
 [![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 
-Read **Work so far** above the composer. Expand the card for the full summary and the current plan step. Select **Source messages** to check the original request or reply.
+On desktop, read **Work so far** above the composer. Expand the card for the full summary and the current plan step. Select **Source messages** to check the original request or reply. On phones, open **Since your last visit** at the top or **Recent activity** in Chat tools. This leaves the space above the keyboard for your draft.
 
 The card uses a current saved [Recap](https://getbb.app/marketplace/bb-recap) when available. Otherwise it draws on the agent’s recent replies already loaded in the chat. It never starts another model call.
 
@@ -175,8 +177,8 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 
 | Your choice | What happens |
 | --- | --- |
-| **Group only** · default | The newest chat opens from the shared row. Both BB titles and pins stay as they were. |
-| **Replace** | Preview the change, then give the new chat the previous title and pin position. The earlier chat gets a provider label and loses its pin. |
+| **Group only** | The newest chat opens from the shared row. Both BB titles and pins stay as they were. |
+| **Replace** · default | A verified switch keeps the earlier title and pin position. Clear the checkbox before sending to group only. The earlier chat gets a provider label and loses its pin. |
 | **Show separately** | Split the row again. Any title or pin changes you made stay in BB. |
 
 [See a handoff and configure Replace](docs/guide.md#provider-switches)
@@ -187,7 +189,9 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 
 **Send work to a child.** Write in an existing chat. Open the arrow beside **Send**, or hold **Send** in a compact touch layout. Choose **Send as new subthread**. The child uses the selected model and reports back here. BB reuses the workspace for machine-based providers and passes a workspace hint to server-based providers. **Open** takes you to the new chat.
 
-**Move a child out.** Expand a parent in the Superpowers sidebar, hold a child row and drag to **Move to top level**. Release inside the target to keep the chat and its history as a separate conversation. **Undo** restores its parent.
+**Move a chat under another.** In **All**, hold its avatar, drag over the new parent and slide right. On desktop, hover for the grip. Check the indented preview, then choose **Move chat**. BB can notify the new parent and start a turn. A straight drag between pins still sorts them.
+
+**Move a child out.** Expand its parent and drag the six dots beside the child to **Move to top level**. **Undo** restores the old relationship when it’s still safe. [Keyboard controls and eligibility](docs/guide.md#folders-and-pins)
 
 Tap the header count to switch children. Choose **Adaptive**, **Comfortable** or **Compact** under **This device**. Adjust **UI Scale** in BB to resize text across the app, including the sidebar. The desktop composer shortcut stays optional and double-click still renames a title. [Phone, desktop and split views](docs/guide.md#screen-layouts)
 

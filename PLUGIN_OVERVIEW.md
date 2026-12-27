@@ -5,12 +5,12 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 ## Start in BB
 
 1. In **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**.
-2. Read **Work so far** above the composer. Expand for the summary and current step. Open **Source messages** to check an original reply.
-3. Choose **+ → Artifacts** to open that chat’s pages and pinned outputs in a tab. Open **Artifacts** from BB’s menu to search by chat or project, including an optional archive view.
+2. Read **Work so far** on desktop or **Since your last visit** on your phone. Check the current step and jump to the original reply.
+3. Choose **+ → Artifacts** for a chat’s pages, pins and a copyable handoff. Open **Artifacts** from BB’s menu to search across projects or check the last sizes BB recorded under **Storage**.
 
 ## Keep work organised
 
-Drag a regular pin into place while the rest stay alphabetical. Give a side task its own context with **Send as subthread**. With **Expandable sub-agents** on, expand a parent and drag a child to **Move to top level**.
+Drag a pin into place while the rest stay alphabetical. To nest a chat, drag its avatar right over a parent and review the new tree. On phones, hold the avatar first. Expand a parent and drag a child to **Move to top level** to give it its own row.
 
 ## Choose your companions
 
