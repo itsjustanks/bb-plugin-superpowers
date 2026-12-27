@@ -56,7 +56,7 @@ it("recommends Generative UI only when absent and sends the user to BB to manage
 
 it("reports BB choices separately, never claims Automatic and opens Appearance only on demand", async () => {
   const list = vi.fn(async () => saved("chat-sidebar/chats", "__automatic__"));
-  const { view, set, reset } = await setup(list);
+  const { view, set, reset } = await setup(list, { expandChildren: false });
   expect(await screen.findByText("Chat Sidebar")).toBeTruthy();
   expect(screen.getByText("Automatic")).toBeTruthy();
   expect(screen.queryByText("Superpowers")).toBeNull();
@@ -70,6 +70,15 @@ it("reports BB choices separately, never claims Automatic and opens Appearance o
   expect(screen.getByText("Expandable sub-agents")).toBeTruthy();
   expect(screen.queryByText("Fold sub-agents into their parent chat")).toBeNull();
   expect(list).toHaveBeenCalledTimes(2);
+  expect(set).not.toHaveBeenCalled();
+  expect(reset).not.toHaveBeenCalled();
+});
+
+it("leaves a fresh sidebar ready to open subthreads without a setup reminder", async () => {
+  const { set, reset } = await setup(async () => saved("superpowers/chats", "superpowers/adaptive"));
+  expect(await screen.findByText(/Both choices/)).toBeTruthy();
+  expect(screen.queryByText("Expandable sub-agents")).toBeNull();
+  expect(screen.queryByText("Fold sub-agents into their parent chat")).toBeNull();
   expect(set).not.toHaveBeenCalled();
   expect(reset).not.toHaveBeenCalled();
 });

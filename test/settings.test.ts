@@ -4,6 +4,7 @@ import { parseSettings } from "../lib/settings";
 
 describe("parseSettings", () => {
   it("maps stored option labels to ids and defends against junk", () => {
+    expect(parseSettings({expandChildren:false}).expandChildren).toBe(false);
     expect(parseSettings(undefined)).toEqual({
       assistantThreadId: "",
       groupProviderSwitches: true,
@@ -22,7 +23,7 @@ describe("parseSettings", () => {
       sectionFolders: true,
       archiveFolder: true,
       foldChildren: true,
-      expandChildren: false,
+      expandChildren: true,
       hideQuietAfterDays: 0,
     });
     expect(
@@ -48,7 +49,7 @@ describe("parseSettings", () => {
       language: "auto",
       hideQuietAfterDays: 0,
       foldChildren: true,
-      expandChildren: false,
+      expandChildren: true,
     });
   });
 });

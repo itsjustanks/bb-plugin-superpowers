@@ -656,7 +656,7 @@
 }
 
 /* The title keeps BB's split drag. Only the grip takes the pointer right away. */
-.sp-child-grip, .sp-pin-grip, .sp-bot-grip {
+.sp-child-grip, .sp-row-grip, .sp-bot-grip {
   display: inline-flex; align-items: center; justify-content: center;
   flex: none; width: 26px; min-height: 28px; border-radius: .45rem;
   color: var(--muted-foreground); cursor: grab; user-select: none;
@@ -668,10 +668,10 @@
   position: relative;
   background: var(--sidebar);
 }
-.sp-child-grip svg, .sp-pin-grip > svg, .sp-bot-grip svg {
+.sp-child-grip svg, .sp-row-grip > svg, .sp-bot-grip svg {
   width: clamp(12px, .875rem, 18px); flex: none;
 }
-.sp-child-grip:active, .sp-pin-grip:active, .sp-bot-grip:active { cursor: grabbing; }
+.sp-child-grip:active, .sp-row-grip:active, .sp-bot-grip:active { cursor: grabbing; }
 .sp-child-grip:is(:hover, :focus-visible, :active), .sp-bot-grip:is(:hover,:focus-visible) {
   background: var(--sidebar-accent); color: var(--sidebar-foreground);
 }
@@ -683,18 +683,64 @@
 }
 .superpowers[data-phone] .sp-child-grip { margin-inline-start: -18px; }
 .superpowers[data-phone] .sp-child-grip { width: 36px; min-height: 44px; }
-/* Reuse the avatar's footprint. The text remains available for BB split drag. */
-.sp-pin-grip { position: relative; width: auto; min-height: 0; align-self: stretch; }
-.sp-pin-grip > svg {
-  position: absolute; inset-inline-start: -.6rem; width: .55rem;
-  opacity: .65; pointer-events: none;
+/* The avatar keeps its dimensions when it becomes the handle. */
+.sp-row-grip { position:relative; width:auto; min-height:0; align-self:stretch; }
+.sp-row-grip > svg { position:absolute; width:1rem; height:1.25rem; opacity:0; pointer-events:none; }
+/* Include the row's existing inset and gap in a touch hold. The avatar
+   stays centred and the title still gets BB's normal scroll/split gesture. */
+@media (pointer:coarse) {
+  .sp-roomy .sp-row-grip {
+    padding-inline:var(--sp-row-inset) min(9px,var(--sp-avatar-gap));
+    margin-inline:calc(-1 * var(--sp-row-inset)) max(-9px,calc(-1 * var(--sp-avatar-gap)));
+    margin-block:calc(-1 * var(--sp-row-padding));
+  }
+  .sp-compact .sp-row-grip {
+    padding-inline:min(.5rem,8px);
+    margin-inline:max(-.5rem,-8px);
+  }
 }
-.superpowers [data-sp-placed] .sp-pin { fill: currentColor; }
-@media (hover: hover) and (pointer: fine) {
-  .sp-pin-grip > svg { opacity: 0; }
-  [data-chat-anchor]:is(:hover,:focus-visible) .sp-pin-grip > svg { opacity: .8; }
+.superpowers [data-sp-placed] .sp-pin { fill:currentColor; }
+@media (hover:hover) and (pointer:fine) {
+  [data-chat-anchor]:is(:hover,:focus-visible) .sp-row-grip > svg { opacity:1; }
+  [data-chat-anchor]:is(:hover,:focus-visible) .sp-row-grip [data-sp-avatar] { visibility:hidden; }
 }
-.sp-pin-grip:is(:hover,:active) > svg { color: var(--sidebar-foreground); opacity: 1; }
+[data-row-lifted] .sp-row-grip > svg { opacity:1; }
+[data-row-lifted] .sp-row-grip [data-sp-avatar] { visibility:hidden; }
+/* Leave the lifted row in its original slot during a nesting preview.
+   A translucent drag ghost over the proposed parent obscures both titles. */
+.superpowers [data-nest-source] {
+  transform:none !important; opacity:.42 !important; box-shadow:none; transition:none !important;
+}
+.sp-nest-tag {
+  position:absolute; inset:0; z-index:20; display:grid; grid-template-columns:minmax(0,1fr);
+  align-content:center; gap:.0625rem; padding-inline:.875rem; font-size:.8125rem; font-weight:575;
+  line-height:1.25; border-radius:.625rem; pointer-events:none; overflow:hidden;
+  --nest-ink:color-mix(in srgb,#169e8a 68%,var(--sidebar-foreground));
+  background:color-mix(in srgb,var(--nest-ink) 11%,var(--sidebar));
+  box-shadow:inset 0 0 0 1.5px var(--nest-ink);
+}
+.sp-nest-tag bdi { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.sp-nest-tag > span:last-child { display:flex; align-items:center; min-width:0; gap:.5rem; padding-inline-start:.375rem; }
+.sp-nest-tag svg { width:1rem; height:1rem; flex:none; color:var(--nest-ink); }
+.sp-nest-tag[data-compact] { display:flex; align-items:center; padding-inline:.5rem; }
+.sp-nest-tag[data-compact] > bdi { max-width:50%; }
+@media(forced-colors:active) { .sp-nest-tag {border:2px solid Highlight; background:Canvas; color:CanvasText;} }
+.sp-nest-tree { display:grid; gap:.75rem; padding:.875rem; background:var(--muted); border-radius:.875rem; }
+.sp-nest-tree > div { display:grid; position:relative; overflow-wrap:anywhere; gap:.15rem; }
+.sp-nest-tree strong { font-size:.875rem; font-weight:550; }
+.sp-nest-tree small { color:var(--muted-foreground); }
+/* Show the parent relationship inside the existing indent. A deep subtree
+   costs no additional title width and the grip keeps a straight touch lane. */
+.sp-child-row .sp-child[data-chat-depth]:not([data-chat-depth="1"]) { position:relative; }
+.sp-child-row .sp-child[data-chat-depth]:not([data-chat-depth="1"])::before {
+  content:""; position:absolute; pointer-events:none;
+  left:calc(var(--sp-branch-inset) - 11px); width:7px; top:10%; height:40%;
+  border:solid color-mix(in srgb,var(--sidebar-foreground) 36%,transparent);
+  border-width:0 0 1px 1px; border-bottom-left-radius:4px;
+}
+.sp-nest-tree > :last-child { padding-inline-start:1.75rem; }
+.sp-nest-tree > :last-child::before { content:""; position:absolute; top:-.5rem; inset-inline-start:.4rem;
+  width:.9rem; height:1.2rem; border:solid var(--muted-foreground); border-width:0 0 1px 1px; border-radius:0 0 0 .4rem; }
 .sp-pin-order {
   display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .625rem;
   color: var(--sidebar-foreground); margin: 0 .375rem; padding: .4rem .5rem .6rem;

@@ -153,7 +153,8 @@ function ChildRow({
           },
         ];
   const attention = laneOf(thread) === "attention";
-  const indent = { paddingLeft: `${(Math.min(node.depth, MAX_INDENT) - 1) * 12 + 6}px` };
+  const paddingLeft = `${(Math.min(node.depth, MAX_INDENT) - 1) * 12 + 6}px`;
+  const indent = { paddingLeft, "--sp-branch-inset": paddingLeft };
   if (renaming) {
     return (
       <div style={indent} className="flex h-6 items-center rounded-md bg-sidebar-accent pr-1">

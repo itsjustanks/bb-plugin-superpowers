@@ -260,6 +260,8 @@ export function ChatRow({
   showProject,
   showHost,
   sortable,
+  nestTarget,
+  nestSource,
   snippet,
   parentTitle,
   aliasMatch,
@@ -281,7 +283,9 @@ export function ChatRow({
   showProject: boolean;
   /** True when several machines run threads, so the machine name tells something. */
   showHost: boolean;
-  /** Pinned rows only: dragging reorders the pins (see `hooks/use-sortable.ts`). */
+  /** Only a top-level row can be the destination of an indented drag. */
+  nestTarget?: string;
+  nestSource?: boolean;
   sortable: SortableBindings | null;
   /** While searching: the message the chat was found by, when its title was not. */
   snippet?: MessageMatch;
@@ -368,6 +372,9 @@ export function ChatRow({
       ref={bindItem}
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       data-chat-row={thread.id}
+      data-nest-target={nestTarget !== undefined || undefined}
+      data-nest-source={nestSource || undefined}
+      data-row-lifted={sortable?.isDragging || undefined}
       data-sp-placed={!!onResetPin || undefined}
       data-sp-pinned={thread.isPinned || undefined}
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
@@ -395,6 +402,7 @@ export function ChatRow({
             {...sortable?.handleProps}
             onMouseDown={undefined}
             onTouchStart={undefined}
+            aria-description={sortable ? t("nest.hint") : undefined}
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
             title={assistant ? assistant.profile.name || thread.displayTitle : undefined}
@@ -407,7 +415,7 @@ export function ChatRow({
             draggable={false}
             onClick={onClick}
             onPointerDown={event => {
-              if (!(event.target as Element).closest(".sp-pin-grip")) splitProps.onPointerDown?.(event);
+              if (!(event.target as Element).closest(".sp-row-grip")) splitProps.onPointerDown?.(event);
             }}
             onDoubleClick={(event) => {
               event.preventDefault();
@@ -422,7 +430,7 @@ export function ChatRow({
             )}
           >
             {sortable ? (
-              <span className="sp-pin-grip" title={t("order.hint")}
+              <span className={cn("sp-row-grip", thread.isPinned && "sp-pin-grip")} title={t("nest.hint")}
                 onMouseDown={sortable.handleProps.onMouseDown} onTouchStart={sortable.handleProps.onTouchStart}>
                 {portrait}<Grip />
               </span>
@@ -506,12 +514,20 @@ export function ChatRow({
         onClick={e => assistant.edit(e.currentTarget)}>
         <Icon name="Settings" className="size-4" />
       </button>}
+      {nestTarget !== undefined && <span className="sp-nest-tag" data-compact={compact || undefined} role="status">
+        <span className="sr-only">{t("nest.drop")}</span>
+        <bdi>{thread.displayTitle}</bdi>
+        <span><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+          strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5">
+          <path d="M3 2v5a3 3 0 0 0 3 3h7M10 7l3 3-3 3"/>
+        </svg><bdi>{nestTarget}</bdi></span>
+      </span>}
       {renaming || assistant ? null : <RowQuickActions thread={thread} onRename={rename} />}
     </li>
   );
 }
 
-/** A pinned row: the same row, sortable among the pins. */
+/** Keep the same anchor for opening, renaming, keyboard dragging and split view. */
 export function SortableChatRow(props: Omit<Parameters<typeof ChatRow>[0], "sortable">) {
   const sortable = useSortableItem(props.row.thread.id);
   return <ChatRow {...props} sortable={sortable} />;

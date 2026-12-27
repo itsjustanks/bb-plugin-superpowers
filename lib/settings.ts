@@ -58,7 +58,7 @@ export const SETTINGS = {
     type: "boolean",
     label: "Replace on provider switch",
     description: "Default to Replace when switching providers in a chat. Move the name and pin to the new thread and label the earlier one by provider. Requires grouped sessions and folded sub-agents.",
-    default: false,
+    default: true,
   },
   childArchiveBar: {
     type: "boolean",
@@ -170,8 +170,8 @@ export const SETTINGS = {
     type: "boolean",
     label: "Expandable sub-agents",
     description:
-      "With sub-agents folded: a chat that has them gets an arrow that opens them as small rows under it, nested the way they were started.",
-    default: false,
+      "Show an arrow to open children under a folded chat. Drag an avatar right over another chat to nest it, or hold the avatar first on touch screens.",
+    default: true,
   },
   hideQuietAfterDays: {
     type: "number",

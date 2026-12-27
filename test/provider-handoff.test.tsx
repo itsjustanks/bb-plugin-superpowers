@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
+import { SETTINGS } from "../lib/settings";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderHandoff } from "../components/provider-handoff";
 import { thread } from "./fixtures";
 
 const source = thread("thr_start", { title: "Review" });
-const latest = thread("thr_finish", { providerId: "codex" });
+const latest = thread("thr_finish", { providerId: "codex", title: "First generated name" });
 const link = { from: source.id, to: latest.id, separate: false };
 const marker = "Continue from @thread:" + source.id;
 const header = {
@@ -68,6 +69,14 @@ const accepted = [
 ];
 
 describe("BB provider picker", () => {
+  it("defaults a verified switch to keeping the previous title and pin, even on a named arrival", async () => {
+    settings.replaceProviderSwitches = SETTINGS.replaceProviderSwitches.default;
+    const flow = mount();
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+    flow.sending();
+    flow.arrive();
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith(...accepted));
+  });
   it.each([true, false])(
     "joins a real send to a fresh matching arrival (cleared first %s)",
     async (cleared) => {

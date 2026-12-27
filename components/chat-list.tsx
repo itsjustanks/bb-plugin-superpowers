@@ -26,7 +26,7 @@ import {
 } from "@get-bb/plugin-sdk/app";
 
 import { DndContext } from "@dnd-kit/core";
-import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext } from "@dnd-kit/sortable";
 
 import { useSuggestedReplies } from "@/hooks/use-suggested-replies";
 import { useMessageSearch } from "@/hooks/use-message-search";
@@ -35,7 +35,7 @@ import { usePaging } from "@/hooks/use-paging";
 import { usePinnedOrder } from "@/hooks/use-pinned-order";
 import { useChatTree } from "@/hooks/use-chat-tree";
 import { useScrollArea } from "@/hooks/use-scroll-area";
-import { useReorderDnd } from "@/hooks/use-sortable";
+import { useThreadDrag } from "@/hooks/use-thread-drag";
 import {
   buildChats,
   buildFolders,
@@ -288,8 +288,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     if (next === "all") setFolder("all");
   };
 
-  const [draggingPin, setDraggingPin] = useState(false);
-
   const needle = query.trim().toLocaleLowerCase();
   const messageSearch = useMessageSearch(query);
   // Match the saved session first. A provider continuation shares one shortcut
@@ -381,17 +379,20 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const grouped = settings.projects === "headers" && !archiveMode && needle === "";
   const showProject = needle !== "" || !activeFolder.startsWith("project:") && !grouped;
   const showHost = (hosts?.length ?? 0) > 1;
-  const pinDragAllowed = !archiveMode && !subView && needle === "";
-
-  const pinnedIds = useMemo(
-    () => (pinDragAllowed ? visible.filter((chat) => chat.thread.isPinned).map((chat) => chat.thread.id) : []),
-    [pinDragAllowed, visible],
-  );
-
-  const pinDnd = useReorderDnd({ axis: "vertical", requireRow: true, hasHandles: pinnedIds.length > 0, onMove: (id, target, place) => {
-    if (pinnedIds.includes(id) && pinnedIds.includes(target)) movePin(id, target, place);
-  } });
-  const expandable = !search && settings.foldChildren && settings.expandChildren;
+  // Nesting changes the native tree. A presentation preference only changes
+  // the way it is drawn. Reveal the destination after an explicit move even
+  // when the user normally keeps child disclosures out of the list.
+  const [recentParent, setRecentParent] = useState<string>();
+  const drag = useThreadDrag({
+    rows:visible, bots:assistants, list:listRef, order:movePin,
+    enabled:status === "ready" && !archiveMode && !subView && !needle,
+    tree:!search,
+    reveal:(id)=>{
+      if (!settings.foldChildren) return;
+      setRecentParent(id);
+      if (!expanded.has(id)) toggleChat(id);
+    },
+  });
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
     const shortcut = assistants.get(id);
@@ -402,7 +403,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     const role = roster.get(id);
     const edit = (trigger: HTMLElement) => setEditor({ id, trigger,
       shortcut: shortcut?.shortcut ?? "" });
-    const hasChildren = expandable && chat.children.length > 0;
+    const hasChildren = !search && settings.foldChildren &&
+      (settings.expandChildren || id === recentParent) && chat.children.length > 0;
     const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
     // An open chat shows where you are among its children, so it lets go of the highlight.
     const isOpen = (hasChildren || isLead) && (expanded.has(id) || (isLead && revealBots));
@@ -443,8 +445,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
         ? (target: string, split: boolean) => open(target, target === id || split) : open,
     };
     const chatRow =
-      pinDragAllowed && chat.thread.isPinned && !isAssistant ? (
-        <SortableChatRow {...props} onResetPin={resetFor(chat)} />
+      drag.choices.has(id) ? (
+        <SortableChatRow {...props} nestTarget={drag.target === id ? drag.source?.displayTitle : undefined}
+          nestSource={drag.source?.id === id} onResetPin={chat.thread.isPinned ? resetFor(chat) : undefined} />
       ) : (
         <ChatRow {...props} sortable={null} />
       );
@@ -504,7 +507,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     />
   );
 
-  const toTop = <BackToTop visible={scrollArea.farFromTop && !draggingPin}
+  const toTop = <BackToTop visible={scrollArea.farFromTop && !drag.dragging}
     onClick={scrollArea.scrollToTop} focusTop={focusTop} />;
   const searchTools = showSearch ? (
     <div className={cn("flex items-center gap-1.5 px-2", (rail || compactSearch) && "pb-2")}>
@@ -548,7 +551,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
             // bb's scroll area is a flex column: without shrink-0 the list is
             // squeezed to one screen and the sticky search scrolls away with it.
             "superpowers flex flex-1 shrink-0",
-            draggingPin && "select-none",
+            drag.dragging && "select-none",
           )}
           style={{ "--chat-top": `${topHeight}px` } as CSSProperties}
           data-phone={touch || undefined}
@@ -564,7 +567,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
               top={newChat}
             />
           ) : null}
-          <div ref={treeRef} onKeyDown={draggingPin ? undefined : onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
+          <div ref={treeRef} onKeyDown={drag.dragging ? undefined : onTreeKeyDown} className="flex min-w-0 flex-1 flex-col">
             <div ref={paging.topRef} className="-mb-px h-px" aria-hidden="true" />
             <div ref={dockRef} className="sp-list-dock"
               style={!touch && scrollArea.viewportHeight ? {
@@ -612,22 +615,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
               aria-label={t("list.label")}
               className="px-1.5 pb-2"
             >
-              <DndContext
-                {...pinDnd.dndContextProps}
-                onDragStart={(event) => {
-                  setDraggingPin(true);
-                  pinDnd.dndContextProps.onDragStart?.(event);
-                }}
-                onDragCancel={(event) => {
-                  setDraggingPin(false);
-                  pinDnd.dndContextProps.onDragCancel?.(event);
-                }}
-                onDragEnd={(event) => {
-                  setDraggingPin(false);
-                  pinDnd.dndContextProps.onDragEnd?.(event);
-                }}
-              >
-                <SortableContext items={pinnedIds} strategy={verticalListSortingStrategy}>
+              <DndContext {...drag.dnd}>
+                <SortableContext items={drag.ids} strategy={drag.strategy}>
                   {status === "loading" ? (
                     note(t("list.loading"))
                   ) : status === "error" && chats.length === 0 ? (
@@ -654,6 +643,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                   )}
                 </SortableContext>
               </DndContext>
+              {drag.dialog}
               {paging.hasMore ? <div ref={paging.endRef} className="h-8" aria-hidden="true" /> : null}
               {!subView && hiddenQuiet > 0 ? (
                 <button
