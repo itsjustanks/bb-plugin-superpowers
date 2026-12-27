@@ -12,6 +12,14 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 
 Drag a pin into place while the rest stay alphabetical. To nest a chat, drag its avatar right over a parent and review the new tree. On phones, hold the avatar first. Expand a parent and drag a child to **Move to top level** to give it its own row.
 
+Moving a chat keeps its workspace and children. BB can notify the new parent and start a turn. Check both chat names before choosing **Move chat**.
+
+## Keep the work you need
+
+Pin files and messages by reference. **Storage** uses BB’s Storage & Retention reports when available. Before archiving a chat, save important originals somewhere durable. **Handoff** prepares a short note from recent messages with links back to the conversation.
+
+Pinned bots with rules and visual replies enabled can ask about scope, priorities, audience or format in a skippable form. Your answers set preferences and grant no permissions.
+
 ## Choose your companions
 
 [Thread Pages](https://getbb.app/marketplace/thread-pages) hosts interactive dashboards. [Recap](https://getbb.app/marketplace/bb-recap) adds saved summaries. [Composer Predictions](https://getbb.app/marketplace/composer-predictions) supplies suggested replies. Each is an optional install. You review drafts before sending.

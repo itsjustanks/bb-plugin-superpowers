@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.24.1",
-  "description": "Find chats that need you, catch up above the composer and open dashboards, reports and pinned outputs in BB.",
+  "version": "0.25.0",
+  "description": "Drag related chats together, see who needs a reply and find saved work across projects in BB.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Find chats that need you, catch up above the composer and open dashboards, reports and pinned outputs in BB.",
+    "description": "Drag related chats together, see who needs a reply and find saved work across projects in BB.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {

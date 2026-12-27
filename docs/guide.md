@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.24** · [Artifacts](#artifacts) · [Work so far](#work-so-far) · [Optional follow-ups](#find-work) · [A–Z with manual positions](#folders-and-pins)
+- **New in 0.25** · [Drag to nest chats](#folders-and-pins) · [Storage and handoffs](#storage-and-handoffs) · [Mobile catch-up](#work-so-far) · [Bot preferences](#short-answers-and-visual-evidence)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)

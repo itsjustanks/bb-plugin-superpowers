@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0
 
 - Drag a chat’s avatar over a new parent and move right. A preview shows the new tree before **Move chat** applies it. Use a long press on phones or Space and the arrow keys on a keyboard. Vertical drags between pins still reorder.
 - Browse **Artifacts** as tiles or a list. **Storage** shows the latest available BB size reports and lets you pin a file by reference. **Handoff** in a chat prepares a short, copyable summary on demand.

@@ -4,7 +4,7 @@ Run several agents in [BB](https://getbb.app) and pick up where you left off. Se
 
 [**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![One chat, three agents. The Studio assistant stays above a checkout review with three child threads in Codex and Claude Code.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
+[![The Store launch chat contains Cart emails and its own subthread, Review receipt copy.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
 
 ## Where do I start?
 
@@ -32,7 +32,7 @@ bb plugin install superpowers@bb-community
 Review the source in BB’s install prompt. Community plugins run with full trust.
 
 1. In **Settings → Appearance**, set **Sidebar thread list** to **Superpowers**. Choose it for **Navigation** too if you want compact shortcuts.
-2. In **Settings → Plugins → Superpowers**, enable **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
+2. New installs show children under their parent. If you turned this off, enable **Fold sub-agents into their parent chat** and **Expandable sub-agents** in **Settings → Plugins → Superpowers**.
 3. Select the number beside a parent chat. Turn on **Main chats** to keep your most-used child at the top.
 
 Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread list too. If you’re coming from Chat Sidebar, your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
@@ -77,7 +77,9 @@ Open **Since your last visit** to see recent replies, supporting files and a sav
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
-To give a subthread its own place in the sidebar, drag its six dots onto **Move to top level**. Its history and children move with it. **A–Z** lets you drag a regular pin by its avatar and keeps the rest alphabetical. Choose **Return to A–Z** on that pin to release its position. [Keyboard and phone controls](docs/guide.md#folders-and-pins)
+**Group related chats.** In **All**, hover over an avatar to reveal its grip. On a phone, press and hold the avatar. Drag onto another chat and slide right to preview the tree. Select **Move chat** to confirm. Its children follow it, and each chat keeps its workspace. BB can notify the new parent and start a turn.
+
+To give a subthread its own place again, drag its six dots onto **Move to top level**. Drag straight up or down between pins to change their order. **A–Z** keeps the rest alphabetical. Choose **Return to A–Z** on a pin to release its position. [Keyboard and phone controls](docs/guide.md#folders-and-pins)
 
 **Keep a chat’s taste consistent.** Highlight a correction, choose **Remember for this chat…** and put it under **Do** or **Avoid**. [Chat context](docs/guide.md#chat-context) keeps earlier versions and shows shared BB memories and provider usage on separate tabs. You choose whether to include the saved preferences in new sessions.
 
@@ -185,7 +187,7 @@ BB gives each provider its own thread. Superpowers groups a recognized handoff i
 
 ## On a small screen
 
-[![Since your last visit shows new replies, and the phone drawer opens a child chat that needs input.](screenshots/showcase/mobile.png)](docs/guide.md#screen-layouts)
+[![On mobile, Since your last visit shows the reply due and progress. A pinned bot asks which task to tackle first.](screenshots/showcase/mobile.png)](docs/guide.md#screen-layouts)
 
 **Send work to a child.** Write in an existing chat. Open the arrow beside **Send**, or hold **Send** in a compact touch layout. Choose **Send as new subthread**. The child uses the selected model and reports back here. BB reuses the workspace for machine-based providers and passes a workspace hint to server-based providers. **Open** takes you to the new chat.
 
