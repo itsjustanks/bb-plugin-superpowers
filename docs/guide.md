@@ -1,10 +1,11 @@
 # Superpowers user guide
 
+- **New in 0.23** · [Chat context](#chat-context) · [Bot tasks](#check-a-bots-work) · [Reorder pins](#folders-and-pins) · [Reorder bots](#bots)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
 - **Manage chats** · [Chat context](#chat-context) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
-- **New in 0.22** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
+- **Connect chats** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
 
 ## First run
 

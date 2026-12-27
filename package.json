@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "See which agent needs you, give side tasks their own threads and mark up the results in chat.",
   "license": "MIT",
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0
+
+- Keep **Do** and **Avoid** notes for each chat. Select text in a message and choose **Remember for this chat…** to review the wording before saving. Including notes in new sessions of that chat is optional and off by default.
+- Open **Chat context** to revisit earlier notes, inspect BB Memory summaries and follow changes in context usage when your provider reports it.
+- Open **Tasks** on a pinned bot to find decisions waiting for you, follow active work and see upcoming schedules.
+- Switch **View options → Pinned chats** to **Manual** to drag pins into place or move them with the keyboard. **A–Z** keeps your manual order for later. Arrange bots separately in **Bots and inbox → Reorder bots**.
+- Use the six-dot grip beside a child chat to move it to the top level. **Undo** returns it to its parent.
+
 ## 0.22.0
 
 - Keep the first visible bot above the desktop chat list. Extra bots and their children share a scrollable area. On phones the bot still scrolls away.
