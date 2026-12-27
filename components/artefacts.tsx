@@ -9,6 +9,9 @@ import { canHavePage, pageRequest, pageUrl, SHELF_BATCH, THREAD_PAGES, type Arte
 import { appendToDraft } from "@/lib/composer-action";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
+import { filePath, matchesFilter, Tile, type Entry, type Filter } from "./artifact-tile";
+import { ArtifactStorage } from "./artifact-storage";
+import { Handoff } from "./artifact-handoff";
 import "./artefacts.css";
 
 export const artefactsTab = {
@@ -54,9 +57,10 @@ function NewPage({chat}: {chat:CatalogueChat}) {
 }
 
 type Document = Extract<Artefact,{kind:"page"}>;
-type Entry = {chat:CatalogueChat; item:Artefact; project:string};
+
 type Choice = {chatId:string; path:string};
-type Kind = "all" | Artefact["kind"];
+type View = "library" | "storage" | "handoff";
+const filters: [Filter,string][] = [["all","All"],["pinned","Pinned"],["page","Pages"],["file","Files"],["message","Messages"]];
 const active = {experimental_lifecycles:["active" as const]};
 const archive = {experimental_lifecycles:["archived" as const]};
 const match = (value: string, needle: string) => value.toLocaleLowerCase().includes(needle);
@@ -68,10 +72,16 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
   const [term,search] = useState("");
   const [project,filter] = useState("");
   const [limit,more] = useState(SHELF_BATCH);
-  const [kind,select] = useState<Kind>("all");
+  const [kind,select] = useState<Filter>("all");
+  const [view,setView] = useState<View>("library");
+  const [list,setList] = useState(false);
+  const [options,showOptions] = useState(false);
+  const [version,reload] = useState(0);
+  const library = view === "library";
   const [choice,choose] = useState<Choice>();
   const opener = useRef<HTMLButtonElement | null>(null);
-  const needle = term.trim().toLocaleLowerCase();
+  const [chatSearch,findChat] = useState("");
+  const needle = (library ? term : chatSearch).trim().toLocaleLowerCase();
   const names = useMemo(() => new Map(projects.map(p=>[p.id,p.name])),[projects]);
   const visible = useMemo(() => status !== "ready" ? [] : threads.filter(t => !t.isHidden &&
     (archived ? t.isArchived && t.archivedAt != null : !t.isArchived && t.archivedAt == null) &&
@@ -81,7 +91,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
   const matchesChat = (chat:CatalogueChat) => match(chat.displayTitle,needle) || match(names.get(chat.projectId) || "",needle);
   const byTitle = needle ? visible.filter(matchesChat) : [];
   const selected = [...new Set([...byTitle,...visible.slice(0,limit)])].slice(0,limit);
-  const {shelves,pages,reset} = useArtefacts(selected,visible.map(t=>t.id),shown);
+  const {shelves,pages,reset} = useArtefacts(selected,visible.map(t=>t.id),shown && library);
   const rows: Entry[] = [];
   let partial = 0, complete = 0;
   for (const chat of visible) {
@@ -95,8 +105,10 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
     }
   }
   const filtered = rows.filter(({chat,item}) => !needle || matchesChat(chat) || match(item.title,needle) ||
-    (item.kind === "page" && match(item.path,needle)));
-  const items = filtered.filter(row => kind === "all" || row.item.kind === kind);
+    match(filePath(item),needle));
+  const counts = filters.map(([key,label])=>({key,label,count:filtered.filter(({item})=>matchesFilter(item,key)).length}));
+  const items = filtered.filter(row => matchesFilter(row.item,kind))
+    .sort((a,b)=>(b.item.pin?.at ?? 0) - (a.item.pin?.at ?? 0));
   const loading = status === "loading" || selected.some(t=>!shelves.has(t.id) || shelves.get(t.id)?.pinsOnly);
   const current = visible[0];
   const parentId = threadId && (current?.parentThreadId || current?.sourceThreadId);
@@ -127,7 +139,6 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
     } catch { /* File access and preview belong to BB. */ }
     toast.error("BB couldn’t open this file. Check the original chat.");
   }
-  const pageCount = filtered.filter(r=>r.item.kind === "page").length;
   const remaining = visible.length - complete;
   return <section className="sp-art" aria-label={threadId ? "Chat artifacts" : "All artifacts"} data-thread={!!threadId || undefined}>
     <div className="sp-art-scroll" hidden={!!choice}>
@@ -135,18 +146,35 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
         <header>
           <div><h2>{threadId ? "This chat" : "Artifacts"}</h2>
             <p>{threadId ? current?.displayTitle : archived
-              ? "Saved pages and pinned outputs from archived chats" : "Pages and pinned outputs from your active chats"}</p></div>
+              ? "From archived chats" : "Your pages, files and saved messages"}</p></div>
           <div className="sp-art-actions">
-            <button type="button" className="sp-art-button" onClick={reset}>Refresh</button>
+            {!threadId && <button type="button" className="sp-art-button sp-art-options" aria-label="Project and chat filters"
+              aria-expanded={options} data-active={!!project || archived || undefined} onClick={()=>showOptions(!options)}>
+              <Icon name="SlidersHorizontal"/>{(!!project || archived) && <span>{Number(!!project)+Number(archived)}</span>}
+            </button>}
+            <button type="button" className="sp-art-button sp-art-refresh" aria-label="Refresh" title="Refresh" onClick={()=>{
+              if (library) reset();
+              reload(n=>n+1);
+            }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M20 9a8.5 8.5 0 1 0 .16 5M20 4v5h-5"/>
+            </svg></button>
             {threadId && <button type="button" className="sp-art-button" onClick={()=>navigate.toPluginPanel("artefacts")}>
               All artifacts<Icon name="ArrowUpRight"/></button>}
           </div>
         </header>
+        <div className="sp-art-nav" role="group" aria-label="Artifact view">
+          <button type="button" aria-pressed={library} onClick={()=>setView("library")}>Library</button>
+          {threadId && <button type="button" aria-pressed={view==="handoff"} onClick={()=>setView("handoff")}>Handoff</button>}
+          <button type="button" aria-pressed={view==="storage"} onClick={()=>setView("storage")}>Storage</button>
+        </div>
         {status === "error" || (threadId && !current && status === "ready") ?
           <p role="alert">This chat list is unavailable. Reopen it in BB.</p> : <>
-          {(!threadId || rows.length > 5 || term) && <div className="sp-art-search">
-            <label><Icon name="Search"/><Input type="search" placeholder="Find an artifact or chat" aria-label="Find an artifact or chat"
-              value={term} onChange={e=>search(e.target.value)}/></label>
+          {(!threadId || (library && (rows.length > 5 || term))) && <div className="sp-art-search" data-options={options||undefined}>
+            <label><Icon name="Search"/><Input type="search"
+              placeholder={library ? "Find an artifact or chat" : "Find a chat"}
+              aria-label={library ? "Find an artifact or chat" : "Find a chat"}
+              value={library ? term : chatSearch} onChange={e=>(library ? search : findChat)(e.target.value)}/></label>
             {!threadId && <select aria-label="Project" value={project} onChange={e=>{
               filter(e.target.value); more(SHELF_BATCH);
             }}><option value="">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
@@ -154,27 +182,33 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
               setArchived(e.target.value==="archived"); filter(""); more(SHELF_BATCH);
             }}><option value="active">Active chats</option><option value="archived">Archived chats</option></select>}
           </div>}
-          {(!threadId || rows.length > 5 || kind !== "all") && <div role="group" aria-label="Artifact type" className="sp-art-filters">
-            {([["all","All",filtered.length],["page","Pages",pageCount],["pin","Pinned",filtered.length-pageCount]] as const)
-              .map(([key,label,count])=><button key={key} type="button" onClick={()=>select(key)}
+          {view === "storage" ? shown && status==="ready" && <ArtifactStorage
+            key={JSON.stringify([version,archived,threadId,current && threadId ? current.projectId : null])}
+            chats={needle ? byTitle : visible} projects={names} threadId={threadId} archived={archived}/>
+            : view === "handoff" ? shown && current && threadId && <Handoff
+              key={JSON.stringify([version,current.id,current.projectId,current.environment?.id])} chat={current}/>
+            : <>
+          {(!threadId || rows.length > 5 || kind !== "all") && <div className="sp-art-toolbar">
+            <div role="group" aria-label="Artifact type" className="sp-art-filters">
+              {counts.map(({key,label,count})=><button key={key} type="button" onClick={()=>select(key)}
                 aria-pressed={kind===key}>{label} <span>{count}</span></button>)}
+            </div>
+            <select className="sp-art-compact-filter" aria-label="Show artifacts" value={kind}
+              onChange={event=>select(event.target.value as Filter)}>
+              {counts.map(({key,label,count})=><option key={key} value={key}>{key==="all"?"All artifacts":label} ({count})</option>)}
+            </select>
+            {!threadId && <button type="button" className="sp-art-layout" aria-label="List view"
+              title={list?"Switch to grid":"Switch to list"} aria-pressed={list} onClick={()=>setList(!list)}>
+              <svg viewBox="0 0 20 20" aria-hidden="true" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" fill="none">
+                <path d={list?"M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z":
+                  "M3 5h.1M7 5h10M3 10h.1M7 10h10M3 15h.1M7 15h10"}/>
+              </svg>
+            </button>}
           </div>}
-          {!!items.length && <ul className="sp-art-list">{items.map(row=>{
-            const {item,chat}=row;
-            const tag=item.kind === "page" ? "Page" : item.pin.target.kind === "message" ? "Pinned message" : "Pinned file";
-            return <li key={chat.id+":"+item.key}>
-              <button type="button" className="sp-art-open" onClick={event=>open(row,event.currentTarget)}
-                aria-label={item.title+" · "+tag+" · "+chat.displayTitle}>
-                <span className="sp-art-icon" data-page={item.kind==="page"||undefined}>
-                  <Icon name={item.kind==="page" ? "BookOpen" : "Pin"}/></span>
-                <span className="sp-art-label"><small>{tag}{!threadId && " · "+row.project}</small>
-                  <strong>{item.title}</strong>
-                  {!threadId && <span>{chat.displayTitle}</span>}</span>
-              </button>
-              {!threadId && <button type="button" className="sp-art-source" aria-label={"Open chat · "+chat.displayTitle}
-                title="Open chat" onClick={()=>navigate.toThread(chat.id)}><Icon name="ArrowUpRight"/></button>}
-            </li>;
-          })}</ul>}
+          {!!items.length && <ul className="sp-art-list" data-list={list||!!threadId||undefined}>
+            {items.map(row=><Tile key={row.chat.id+":"+row.item.key} row={row} open={open}
+              source={!threadId ? ()=>navigate.toThread(row.chat.id) : undefined}/>)}
+          </ul>}
           {loading && <p role="status">Looking for pages and pins…</p>}
           {!loading && !items.length && <div className="sp-art-empty">
             <Icon name="Layers"/>
@@ -196,6 +230,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
             {pages==="ready" && <><NewPage chat={current}/><p>Describe what you want in the composer. Review before sending.</p></>}
             {pages==="unavailable" && <Companion/>}
           </div>}
+          </>}
         </>}
       </div>
     </div>

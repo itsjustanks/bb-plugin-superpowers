@@ -37,6 +37,20 @@ export function useArtefacts(selected: readonly CatalogueChat[], allIds: readonl
     return () => document.removeEventListener("visibilitychange",update);
   }, []);
 
+  // A pin can change in file review while the library is off screen.
+  // Invalidate in memory now and defer the actual read until it is visible.
+  useEffect(()=>observeOutputs(id=>{
+    pins.current.delete(id);
+    cache.current.delete(id);
+    checkedAt.current.delete(id);
+    setShelves(previous=>{
+      if (!previous.has(id)) return previous;
+      const next=new Map(previous);
+      next.delete(id);
+      return next;
+    });
+    refresh(n=>n+1);
+  }),[]);
   const foreground = shown && visible && selected.length > 0;
   useEffect(() => {
     if (!foreground || pages !== "checking") return;
@@ -104,18 +118,11 @@ export function useArtefacts(selected: readonly CatalogueChat[], allIds: readonl
         publish();
       }
     }
-    const unwatch = observeOutputs(id => {
-      if (!allowedIds.includes(id)) return;
-      pins.current.delete(id);
-      cache.current.delete(id);
-      publish();
-      refresh(n => n + 1);
-    });
     // Skip transient tabs and project / chat filter updates while typing.
     const timer = setTimeout(() => {
       void readPins().then(()=>{ void next(); void next(); });
     },120);
-    return () => { clearTimeout(timer); unwatch(); controller.abort(); };
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [identity, library, revision, foreground]);
   return { shelves, pages, reset };
 }

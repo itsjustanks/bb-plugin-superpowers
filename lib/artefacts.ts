@@ -2,9 +2,9 @@ import type { PluginSidebarThread, useSdk } from "@get-bb/plugin-sdk/app";
 import { readOutputs, relativeFile, type OutputPin } from "./output-pins";
 
 export type CatalogueChat = Pick<PluginSidebarThread, "id" | "displayTitle" | "projectId" | "environment" | "latestAttentionAt" |
-  "parentThreadId" | "originKind" | "sourceThreadId" | "isArchived">;
+  "host" | "status" | "parentThreadId" | "originKind" | "sourceThreadId" | "isArchived">;
 export type Artefact =
-  | { kind: "page"; title: string; path: string; key: string }
+  | { kind: "page"; title: string; path: string; key: string; pin?:OutputPin }
   | { kind: "pin"; title: string; pin: OutputPin; key: string };
 export type Shelf = { items: Artefact[]; partial: boolean; truncated: boolean; pinsOnly?: boolean };
 export const SHELF_BATCH = 16;
@@ -49,7 +49,7 @@ export function catalogue(pages: string[], pins: OutputPin[]): Artefact[] {
     const target = pin.target;
     if (target.kind === "thread-storage" && documents.has(target.path)) {
       if (!seen.has(target.path)) output.push({
-        kind:"page", path:target.path, title:pin.label || pageName(target.path), key:"page:"+target.path,
+        kind:"page", pin, path:target.path, title:pin.label || pageName(target.path), key:"page:"+target.path,
       });
       seen.add(target.path);
     } else {
@@ -79,14 +79,21 @@ export async function readShelf(threads: ThreadReads, threadId: string, signal: 
   } catch { partial = true; }
   if (!signal.aborted && includePages) {
     try {
-      const data = await threads.storagePaths({
-        threadId, query:".htm", limit:PAGE_LIMIT, includeFiles:true, includeDirectories:false, signal,
-      });
-      for (const entry of data.paths) {
-        if (entry.kind === "file" && entry.name === entry.path.split("/").at(-1) && pagePath(entry.path))
-          paths.push(entry.path);
+      async function collect(query:string,limit:number) {
+        const data=await threads.storagePaths({threadId,query,limit,includeFiles:true,includeDirectories:false,signal});
+        for (const entry of data.paths.slice(0,limit)) {
+          if (entry.kind === "file" && entry.name === entry.path.split("/").at(-1) && pagePath(entry.path))
+            paths.push(entry.path);
+        }
+        return data.truncated;
       }
-      truncated = data.truncated;
+      truncated = await collect(".htm",PAGE_LIMIT);
+      // A large coverage folder can fill the general results. Try only the
+      // documented page locations, sequentially, on a truncated response.
+      if (truncated) for (const query of ["artifacts/","index.html","pages/","artefacts/"]) {
+        if (signal.aborted) break;
+        await collect(query,24);
+      }
     } catch { partial = true; }
   }
   return {items:catalogue(paths,pins),partial,truncated};
