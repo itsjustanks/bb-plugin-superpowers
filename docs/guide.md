@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.24** · [Artefacts](#artefacts) · [Work so far](#work-so-far) · [Optional follow-ups](#find-work) · [A–Z with manual positions](#folders-and-pins)
+- **New in 0.24** · [Artifacts](#artifacts) · [Work so far](#work-so-far) · [Optional follow-ups](#find-work) · [A–Z with manual positions](#folders-and-pins)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
@@ -38,19 +38,23 @@ If work changed while you were away, open **Since your last visit**. The recent 
 
 ## Work so far
 
-Look above the composer in an existing chat. The strip appears when there is an update, a request, a running turn, an error or a current saved recap. Select it to see the latest request and up to three recent replies. Select an entry to open the original message. Escape closes the expanded view.
+Above the composer, **Work so far** shows up to two lines of the latest summary. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible.
 
-- **While working**, an expanded strip checks for the current plan step about every 15 seconds while visible. Providers without a plan still show available updates.
-- **After a reply**, the strip can use a current saved summary from [Recap](https://getbb.app/marketplace/bb-recap). If you see two banners, set Recap’s display mode to **On demand**. Each plugin controls its own display.
-- **Without Recap**, the strip uses the conversation previews already available in BB. It cannot summarise parts of history BB has not loaded. It sends no new message, loads no full transcript and adds nothing to the model prompt.
+- **After a reply**, a current saved [Recap](https://getbb.app/marketplace/bb-recap) takes priority. Set Recap’s display mode to **On demand** if you see two banners.
+- **Without a current recap**, Superpowers uses the agent’s words from message previews already loaded in this pane. It keeps up to three distinct updates, skips link galleries and short acknowledgements, and labels older work **Earlier**. The previews may omit parts of a long answer or chat.
+- **Source messages** lets you check the latest request and jump to an original reply. If a reply has only a link or attachment, **No text preview** still takes you to it. **Back to summary** returns to the text. Escape closes the card and returns focus to its heading.
+
+Superpowers never requests a new recap, loads the full transcript or inserts the summary into a model prompt. It leaves the draft untouched.
 
 Turn it off in **Settings → Plugins → Superpowers → This device → Chat tools → Work so far above the composer**. **Since your last visit** is a separate on-demand view.
 
-## Artefacts
+<a id="artefacts"></a>
+
+## Artifacts
 
 ### One chat
 
-Choose **+ → Artefacts** in an existing chat to open its side tab. Open a pinned reply at the exact message, preview a pinned file with BB or select a page to open it inside the tab. **Back** returns to the same results. The arrow in the reader opens the original Thread Pages view.
+Choose **+ → Artifacts** in an existing chat to open its side tab. Open a pinned reply at the exact message, preview a pinned file with BB or select a page to open it inside the tab. **Back** returns to the same results. The arrow in the reader opens the original Thread Pages view.
 
 To start a dashboard, enable [Thread Pages](https://getbb.app/marketplace/thread-pages) and choose **Draft a page request**. Add the purpose, data sources and what you want to do on the page. Send when ready. This button appends text to the current draft. It does not install anything, change permissions, publish a link or send the request.
 
@@ -58,15 +62,15 @@ Thread Pages creates pages for top-level chats with a workspace. Child chats, fo
 
 ### Across chats
 
-Open **Artefacts** from BB’s main menu or choose **All artefacts** in a chat tab. Use **Pages** or **Pinned** to narrow results. Filter by project or search for a title, filename or chat. Use **Archived chats** to browse retained outputs separately. Hidden chats are excluded. Viewing the index never resumes a chat. Files already removed by BB retention cannot be recovered here.
+Open **Artifacts** from BB’s main menu or choose **All artifacts** in a chat tab. Use **Pages** or **Pinned** to narrow results. Filter by project or search for a title, filename or chat. Use **Archived chats** to browse retained outputs separately. Hidden chats are excluded. Viewing the index never resumes a chat. Files already removed by BB retention cannot be recovered here.
 
 The index reads pin metadata in batches. It checks storage names for 16 chats at first, with at most two concurrent lookups. **Check more chats** brings in the next batch. Search by chat name to prioritise one you know. Open **Refresh** after a manual edit, a connection change or enabling Thread Pages. The index also rechecks a chat when BB reports a new answer. A partial result can mean an offline machine or a file list that hit the limit of 80 HTML matches.
 
 ### Where pages live
 
-Keep reusable documents in the owning chat’s BB storage. After `bb pages init`, respect a `SKIP` result and follow `bb pages guide`. Use the returned root and a name such as `artefacts/launch-dashboard.html`. A standalone named page works without an index. Preserve unrelated pages when you update it.
+Keep reusable documents in the owning chat’s BB storage. After `bb pages init`, respect a `SKIP` result and follow `bb pages guide`. Use the returned root and a name such as `artifacts/launch-dashboard.html`. A standalone named page works without an index. Preserve unrelated pages when you update it.
 
-Superpowers recognises `index.html` and named HTML files directly inside `artefacts/`, `artifacts/` or `pages/`. Names start with a letter or number and can contain spaces, dots, underscores and hyphens. Other HTML files, uploads, partials and build reports outside these locations stay out of page discovery. You can still [pin a file explicitly](#pinned-outputs).
+Superpowers recognises `index.html` and named HTML files directly inside `artifacts/` or `pages/`. Existing pages under `artefacts/` still open in place. Names start with a letter or number and can contain spaces, dots, underscores and hyphens. Other HTML files, uploads, partials and build reports outside these locations stay out of page discovery. You can still [pin a file explicitly](#pinned-outputs).
 
 No page HTML or message body is read to fill the index. Only opening a page loads it through Thread Pages and its sandbox. Interactions such as submitting forms follow that plugin’s permissions and may start work in the original chat. **Back** exits the page, so save any changes first.
 

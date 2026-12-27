@@ -5,8 +5,8 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 ## Start in BB
 
 1. In **Settings → Appearance**, choose **Superpowers** for **Sidebar thread list**.
-2. In an existing chat, expand **Work so far** above the composer. Follow an update to the original message or check the active step.
-3. Choose **+ → Artefacts** to open that chat’s pages and pinned outputs in a tab. Open **Artefacts** from BB’s menu to search by chat or project, including an optional archive view.
+2. Read **Work so far** above the composer. Expand for the summary and current step. Open **Source messages** to check an original reply.
+3. Choose **+ → Artifacts** to open that chat’s pages and pinned outputs in a tab. Open **Artifacts** from BB’s menu to search by chat or project, including an optional archive view.
 
 ## Keep work organised
 

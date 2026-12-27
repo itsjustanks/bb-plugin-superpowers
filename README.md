@@ -2,7 +2,7 @@
 
 Run several agents in [BB](https://getbb.app) and pick up where you left off. See **who needs a decision**, **what changed** and **where the work lives** without reading every thread again.
 
-[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Artefacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 [![One chat, three agents. The Studio assistant stays above a checkout review with three child threads in Codex and Claude Code.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
 
@@ -14,7 +14,7 @@ A checkout test is running. The refund email is still a draft. Yesterday’s lau
 | --- | --- |
 | Answer the agent waiting on me | [Needs you](#go-straight-to-the-next-decision) |
 | Get back up to speed before replying | [Work so far](#pick-up-where-you-left-off) |
-| Reopen a dashboard, file or answer | [Artefacts](#open-a-dashboard-in-the-chat) |
+| Reopen a dashboard, file or answer | [Artifacts](#open-a-dashboard-in-the-chat) |
 | Give a side task its own context | [Send as subthread](#keep-a-side-task-separate) |
 | Give an assistant a job and an inbox | [Pin as bot](#give-each-pin-a-job) |
 | Show an editor the exact frame to change | [Media Studio](#review-a-cut-or-a-screenshot) |
@@ -35,27 +35,29 @@ Review the source in BB’s install prompt. Community plugins run with full trus
 2. In **Settings → Plugins → Superpowers**, enable **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
 3. Select the number beside a parent chat. Turn on **Main chats** to keep your most-used child at the top.
 
-Try **+ → Artefacts** in an existing chat. It works with BB’s usual thread list too. If you’re coming from Chat Sidebar, your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
+Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread list too. If you’re coming from Chat Sidebar, your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
 ## Open a dashboard in the chat
 
-[![The Artefacts library shows a launch dashboard, accessibility report, payment test results and a pinned checklist with their original chats.](screenshots/showcase/artefacts.png)](docs/guide.md#artefacts)
+[![The Artifacts library shows a launch dashboard, accessibility report, payment test results and a pinned checklist with their original chats.](screenshots/showcase/artefacts.png)](docs/guide.md#artifacts)
 
-**In one chat**, choose **+ → Artefacts**. A tab opens beside the conversation. Pick a page to use it, a pinned file to preview it, or a saved reply to jump to the original message.
+**In one chat**, choose **+ → Artifacts**. A tab opens beside the conversation. Pick a page to use it, a pinned file to preview it, or a saved reply to jump to the original message.
 
-**Across chats**, open **Artefacts** in BB’s main menu. Search by name, choose a project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
+**Across chats**, open **Artifacts** in BB’s main menu. Search by name, choose a project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
 
 **For a new page**, enable [Thread Pages](https://getbb.app/marketplace/thread-pages), then choose **Draft a page request** in a top-level workspace chat. Add what you need and review the draft before you send. Try this request.
 
 > Build a launch dashboard from the work in this thread. Show the unresolved checks first, group the rest by owner and let me filter by status. Keep it in this chat.
 
-The dashboard stays in the chat’s storage. A future edit can update the same page. Superpowers never needs to install a plugin for each dashboard. [Page locations and limits](docs/guide.md#artefacts)
+The dashboard stays in the chat’s storage. A future edit can update the same page. Superpowers never needs to install a plugin for each dashboard. [Page locations and limits](docs/guide.md#artifacts)
 
 ## Pick up where you left off
 
-[![Work so far expands above the composer to show a live checklist step, the latest request and earlier results.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
+[![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 
-Expand **Work so far** above the composer. Open a recent update to check the original wording, or see the step an agent is working on. The strip uses message previews BB already has. It can include a current saved [Recap](https://getbb.app/marketplace/bb-recap), and never asks a model to write one.
+Read **Work so far** above the composer. Expand the card for the full summary and the current plan step. Select **Source messages** to check the original request or reply.
+
+The card uses a current saved [Recap](https://getbb.app/marketplace/bb-recap) when available. Otherwise it draws on the agent’s recent replies already loaded in the chat. It never starts another model call.
 
 ## Keep a side task separate
 
@@ -230,7 +232,7 @@ Review each plugin before installation. Recap and Composer Predictions can use t
 
 Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches, media reviews and Studio presets. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
-Screenshots use fictional chats and services. The sidebar, bot, Artefacts and composer captures render installed Superpowers components with test data and BB styles. The MCP app example uses the official MCP Apps client.
+Screenshots use fictional chats and services. The sidebar, bot, Artifacts and composer captures render installed Superpowers components with test data and BB styles. The MCP app example uses the official MCP Apps client.
 
 ## Development
 

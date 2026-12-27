@@ -76,7 +76,7 @@ export function DeviceSettings() {
       <PhoneComposerSetting />
       <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
       <DeviceSwitch toggle={workSoFar} label="Work so far above the composer" />
-      <small>Follow recent updates and open the original messages. Uses a saved BB Recap when available.</small>
+      <small>Read a short summary of recent work. Expand for the current step and source messages.</small>
       <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
       <small>Remember visit times on this device. Recent messages and saved recaps load only when you open the summary.</small>
       <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />

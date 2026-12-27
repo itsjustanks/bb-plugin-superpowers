@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "description": "Find chats that need you, catch up above the composer and open dashboards, reports and pinned outputs in BB.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
@@ -164,7 +164,7 @@
     "bots",
     "folders",
     "provider-switching",
-    "artefacts",
+    "artifacts",
     "thread-pages",
     "genui",
     "media-review"

@@ -92,7 +92,7 @@ export async function readShelf(threads: ThreadReads, threadId: string, signal: 
   return {items:catalogue(paths,pins),partial,truncated};
 }
 
-export const pageRequest = "Make a reusable Thread Pages artefact for this chat. Run bb pages init and follow bb pages guide. " +
-  "If init says SKIP, stop and tell me. Save a new, clearly named HTML document under artefacts/ in this chat’s page root. " +
+export const pageRequest = "Make a reusable Thread Pages artifact for this chat. Run bb pages init and follow bb pages guide. " +
+  "If init says SKIP, stop and tell me. Save a new, clearly named HTML document under artifacts/ in this chat’s page root. " +
   "Keep existing pages intact. Do not create or install a plugin, publish externally or change grants. " +
-  "Tell me the document name so I can open it in BB’s Artefacts tab.";
+  "Tell me the document name so I can open it in BB’s Artifacts tab.";

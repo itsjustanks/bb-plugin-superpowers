@@ -29,6 +29,7 @@ const control=()=>new AbortController().signal;
 it("resolves only Thread Pages documents on BB’s own origin",()=>{
   expect(pageUrl(id,"index.html")).toBe("/api/v1/plugins/thread-pages/http/page?session=thr_alpha");
   expect(pageUrl(id,"pages/Q1 Résumé.htm")).toContain("&path=pages%2FQ1+R%C3%A9sum%C3%A9.htm");
+  expect(pageUrl(id,"artifacts/launch.html")).toContain("&path=artifacts%2Flaunch.html");
   expect(pageUrl(id,path)).toContain("&path=artefacts%2Fweekly-overview.html");
   expect(pageUrl("thr_wrong?path=other",path)).toBeNull();
   expect(pageUrl("other",path)).toBeNull();
@@ -65,8 +66,10 @@ it("stops between metadata calls on a closed pane",async()=>{
 });
 it("registers a native tab, main menu page and plus action that does not send",async()=>{
   const loaded=await loadPluginApp(app);
-  expect(loaded.navPanels.some(p=>p.path==="artefacts")).toBe(true);
-  expect(loaded.tabs.some(t=>t.id==="artefacts"&&t.availability==="action")).toBe(true);
+  // Preserve BB's saved navigation choices while updating the labels.
+  expect(loaded.navPanels.find(p=>p.path==="artefacts")?.title).toBe("Artifacts");
+  expect(loaded.tabs.some(t=>t.id==="artefacts"&&t.title==="Artifacts"&&t.availability==="action")).toBe(true);
+  expect(artefactsMenu.label).toBe("Artifacts");
   expect(loaded.composerCustomizations[0]?.plusMenu?.map(x=>x.id)).toContain("artefacts");
   const panel={openTab:vi.fn(()=>true)};
   const composer={scope:{kind:"thread",threadId:id},submit:vi.fn()};
@@ -116,7 +119,15 @@ it("keeps an ordinary draft intact when adding a page request",async()=>{
   fireEvent.click(add);
   fireEvent.click(add);
   expect(view.composer.text).toBe("Keep me\n\n"+pageRequest);
+  expect(pageRequest).toContain("artifacts/");
+  expect(pageRequest).not.toMatch(/artefact/i);
   expect(view.composer.submits).toEqual([]);
+  const oldRequest=pageRequest.replaceAll("artifact","artefact").replaceAll("Artifact","Artefact");
+  await view.setComposerText(oldRequest);
+  const existing=screen.getByRole("button",{name:"Added to draft"});
+  expect(existing.hasAttribute("disabled")).toBe(true);
+  fireEvent.click(existing);
+  expect(view.composer.text).toBe(oldRequest);
   await view.setComposerText("Another report");
   fireEvent.click(screen.getByRole("button",{name:"Draft a page request"}));
   expect(view.composer.text).toBe("Another report\n\n"+pageRequest);
@@ -194,7 +205,7 @@ it("the central index filters by chat, project and type without reading hidden o
   fireEvent.change(screen.getByRole("searchbox"),{target:{value:""}});
   fireEvent.change(screen.getByLabelText("Project"),{target:{value:"proj_a"}});
   expect(screen.queryByText("Costs")).toBeNull();
-  fireEvent.click(within(screen.getByRole("group",{name:"Artefact type"})).getByText("Pinned"));
+  fireEvent.click(within(screen.getByRole("group",{name:"Artifact type"})).getByText("Pinned"));
   expect(screen.queryByText("Weekly overview")).toBeNull();
   expect(screen.getByText("Launch memo")).toBeTruthy();
 });

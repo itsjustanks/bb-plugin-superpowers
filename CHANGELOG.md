@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.1
+
+- Read **Work so far** in a compact card above the composer. Expand it for the summary and live step. **Source messages** opens the original request and reply links separately.
+- Use **Artifacts** in the composer, chat tab and main menu. New page requests use `artifacts/`. Existing pages, drafts and saved tab preferences still work.
+
 ## 0.24.0
 
 - Open **+ → Artefacts** in an existing chat for its pages and pinned files or messages. Use **Artefacts** in BB’s main menu to search across chats and projects. Archived chats have their own filter.

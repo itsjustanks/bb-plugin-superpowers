@@ -37,7 +37,7 @@ it("keeps distinct outcomes and links them to the original messages",() => {
     line(8,"[bb system] a notice"),line(9,"Authorization: Bearer demo"),line(10,"Keyboard checks passed"),
   ];
   expect(workPoints(users,[...replies,...extra])).toEqual({
-    goal:{seq:5,text:"Review keyboard navigation"},
+    goal:{seq:5,text:"Review keyboard navigation"},requestSeq:5,
     recent:[{seq:10,text:"Keyboard checks passed"},{seq:4,text:"Checkout ready"}],
   });
   expect(workPoints([],Array.from({length:60},(_,i)=>line(i,"Change "+i))).recent.map(r=>r.seq)).toEqual([59,58,57]);
@@ -72,6 +72,7 @@ async function mount({id=target.threadId,active=false,foreign=false,recap=async(
 }
 const wait = (ms=0) => act(async()=>{await vi.advanceTimersByTimeAsync(ms);});
 const toggle = () => screen.getByRole("button",{name:/Work so far/});
+const sources = () => screen.getByRole("button",{name:/Source messages/});
 it("starts compact, expands to a current saved recap, links back and leaves the draft intact",async()=>{
   vi.useFakeTimers();
   const {view,read,plan,timeline}=await mount();
@@ -81,7 +82,13 @@ it("starts compact, expands to a current saved recap, links back and leaves the 
   fireEvent.click(toggle());
   await wait();
   expect(read.mock.calls[0]?.[0]).toEqual(target);
-  expect(screen.getByText(saved.summary)).toBeTruthy();
+  expect(screen.getByText(saved.summary).tagName).toBe("P");
+  expect(screen.queryByText("Review keyboard navigation")).toBeNull();
+  expect(screen.queryByText("Checkout ready")).toBeNull();
+  expect(sources().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(sources());
+  expect(screen.getByRole("button",{name:"Back to summary"}).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("Review keyboard navigation")).toBeTruthy();
   const prev=screen.getByRole("button",{name:/Checkout ready/});
   fireEvent.click(prev);
   expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:target.threadId,options:{messageSeq:4}}]);
@@ -103,8 +110,11 @@ it.each(["old","missing","wrong-project","wrong-thread"])("uses local message pr
   fireEvent.click(toggle());
   await wait();
   expect(screen.queryByText(saved.summary)).toBeNull();
-  expect(screen.getByText("Review keyboard navigation")).toBeTruthy();
-  expect(screen.getByText("Keyboard checks passed")).toBeTruthy();
+  expect(screen.queryByText("Review keyboard navigation")).toBeNull();
+  const summary=screen.getByRole("region",{name:"Work so far"});
+  expect(summary.querySelector("p")?.textContent).toContain("Keyboard checks passed");
+  expect(summary.textContent).toContain("Checkout ready");
+  expect(within(summary).queryAllByRole("button")).toEqual([sources()]);
 });
 it("keeps two panes separate and never adopts the other pane's saved recap",async()=>{
   vi.useFakeTimers();
@@ -144,7 +154,90 @@ it.each(["off","foreign","archive"])("leaves the composer untouched when %s",asy
 it("does not repeat an unanswered prompt or old result in the collapsed line",async()=>{
   vi.useFakeTimers();
   await mount({updates:[line(3,"Old progress")]});
-  expect(toggle().textContent).toContain("Latest request");
+  expect(toggle().textContent).toMatch(/latest request/i);
   expect(toggle().textContent).not.toContain("Old progress");
   expect(toggle().textContent).not.toContain("Review keyboard");
+});
+it("shows text from the current answer first and puts original messages behind one disclosure",async()=>{
+  vi.useFakeTimers();
+  const {read,view}=await mount({active:true,updates:[
+    line(3,"Checkout works without a mouse."),line(6,"The retry limit is fixed. Mobile checks passed. [Evidence](https://example.org/report)"),
+  ]});
+  expect(toggle().textContent).toContain("The retry limit is fixed. Mobile checks passed.");
+  expect(toggle().textContent).not.toContain("Evidence");
+  fireEvent.click(toggle());
+  await wait();
+  const panel=screen.getByRole("region",{name:"Work so far"});
+  expect(panel.querySelector("p")?.textContent).toBe("The retry limit is fixed. Mobile checks passed.");
+  expect(panel.textContent).toContain("Checkout works without a mouse.");
+  expect(panel.textContent).not.toContain("Review keyboard navigation");
+  fireEvent.click(sources());
+  fireEvent.click(screen.getByRole("button",{name:/The retry limit/}));
+  expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:target.threadId,options:{messageSeq:6}}]);
+  fireEvent.click(screen.getByRole("button",{name:"Back to summary"}));
+  expect(screen.getByRole("region").querySelector("p")?.textContent).toContain("The retry limit");
+  fireEvent.click(sources());
+  fireEvent.click(toggle());
+  fireEvent.click(toggle());
+  expect(sources().getAttribute("aria-expanded")).toBe("false");
+  expect(read).not.toHaveBeenCalled();
+});
+it("ignores link-only and acknowledgement-only follow-ups when an outcome is available",async()=>{
+  vi.useFakeTimers();
+  await mount({updates:[line(7,"The [receipt](https://example.org/receipt) now fits at 320 px."),
+    line(8,"[Screenshots](https://example.org) · [Build](https://example.org/build)"),line(9,"Done.")],
+    recap:async()=>({...saved,summary:"[Open report](https://example.org)"})});
+  await wait(700);
+  expect(toggle().textContent).toContain("The receipt now fits at 320 px.");
+  expect(toggle().textContent).not.toMatch(/Screenshots|Open report|Done\./);
+});
+it("does not present old work as the outcome of a redacted prompt",async()=>{
+  vi.useFakeTimers();
+  await mount({active:true,updates:[line(2,"Previous release shipped.")],prompts:[
+    users[0]!,line(7,"Password = example","user"),
+  ]});
+  expect(toggle().textContent).not.toMatch(/Previous release|Password|example/);
+  fireEvent.click(toggle());
+  expect(screen.getByRole("region").textContent).toContain("Earlier");
+  expect(screen.getByRole("region").textContent).not.toContain("Password");
+});
+it("only shows a new full sentence from a long preview and does not paraphrase a failure as success",async()=>{
+  vi.useFakeTimers();
+  await mount({active:true,updates:[line(7,"The deployment failed. "+"This sentence was cut off ".repeat(10))]});
+  expect(toggle().textContent).toContain("The deployment failed.");
+  expect(toggle().textContent).not.toContain("This sentence");
+});
+it("keeps a useful sentence when a trailing download has a long opaque URL",async()=>{
+  vi.useFakeTimers();
+  const handle="x".repeat(80);
+  await mount({updates:[line(8,"The upload failed. [Log](https://example.org/"+handle+")")]});
+  expect(toggle().textContent).toContain("The upload failed.");
+  expect(toggle().textContent).not.toMatch(/Log|https|xxxxxxxx/);
+});
+it("never describes a finished, link-only answer as still waiting",async()=>{
+  vi.useFakeTimers();
+  const {view}=await mount({updates:[line(8,"[Report](https://example.org/file)")],recap:async()=>({...saved,summary:""})});
+  await wait(600);
+  expect(toggle().textContent).not.toMatch(/waiting|report|example/i);
+  fireEvent.click(toggle());
+  fireEvent.click(sources());
+  fireEvent.click(screen.getByRole("button",{name:/No text preview/}));
+  expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:target.threadId,options:{messageSeq:8}}]);
+  expect(view.composer.text).toBe("Unsent");
+});
+it("defers a saved recap while hidden and handles returning to the pane once",async()=>{
+  vi.useFakeTimers();
+  const hidden=vi.spyOn(document,"hidden","get").mockReturnValue(true);
+  try {
+    const {read}=await mount();
+    await wait(750);
+    expect(read).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait();
+    expect(toggle().textContent).toContain(saved.summary);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await wait(60_000);
+    expect(read).toHaveBeenCalledOnce();
+  } finally { hidden.mockRestore(); }
 });

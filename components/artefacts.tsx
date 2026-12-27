@@ -12,16 +12,16 @@ import { Input } from "./ui/input";
 import "./artefacts.css";
 
 export const artefactsTab = {
-  id:"artefacts", title:"Artefacts", icon:"Layers", context:{kind:"thread"},
+  id:"artefacts", title:"Artifacts", icon:"Layers", context:{kind:"thread"},
   availability:"action", layout:"flush", component:ThreadArtefacts,
 } as const;
 
 export const artefactsMenu: ComposerPlusMenuItem = {
-  id:"artefacts", label:"Artefacts", icon:"Layers", description:"Open this chat’s pages and pinned outputs",
+  id:"artefacts", label:"Artifacts", icon:"Layers", description:"Open this chat’s pages and pinned outputs",
   disabled: composer => composer.scope.kind !== "thread",
   run({composer,panel}) {
     if (composer.scope.kind !== "thread") return;
-    if (!panel.openTab({tab:artefactsTab})) toast.error("Open Artefacts from BB’s main menu.");
+    if (!panel.openTab({tab:artefactsTab})) toast.error("Open Artifacts from BB’s main menu.");
   },
 };
 
@@ -31,18 +31,22 @@ function ThreadArtefacts({threadId}: ExperimentalThreadTabProps) {
 }
 export function AllArtefacts() { return <Library/>; }
 
+// A draft created before the spelling change is already a request.
+const priorRequest = pageRequest.replaceAll("artifact","artefact").replaceAll("Artifact","Artefact");
+const hasPageRequest = (text: string) => text.includes(pageRequest) || text.includes(priorRequest);
+
 function NewPage({chat}: {chat:CatalogueChat}) {
   const composer = useComposer();
   if (composer.scope.kind !== "thread" || composer.scope.threadId !== chat.id ||
       composer.scope.projectId !== chat.projectId || composer.scope.environmentId !== (chat.environment?.id ?? null)) return null;
   const owner = {...composer.scope,key:composer.key};
-  const added = composer.text.includes(pageRequest);
+  const added = hasPageRequest(composer.text);
   const add = () => {
     try {
-      if (composer.text.includes(pageRequest)) return;
+      if (hasPageRequest(composer.text)) return;
       if (!appendToDraft(composer,owner,pageRequest)) throw Error();
       toast.success("Page request added to the draft.");
-    } catch { toast.error("This chat changed. Reopen Artefacts in the right chat."); }
+    } catch { toast.error("This chat changed. Reopen Artifacts in the right chat."); }
   };
   return <button type="button" className="sp-art-button" disabled={added || composer.isSubmitting} onClick={add}>
     <Icon name="Plus"/>{added ? "Added to draft" : "Draft a page request"}
@@ -125,23 +129,23 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
   }
   const pageCount = filtered.filter(r=>r.item.kind === "page").length;
   const remaining = visible.length - complete;
-  return <section className="sp-art" aria-label={threadId ? "Chat artefacts" : "All artefacts"} data-thread={!!threadId || undefined}>
+  return <section className="sp-art" aria-label={threadId ? "Chat artifacts" : "All artifacts"} data-thread={!!threadId || undefined}>
     <div className="sp-art-scroll" hidden={!!choice}>
       <div className="sp-art-content">
         <header>
-          <div><h2>{threadId ? "This chat" : "Artefacts"}</h2>
+          <div><h2>{threadId ? "This chat" : "Artifacts"}</h2>
             <p>{threadId ? current?.displayTitle : archived
               ? "Saved pages and pinned outputs from archived chats" : "Pages and pinned outputs from your active chats"}</p></div>
           <div className="sp-art-actions">
             <button type="button" className="sp-art-button" onClick={reset}>Refresh</button>
             {threadId && <button type="button" className="sp-art-button" onClick={()=>navigate.toPluginPanel("artefacts")}>
-              All artefacts<Icon name="ArrowUpRight"/></button>}
+              All artifacts<Icon name="ArrowUpRight"/></button>}
           </div>
         </header>
         {status === "error" || (threadId && !current && status === "ready") ?
           <p role="alert">This chat list is unavailable. Reopen it in BB.</p> : <>
           {(!threadId || rows.length > 5 || term) && <div className="sp-art-search">
-            <label><Icon name="Search"/><Input type="search" placeholder="Find an artefact or chat" aria-label="Find an artefact or chat"
+            <label><Icon name="Search"/><Input type="search" placeholder="Find an artifact or chat" aria-label="Find an artifact or chat"
               value={term} onChange={e=>search(e.target.value)}/></label>
             {!threadId && <select aria-label="Project" value={project} onChange={e=>{
               filter(e.target.value); more(SHELF_BATCH);
@@ -150,7 +154,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
               setArchived(e.target.value==="archived"); filter(""); more(SHELF_BATCH);
             }}><option value="active">Active chats</option><option value="archived">Archived chats</option></select>}
           </div>}
-          {(!threadId || rows.length > 5 || kind !== "all") && <div role="group" aria-label="Artefact type" className="sp-art-filters">
+          {(!threadId || rows.length > 5 || kind !== "all") && <div role="group" aria-label="Artifact type" className="sp-art-filters">
             {([["all","All",filtered.length],["page","Pages",pageCount],["pin","Pinned",filtered.length-pageCount]] as const)
               .map(([key,label,count])=><button key={key} type="button" onClick={()=>select(key)}
                 aria-pressed={kind===key}>{label} <span>{count}</span></button>)}
@@ -174,7 +178,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
           {loading && <p role="status">Looking for pages and pins…</p>}
           {!loading && !items.length && <div className="sp-art-empty">
             <Icon name="Layers"/>
-            <h3>{needle || kind !== "all" ? "No matches here" : "No artefacts here yet"}</h3>
+            <h3>{needle || kind !== "all" ? "No matches here" : "No artifacts here yet"}</h3>
             <p>{needle || kind !== "all" ? "Try another name or change the filter."
               : archived ? "Choose another project or switch to active chats."
               : threadId && current && !canHavePage(current) ? "Pin a message or file in this chat to see it here."
@@ -198,7 +202,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
     {choice && (document && document.item.kind==="page"
       ? <Reader chat={document.chat} item={document.item} ready={pages==="ready"} back={back}/>
       : <div className="sp-art-empty"><p>That page is no longer available.</p>
-        <button type="button" className="sp-art-button" onClick={back}>Back to artefacts</button></div>)}
+        <button type="button" className="sp-art-button" onClick={back}>Back to artifacts</button></div>)}
   </section>;
 }
 

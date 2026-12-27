@@ -50,7 +50,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
-  app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artefacts",icon:"Layers",component:AllArtefacts});
+  app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artifacts",icon:"Layers",component:AllArtefacts});
   app.slots.experimental_tab(artefactsTab);
   app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});
   app.slots.experimental_browserToolbarAction?.({
