@@ -75,7 +75,7 @@ export const SETTINGS = {
   alphabeticalPins: {
     type: "boolean",
     label: "Alphabetical pins",
-    description: "Sort pinned chats by name. Turn this off for manual drag order. Your saved order stays intact.",
+    description: "Sort pins by name and keep the positions you drag into place. Turn off to use BB’s separate manual order.",
     default: false,
   },
   compactSearch: {

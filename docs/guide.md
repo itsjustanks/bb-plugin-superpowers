@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.23** · [Chat context](#chat-context) · [Bot tasks](#check-a-bots-work) · [Reorder pins](#folders-and-pins) · [Reorder bots](#bots)
+- **New in 0.24** · [Artefacts](#artefacts) · [Work so far](#work-so-far) · [Optional follow-ups](#find-work) · [A–Z with manual positions](#folders-and-pins)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
@@ -28,9 +28,47 @@ If nothing changed, check which thread list you selected. BB displays one list a
 
 ## Find work
 
-Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. Choose **Needs you** to see outstanding questions and errors, or **Activity** for running, queued and unread work. **View options** opens your folders. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
+Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. Choose **Needs you** for decisions and failures. **Activity** shows running, queued and unread work. **View options** opens your folders. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
+
+**Optional follow-ups** sits below decisions and errors. A **Draft** is text or another unsent change BB has saved. A **Suggested reply** is a ready completion from [Composer Predictions](https://getbb.app/marketplace/composer-predictions). The chat can be idle in both cases. Open the row to review it. Superpowers never accepts, generates or sends a prediction.
+
+The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. The optional count can therefore change as a suggestion finishes or a draft is cleared.
 
 If work changed while you were away, open **Since your last visit**. The recent activity view checks the latest messages and any saved BB Recap on demand. Follow the links to a reply, file or child chat for details. The view can miss work outside the recent history. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
+
+## Work so far
+
+Look above the composer in an existing chat. The strip appears when there is an update, a request, a running turn, an error or a current saved recap. Select it to see the latest request and up to three recent replies. Select an entry to open the original message. Escape closes the expanded view.
+
+- **While working**, an expanded strip checks for the current plan step about every 15 seconds while visible. Providers without a plan still show available updates.
+- **After a reply**, the strip can use a current saved summary from [Recap](https://getbb.app/marketplace/bb-recap). If you see two banners, set Recap’s display mode to **On demand**. Each plugin controls its own display.
+- **Without Recap**, the strip uses the conversation previews already available in BB. It cannot summarise parts of history BB has not loaded. It sends no new message, loads no full transcript and adds nothing to the model prompt.
+
+Turn it off in **Settings → Plugins → Superpowers → This device → Chat tools → Work so far above the composer**. **Since your last visit** is a separate on-demand view.
+
+## Artefacts
+
+### One chat
+
+Choose **+ → Artefacts** in an existing chat to open its side tab. Open a pinned reply at the exact message, preview a pinned file with BB or select a page to open it inside the tab. **Back** returns to the same results. The arrow in the reader opens the original Thread Pages view.
+
+To start a dashboard, enable [Thread Pages](https://getbb.app/marketplace/thread-pages) and choose **Draft a page request**. Add the purpose, data sources and what you want to do on the page. Send when ready. This button appends text to the current draft. It does not install anything, change permissions, publish a link or send the request.
+
+Thread Pages creates pages for top-level chats with a workspace. Child chats, forks and chats without a workspace can still keep their own pins. Open the original chat to request a shared dashboard. For pages only when you ask, leave **Agent instructions** off in Thread Pages.
+
+### Across chats
+
+Open **Artefacts** from BB’s main menu or choose **All artefacts** in a chat tab. Use **Pages** or **Pinned** to narrow results. Filter by project or search for a title, filename or chat. Use **Archived chats** to browse retained outputs separately. Hidden chats are excluded. Viewing the index never resumes a chat. Files already removed by BB retention cannot be recovered here.
+
+The index reads pin metadata in batches. It checks storage names for 16 chats at first, with at most two concurrent lookups. **Check more chats** brings in the next batch. Search by chat name to prioritise one you know. Open **Refresh** after a manual edit, a connection change or enabling Thread Pages. The index also rechecks a chat when BB reports a new answer. A partial result can mean an offline machine or a file list that hit the limit of 80 HTML matches.
+
+### Where pages live
+
+Keep reusable documents in the owning chat’s BB storage. After `bb pages init`, respect a `SKIP` result and follow `bb pages guide`. Use the returned root and a name such as `artefacts/launch-dashboard.html`. A standalone named page works without an index. Preserve unrelated pages when you update it.
+
+Superpowers recognises `index.html` and named HTML files directly inside `artefacts/`, `artifacts/` or `pages/`. Names start with a letter or number and can contain spaces, dots, underscores and hyphens. Other HTML files, uploads, partials and build reports outside these locations stay out of page discovery. You can still [pin a file explicitly](#pinned-outputs).
+
+No page HTML or message body is read to fill the index. Only opening a page loads it through Thread Pages and its sandbox. Interactions such as submitting forms follow that plugin’s permissions and may start work in the original chat. **Back** exits the page, so save any changes first.
 
 ## Chat context
 
@@ -114,7 +152,13 @@ The hint uses English phrases and word overlap. After 800 ms it compares a singl
 
 Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
 
-Under **View options → Pinned chats**, choose **Manual** to show drag handles. Drag one regular pin onto another. On touch, hold briefly before dragging. With a chat focused, press Space, move with the arrow keys and press Space again. Escape cancels. Choosing **A–Z** sorts by title without replacing the saved order. This is the same shared setting as **Alphabetical pins** in plugin settings. Unpinned chats keep their normal sort order.
+In **All**, drag a regular pinned chat by its avatar onto another pin. Hold briefly on a touch screen. With the chat focused, press Space, use the arrow keys and press Space again. Escape cancels. Close search first. Pin dragging stays out of **Needs you**, **Activity** and the archive.
+
+- **A–Z** keeps the positions you choose. Other pins fill the gaps alphabetically as you add and rename chats. In the moved chat’s menu, choose **Return to A–Z** to release its position. Unpinning and pinning it again also starts fresh.
+- **Manual** uses BB’s own pinned order. The two orders are independent. Change the mode in **View options → Pinned chats** or with **Alphabetical pins** in plugin settings.
+- **Subthreads** use a separate six-dot grip on expanded rows. Drag to **Move to top level**, or use the row menu. This moves the thread and its children. **Undo** returns it to its original parent when the move is still safe.
+
+Bots have a [separate order](#bots). Unpinned chats keep their usual sort order.
 
 **Child chat providers** labels each child with the provider it already uses.
 

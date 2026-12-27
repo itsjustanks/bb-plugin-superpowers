@@ -3,7 +3,7 @@ import { useSettings } from "@get-bb/plugin-sdk/app";
 import { parseSettings } from "@/lib/settings";
 import {
   botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
-  phoneChatTools, phoneSpacing, returnBrief, threadMentionBadges, topicGuide, type DeviceLayout, type DeviceToggle,
+  phoneChatTools, phoneSpacing, returnBrief, workSoFar, threadMentionBadges, topicGuide, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
 
@@ -75,6 +75,8 @@ export function DeviceSettings() {
       <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
       <PhoneComposerSetting />
       <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
+      <DeviceSwitch toggle={workSoFar} label="Work so far above the composer" />
+      <small>Follow recent updates and open the original messages. Uses a saved BB Recap when available.</small>
       <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
       <small>Remember visit times on this device. Recent messages and saved recaps load only when you open the summary.</small>
       <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
@@ -86,7 +88,7 @@ export function DeviceSettings() {
       <button type="button" onClick={() => {
         deviceLayout.set(deviceLayout.defaultValue());
         for (const t of [focusTabs, botComposer, topicGuide, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
-          returnBrief, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
+          returnBrief, workSoFar, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>
       {reset && <span role="status">Device defaults restored.</span>}

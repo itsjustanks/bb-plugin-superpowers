@@ -24,6 +24,7 @@ import type { ProviderSummary } from "./chat-row";
 import { childTree, type Chat, type ChildNode } from "@/lib/model";
 import { sidebarReason, type Parent } from "@/lib/child-archive";
 import { earlier, sessionOf } from "@/lib/provider-sessions";
+import type { FollowUp } from "@/lib/chat-activity";
 import { laneOf, statusMessage } from "@/lib/status";
 import { formatChatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -88,8 +89,12 @@ export function SubThreadToggle({
   );
 }
 
-function ChildStatus({ node }: { node: ChildNode }) {
+function ChildStatus({ node, followUp }: { node: ChildNode; followUp?: FollowUp }) {
   const { t } = useChat().i18n;
+  if (followUp) return <span className="shrink-0 text-muted-foreground" title={t(followUp === "draft" ? "row.draft" : "focus.suggestion")}>
+    <Icon name={followUp === "draft" ? "Edit" : "Sparkles"} className="size-3" />
+    <span className="sr-only">{t(followUp === "draft" ? "row.draft" : "focus.suggestion")}</span>
+  </span>;
   const lane = laneOf(node.thread);
   if (lane === null) return <span className="size-1.5 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />;
   const [key, params] = statusMessage(node.thread, lane);
@@ -102,6 +107,7 @@ function ChildStatus({ node }: { node: ChildNode }) {
 }
 
 function ChildRow({
+  followUp,
   main, provider, parentId, disclosure,
   onArchive,
   node,
@@ -109,6 +115,7 @@ function ChildRow({
   now,
   onOpen,
 }: {
+  followUp?: FollowUp;
   main: boolean;
   parentId: string;
   disclosure: { count: number; expanded: boolean; onToggle: () => void } | null;
@@ -209,7 +216,7 @@ function ChildRow({
             active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
           )}
         >
-          <ChildStatus node={node} />
+          <ChildStatus node={node} followUp={followUp} />
           {provider !== undefined && (
             <span className="sp-provider" title={provider?.displayName ?? thread.providerId}>
               <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
@@ -246,6 +253,7 @@ function ChildRow({
 
 /** The opened children, under their chat: a guide line on the left, one small row each. */
 export function SubThreadRows({
+  followUps,
   row,
   nested = false,
   protection,
@@ -260,6 +268,7 @@ export function SubThreadRows({
 }: {
   row: Chat;
   nested?: boolean;
+  followUps?: ReadonlyMap<string, FollowUp>;
   folded: ReadonlySet<string>;
   toggleBranch: (id: string) => void;
   protection?: { picks: ReadonlyMap<string, string>; protectedIds: ReadonlySet<string> } | null;
@@ -309,6 +318,7 @@ export function SubThreadRows({
       >
         {shown.map((node) => (
           <ChildRow
+            followUp={followUps?.get(node.thread.id)}
             key={node.thread.id}
             node={nested ? { ...node, depth: node.depth + 1 } : node}
             onArchive={archiveAction(node)}

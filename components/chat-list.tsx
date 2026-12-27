@@ -20,6 +20,7 @@ import {
 import {
   experimental_useProviders,
   experimental_useSidebarThreads,
+  useSidebarThreadDraftIds,
   useBbNavigate,
   type PluginThreadListProps,
 } from "@get-bb/plugin-sdk/app";
@@ -27,6 +28,7 @@ import {
 import { DndContext } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
+import { useSuggestedReplies } from "@/hooks/use-suggested-replies";
 import { useMessageSearch } from "@/hooks/use-message-search";
 import { MutedRefreshProvider, useMutedThreads } from "@/hooks/use-muted";
 import { usePaging } from "@/hooks/use-paging";
@@ -78,7 +80,6 @@ import { ProjectColorsProvider } from "./project-colors";
 import { RowActionsProvider } from "./row-actions";
 import { SearchBar } from "./search-bar";
 import { MainChatProvider, useMainChats } from "./main-chats";
-import { alphabetizePins } from "@/lib/main-chat";
 import { Icon } from "./ui/icon";
 import { SubThreadRows } from "./sub-threads";
 import { SidebarArchiveReview } from "./child-archive";
@@ -265,7 +266,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   // are not pushed into the in-between hues by empty ones.
   const projectsInUse = useMemo(() => projectsByUse(chats, projects), [chats, projects]);
   const { muted, refresh: refreshMuted } = useMutedThreads(threads);
-  const activity = useMemo(() => chatActivity(chats, muted), [chats, muted]);
+  const drafts = useSidebarThreadDraftIds(threads);
+  const suggestions = useSuggestedReplies(chats, activeThreadId, muted, drafts,
+    focused && !archiveMode && status === "ready", view === "needs");
+  const activity = useMemo(() => chatActivity(chats, muted, drafts, suggestions), [chats, muted, drafts, suggestions]);
   const folders = useMemo(
     () => buildFolders(chats, projects, sections, layout, now, (row) => muted.has(row.thread.id)),
     [chats, projects, sections, layout, now, muted],
@@ -284,11 +288,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     if (next === "all") setFolder("all");
   };
 
-  const { ordered: manual, movePin } = usePinnedOrder(chats, t("toast.reorderFailed"));
-  const ordered = useMemo(
-    () => settings.alphabeticalPins ? alphabetizePins(chats, i18n.locale) : manual,
-    [chats, i18n.locale, manual, settings.alphabeticalPins],
-  );
   const [draggingPin, setDraggingPin] = useState(false);
 
   const needle = query.trim().toLocaleLowerCase();
@@ -310,12 +309,18 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     }
     return rows;
   }, [chats, shortcuts, profiles, status]);
+  const visibleAssistants = useMemo(() => new Map([...assistants].filter(([, a]) =>
+    (a.profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen)),
+    [assistants, currentFolder?.kind, archiveMode, needle, searchOpen]);
+  // A bot already in the shortcut strip must not consume an A–Z slot.
+  const pinRows = useMemo(() => settings.alphabeticalPins && visibleAssistants.size
+    ? chats.filter(chat => !visibleAssistants.has(chat.thread.id)) : chats,
+    [settings.alphabeticalPins, chats, visibleAssistants]);
+  const { ordered, movePin, resetFor } = usePinnedOrder(pinRows, settings.alphabeticalPins, i18n.locale, t("toast.reorderFailed"));
   const search = useMemo(() => needle
     ? searchChats(ordered, projects, needle, messageSearch.matches, currentFolder,
         new Map([...assistants].map(([id, a]) => [id, a.profile.name])))
     : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistants]);
-  const visibleAssistants = new Map([...assistants].filter(([, a]) =>
-    (a.profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen));
   // Extra shortcuts are visual siblings of the main bot's subthreads. Never
   // reparent them in BB or let one bot inherit another's settings or inbox.
   const [leadBot, ...otherBots] = visibleAssistants.values();
@@ -376,7 +381,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const grouped = settings.projects === "headers" && !archiveMode && needle === "";
   const showProject = needle !== "" || !activeFolder.startsWith("project:") && !grouped;
   const showHost = (hosts?.length ?? 0) > 1;
-  const pinDragAllowed = !settings.alphabeticalPins && !archiveMode && needle === "";
+  const pinDragAllowed = !archiveMode && !subView && needle === "";
 
   const pinnedIds = useMemo(
     () => (pinDragAllowed ? visible.filter((chat) => chat.thread.isPinned).map((chat) => chat.thread.id) : []),
@@ -415,6 +420,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       row: chat,
       focused,
       waiting: !!waiting?.length,
+      followUp: focused ? activity.followUps.get(id) : undefined,
       active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
       subThreads: hasChildren || isLead ? {
         expanded: isOpen, onToggle: toggle, count: hasChildren ? chat.children.length : 0,
@@ -438,7 +444,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     };
     const chatRow =
       pinDragAllowed && chat.thread.isPinned && !isAssistant ? (
-        <SortableChatRow {...props} />
+        <SortableChatRow {...props} onResetPin={resetFor(chat)} />
       ) : (
         <ChatRow {...props} sortable={null} />
       );
@@ -451,6 +457,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
         {isOpen && hasChildren ? (
           <SubThreadRows
+            followUps={focused ? activity.followUps : undefined}
             nested={nested}
             row={chat}
             protection={protection}
@@ -573,7 +580,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                   </li>}
               </ul>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
-                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} choose={selectView}
+                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} optional={activity.followUps.size} choose={selectView}
                   search={searchButton} create={!showSearch && newChat} top={toTop}
                   options={optionsVisible} folder={!subView && activeFolder !== "all"}
                   toggleOptions={() => {
@@ -600,7 +607,6 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
 
             <div
               ref={listRef}
-              data-arranging={focused && options && !showSearch && pinDragAllowed || undefined}
               tabIndex={-1}
               role="region"
               aria-label={t("list.label")}

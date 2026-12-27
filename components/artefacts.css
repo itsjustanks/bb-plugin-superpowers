@@ -1,0 +1,95 @@
+/* Both BB surfaces use the panel's own width. No viewport or UI-scale override. */
+.sp-art {
+  container: artefacts / inline-size;
+  display: flex; flex: 1; min-width: 0; min-height: 0; width: 100%; height: 100%;
+  color: var(--foreground); font-size: .875rem; line-height: 1.45;
+  --art-green: color-mix(in srgb, #18a18c 76%, var(--foreground));
+  --art-hit: 2.25rem;
+}
+.sp-art-scroll { width: 100%; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.sp-art-content {
+  max-width: 68rem; margin: 0 auto; padding: clamp(.875rem, 4cqw, 3rem);
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem;
+}
+.sp-art svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+.sp-art :is(button,a,select) { cursor: pointer; touch-action: manipulation; }
+.sp-art :is(input,button,a,select):focus-visible {
+  outline: 2px solid var(--ring); outline-offset: -2px;
+}
+.sp-art :is(button,a):disabled { opacity: .6; cursor: default; }
+.sp-art :is(h2,h3,p,ul) { margin: 0; }
+.sp-art h2 { font-size: 1.425rem; line-height: 1.22; font-weight: 620; letter-spacing: -.025em; }
+.sp-art[data-thread] h2, .sp-art h3 { font-size: 1rem; font-weight: 600; }
+.sp-art :is(p, small) { color: var(--muted-foreground); overflow-wrap: anywhere; }
+.sp-art p { font-size: .8125rem; }
+.sp-art :is(h2,h3) + p { margin-top: .25rem; }
+.sp-art :is(header, .sp-art-actions, .sp-art-filters, .sp-art-search) {
+  display: flex; align-items: center; gap: .5rem;
+}
+.sp-art-content header { flex-wrap: wrap; justify-content: space-between; row-gap: .875rem; }
+.sp-art-content header > div:first-child { min-width: 0; flex: 1 1 12rem; }
+.sp-art-content header p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sp-art-actions { flex-wrap: wrap; }
+.sp-art .sp-art-button, .sp-art .sp-art-reader header a, .sp-art .sp-art-filters button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .375rem; max-width: 100%;
+  min-height: var(--art-hit); padding: .345rem .725rem; border-radius: .625rem;
+  font-size: .8125rem; font-weight: 500; line-height: 1.35;
+}
+.sp-art .sp-art-button { border: 1px solid var(--border); justify-self: start; }
+.sp-art .sp-art-button:not(:disabled):hover, .sp-art-reader header a:hover,
+.sp-art .sp-art-filters button:hover, .sp-art-filters button[aria-pressed="true"] {
+  background: var(--accent); color: var(--accent-foreground);
+}
+.sp-art-search { flex-wrap: wrap; }
+.sp-art-search label { position: relative; display: flex; align-items: center; flex: 2 1 16rem; min-width: 0; }
+.sp-art-search svg { position: absolute; left: .75rem; color: var(--muted-foreground); }
+.sp-art-search input, .sp-art-search select {
+  border: 1px solid var(--input); border-radius: .625rem; font-size: inherit;
+  height: max(2.5rem,var(--art-hit)); background: var(--background); color: inherit;
+}
+.sp-art-search input { padding-inline-start: 2.25rem; min-width: 0; }
+.sp-art-search select { padding: .25rem .5rem; flex: 1 1 10rem; max-width: 100%; min-width: 0; }
+.sp-art .sp-art-filters { gap: .125rem; color: var(--muted-foreground); flex-wrap: wrap; }
+.sp-art-filters button span { font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.sp-art-list { display: grid; list-style: none; padding: 0; gap: .75rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); }
+.sp-art-list li {
+  min-width: 0; display: flex; align-items: stretch; overflow: hidden;
+  border-radius: .875rem; border: 1px solid var(--border);
+}
+.sp-art-list li:focus-within, .sp-art-list li:hover { border-color: color-mix(in srgb, var(--foreground) 25%, var(--background)); }
+.sp-art-list button { min-width: 0; border-radius: .75rem; }
+.sp-art-open { display: flex; text-align: start; align-items: center; flex: 1; gap: .875rem; padding: .95rem .75rem .95rem 1rem; }
+.sp-art-open:hover, .sp-art-source:hover { background: color-mix(in srgb, var(--accent) 65%, transparent); }
+.sp-art-source { width: var(--art-hit); flex: none; color: var(--muted-foreground); display:grid; place-items:center; }
+.sp-art-source:hover { color: var(--foreground); }
+.sp-art-icon {
+  display:grid; place-items:center; flex: none; width: 2.25rem; height: 2.25rem;
+  background: var(--muted); color: var(--muted-foreground); border-radius: .675rem;
+}
+.sp-art-icon[data-page] { background: color-mix(in srgb, var(--art-green) 12%, transparent); color: var(--art-green); }
+.sp-art-icon svg { width: 1.125rem; height: 1.125rem; }
+.sp-art-label { display:grid; gap: .1rem; min-width:0; }
+.sp-art-label > *, .sp-art-reader header strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-art-label strong, .sp-art-reader header strong { font-weight: 575; }
+.sp-art-label :is(small,span) { font-size: .75rem; color: var(--muted-foreground); }
+.sp-art-empty { display: grid; gap: .5rem; justify-items: center; align-content: center; text-align: center; padding: 2rem .625rem; }
+.sp-art-empty > svg { color: var(--art-green); width: 1.5rem; height: 1.5rem; }
+.sp-art-empty p { max-width: 42ch; }
+.sp-art-empty .sp-art-button { justify-self: center; }
+.sp-art-footer { border-top:1px solid var(--border); padding-block-start:1rem; display:grid; gap:.5rem; }
+.sp-art p a { text-decoration: underline; text-underline-offset: .15em; color: var(--foreground); }
+.sp-art-reader { display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; }
+.sp-art-reader header { flex:none; padding:.5rem; border-bottom:1px solid var(--border); }
+.sp-art-reader header strong { flex:1; }
+.sp-art-reader iframe { display:block; width:100%; flex:1; min-height: 0; border:0; background:var(--background); }
+@container artefacts (width < 28rem) {
+  .sp-art-list { gap:.5rem; }
+  .sp-art-open { padding:.75rem .625rem; gap:.625rem; }
+  .sp-art .sp-art-filters button { padding-inline:.5rem; }
+  .sp-art :is(.sp-art-button,.sp-art-reader header a) { padding-inline:.625rem; }
+}
+@media (pointer: coarse) {
+  .sp-art { --art-hit:44px; }
+  .sp-art-search :is(input,select) { font-size:max(1rem,16px); }
+}

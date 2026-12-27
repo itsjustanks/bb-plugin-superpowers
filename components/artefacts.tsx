@@ -1,0 +1,225 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  experimental_useSidebarThreads, experimental_useTabVisible, useBbNavigate, useComposer,
+  type ComposerPlusMenuItem, type ExperimentalThreadTabProps,
+} from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
+import { useArtefacts } from "@/hooks/use-artefacts";
+import { canHavePage, pageRequest, pageUrl, SHELF_BATCH, THREAD_PAGES, type Artefact, type CatalogueChat } from "@/lib/artefacts";
+import { appendToDraft } from "@/lib/composer-action";
+import { Icon } from "./ui/icon";
+import { Input } from "./ui/input";
+import "./artefacts.css";
+
+export const artefactsTab = {
+  id:"artefacts", title:"Artefacts", icon:"Layers", context:{kind:"thread"},
+  availability:"action", layout:"flush", component:ThreadArtefacts,
+} as const;
+
+export const artefactsMenu: ComposerPlusMenuItem = {
+  id:"artefacts", label:"Artefacts", icon:"Layers", description:"Open this chat’s pages and pinned outputs",
+  disabled: composer => composer.scope.kind !== "thread",
+  run({composer,panel}) {
+    if (composer.scope.kind !== "thread") return;
+    if (!panel.openTab({tab:artefactsTab})) toast.error("Open Artefacts from BB’s main menu.");
+  },
+};
+
+function ThreadArtefacts({threadId}: ExperimentalThreadTabProps) {
+  const shown = experimental_useTabVisible();
+  return <Library key={threadId} threadId={threadId} shown={shown}/>;
+}
+export function AllArtefacts() { return <Library/>; }
+
+function NewPage({chat}: {chat:CatalogueChat}) {
+  const composer = useComposer();
+  if (composer.scope.kind !== "thread" || composer.scope.threadId !== chat.id ||
+      composer.scope.projectId !== chat.projectId || composer.scope.environmentId !== (chat.environment?.id ?? null)) return null;
+  const owner = {...composer.scope,key:composer.key};
+  const added = composer.text.includes(pageRequest);
+  const add = () => {
+    try {
+      if (composer.text.includes(pageRequest)) return;
+      if (!appendToDraft(composer,owner,pageRequest)) throw Error();
+      toast.success("Page request added to the draft.");
+    } catch { toast.error("This chat changed. Reopen Artefacts in the right chat."); }
+  };
+  return <button type="button" className="sp-art-button" disabled={added || composer.isSubmitting} onClick={add}>
+    <Icon name="Plus"/>{added ? "Added to draft" : "Draft a page request"}
+  </button>;
+}
+
+type Document = Extract<Artefact,{kind:"page"}>;
+type Entry = {chat:CatalogueChat; item:Artefact; project:string};
+type Choice = {chatId:string; path:string};
+type Kind = "all" | Artefact["kind"];
+const active = {experimental_lifecycles:["active" as const]};
+const archive = {experimental_lifecycles:["archived" as const]};
+const match = (value: string, needle: string) => value.toLocaleLowerCase().includes(needle);
+
+function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
+  const [archived,setArchived] = useState(false);
+  const {threads,projects,status} = experimental_useSidebarThreads(archived ? archive : active);
+  const navigate = useBbNavigate();
+  const [term,search] = useState("");
+  const [project,filter] = useState("");
+  const [limit,more] = useState(SHELF_BATCH);
+  const [kind,select] = useState<Kind>("all");
+  const [choice,choose] = useState<Choice>();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const needle = term.trim().toLocaleLowerCase();
+  const names = useMemo(() => new Map(projects.map(p=>[p.id,p.name])),[projects]);
+  const visible = useMemo(() => status !== "ready" ? [] : threads.filter(t => !t.isHidden &&
+    (archived ? t.isArchived && t.archivedAt != null : !t.isArchived && t.archivedAt == null) &&
+    (!threadId || t.id === threadId) && (!project || t.projectId === project))
+    .sort((a,b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id)),[status,threads,project,threadId,archived]);
+  // A known chat name is searchable before requesting its file list.
+  const matchesChat = (chat:CatalogueChat) => match(chat.displayTitle,needle) || match(names.get(chat.projectId) || "",needle);
+  const byTitle = needle ? visible.filter(matchesChat) : [];
+  const selected = [...new Set([...byTitle,...visible.slice(0,limit)])].slice(0,limit);
+  const {shelves,pages,reset} = useArtefacts(selected,visible.map(t=>t.id),shown);
+  const rows: Entry[] = [];
+  let partial = 0, complete = 0;
+  for (const chat of visible) {
+    const shelf = shelves.get(chat.id);
+    if (!shelf) continue;
+    if (!shelf.pinsOnly) complete++;
+    if (shelf.partial || shelf.truncated) partial++;
+    for (const item of shelf.items) {
+      if (item.kind === "page" && !canHavePage(chat)) continue;
+      rows.push({chat,item,project:names.get(chat.projectId) || "Project"});
+    }
+  }
+  const filtered = rows.filter(({chat,item}) => !needle || matchesChat(chat) || match(item.title,needle) ||
+    (item.kind === "page" && match(item.path,needle)));
+  const items = filtered.filter(row => kind === "all" || row.item.kind === kind);
+  const loading = status === "loading" || selected.some(t=>!shelves.has(t.id) || shelves.get(t.id)?.pinsOnly);
+  const current = visible[0];
+  const parentId = threadId && (current?.parentThreadId || current?.sourceThreadId);
+  const parent = parentId && threads.find(t => t.id === parentId && !t.isHidden && !t.isArchived && t.archivedAt == null);
+  const document = choice && rows.find(({chat,item})=>chat.id === choice.chatId &&
+    item.kind === "page" && item.path === choice.path);
+  const back = () => {
+    choose(undefined);
+    requestAnimationFrame(()=>opener.current?.focus({preventScroll:true}));
+  };
+  function open({chat,item}:Entry,button:HTMLButtonElement) {
+    if (item.kind === "page") {
+      opener.current = button;
+      choose({chatId:chat.id,path:item.path});
+      return;
+    }
+    const {target} = item.pin;
+    if (target.kind === "message") {
+      navigate.toThread(chat.id,{messageSeq:target.seq});
+      return;
+    }
+    try {
+      if (target.kind === "workspace" && chat.environment?.id !== target.environmentId) {
+        toast.error("The workspace changed. Check the original chat."); return;
+      }
+      const file = target.kind === "workspace" ? target : {...target,threadId:chat.id};
+      if (navigate.experimental_openFilePreview({target:file,location:null})) return;
+    } catch { /* File access and preview belong to BB. */ }
+    toast.error("BB couldn’t open this file. Check the original chat.");
+  }
+  const pageCount = filtered.filter(r=>r.item.kind === "page").length;
+  const remaining = visible.length - complete;
+  return <section className="sp-art" aria-label={threadId ? "Chat artefacts" : "All artefacts"} data-thread={!!threadId || undefined}>
+    <div className="sp-art-scroll" hidden={!!choice}>
+      <div className="sp-art-content">
+        <header>
+          <div><h2>{threadId ? "This chat" : "Artefacts"}</h2>
+            <p>{threadId ? current?.displayTitle : archived
+              ? "Saved pages and pinned outputs from archived chats" : "Pages and pinned outputs from your active chats"}</p></div>
+          <div className="sp-art-actions">
+            <button type="button" className="sp-art-button" onClick={reset}>Refresh</button>
+            {threadId && <button type="button" className="sp-art-button" onClick={()=>navigate.toPluginPanel("artefacts")}>
+              All artefacts<Icon name="ArrowUpRight"/></button>}
+          </div>
+        </header>
+        {status === "error" || (threadId && !current && status === "ready") ?
+          <p role="alert">This chat list is unavailable. Reopen it in BB.</p> : <>
+          {(!threadId || rows.length > 5 || term) && <div className="sp-art-search">
+            <label><Icon name="Search"/><Input type="search" placeholder="Find an artefact or chat" aria-label="Find an artefact or chat"
+              value={term} onChange={e=>search(e.target.value)}/></label>
+            {!threadId && <select aria-label="Project" value={project} onChange={e=>{
+              filter(e.target.value); more(SHELF_BATCH);
+            }}><option value="">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+            {!threadId && <select aria-label="Chat status" value={archived ? "archived" : "active"} onChange={e=>{
+              setArchived(e.target.value==="archived"); filter(""); more(SHELF_BATCH);
+            }}><option value="active">Active chats</option><option value="archived">Archived chats</option></select>}
+          </div>}
+          {(!threadId || rows.length > 5 || kind !== "all") && <div role="group" aria-label="Artefact type" className="sp-art-filters">
+            {([["all","All",filtered.length],["page","Pages",pageCount],["pin","Pinned",filtered.length-pageCount]] as const)
+              .map(([key,label,count])=><button key={key} type="button" onClick={()=>select(key)}
+                aria-pressed={kind===key}>{label} <span>{count}</span></button>)}
+          </div>}
+          {!!items.length && <ul className="sp-art-list">{items.map(row=>{
+            const {item,chat}=row;
+            const tag=item.kind === "page" ? "Page" : item.pin.target.kind === "message" ? "Pinned message" : "Pinned file";
+            return <li key={chat.id+":"+item.key}>
+              <button type="button" className="sp-art-open" onClick={event=>open(row,event.currentTarget)}
+                aria-label={item.title+" · "+tag+" · "+chat.displayTitle}>
+                <span className="sp-art-icon" data-page={item.kind==="page"||undefined}>
+                  <Icon name={item.kind==="page" ? "BookOpen" : "Pin"}/></span>
+                <span className="sp-art-label"><small>{tag}{!threadId && " · "+row.project}</small>
+                  <strong>{item.title}</strong>
+                  {!threadId && <span>{chat.displayTitle}</span>}</span>
+              </button>
+              {!threadId && <button type="button" className="sp-art-source" aria-label={"Open chat · "+chat.displayTitle}
+                title="Open chat" onClick={()=>navigate.toThread(chat.id)}><Icon name="ArrowUpRight"/></button>}
+            </li>;
+          })}</ul>}
+          {loading && <p role="status">Looking for pages and pins…</p>}
+          {!loading && !items.length && <div className="sp-art-empty">
+            <Icon name="Layers"/>
+            <h3>{needle || kind !== "all" ? "No matches here" : "No artefacts here yet"}</h3>
+            <p>{needle || kind !== "all" ? "Try another name or change the filter."
+              : archived ? "Choose another project or switch to active chats."
+              : threadId && current && !canHavePage(current) ? "Pin a message or file in this chat to see it here."
+              : "Pin a message or file in a chat, or ask for a reusable page like a dashboard or a report."}</p>
+          </div>}
+          {!!partial && <p role="status">Some results are missing or the file list was cut short. Refresh to check again.</p>}
+          {!threadId && !!remaining && !loading && <button type="button" className="sp-art-button"
+            onClick={()=>more(n=>n+SHELF_BATCH)}>Check more chats · {remaining} left</button>}
+          {threadId && current && !canHavePage(current) && <div className="sp-art-footer">
+            <p>Thread Pages needs a top-level chat with a workspace. Pinned outputs work here.</p>
+            {parent && <button type="button" className="sp-art-button" onClick={()=>navigate.toThread(parent.id)}>
+              Open original chat<Icon name="ArrowUpRight"/></button>}
+          </div>}
+          {threadId && current && canHavePage(current) && <div className="sp-art-footer">
+            {pages==="ready" && <><NewPage chat={current}/><p>Describe what you want in the composer. Review before sending.</p></>}
+            {pages==="unavailable" && <Companion/>}
+          </div>}
+        </>}
+      </div>
+    </div>
+    {choice && (document && document.item.kind==="page"
+      ? <Reader chat={document.chat} item={document.item} ready={pages==="ready"} back={back}/>
+      : <div className="sp-art-empty"><p>That page is no longer available.</p>
+        <button type="button" className="sp-art-button" onClick={back}>Back to artefacts</button></div>)}
+  </section>;
+}
+
+function Companion() {
+  return <p>For interactive pages, enable <a href={THREAD_PAGES} target="_blank" rel="noopener noreferrer">Thread Pages</a> and refresh.
+    Pinned outputs work on their own.</p>;
+}
+
+function Reader({chat,item,ready,back}:{chat:CatalogueChat;item:Document;ready:boolean;back:()=>void}) {
+  const href = pageUrl(chat.id,item.path);
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(()=>{ref.current?.focus();},[]);
+  return <div className="sp-art-reader">
+    <header><button ref={ref} type="button" className="sp-art-button" onClick={back}>Back</button>
+      <strong>{item.title}</strong>
+      {ready && href && <a href={href} aria-label="Open original page in new tab" title="Open original page"
+        target="_blank" rel="noopener noreferrer"><Icon name="ArrowUpRight"/></a>}
+    </header>
+    {ready && href
+      ? <iframe key={href} title={item.title} src={href} referrerPolicy="no-referrer"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" allow="camera 'none'; microphone 'none'; geolocation 'none'"/>
+      : <div className="sp-art-empty"><Companion/></div>}
+  </div>;
+}

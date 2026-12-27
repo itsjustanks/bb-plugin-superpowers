@@ -1,18 +1,20 @@
 # BB Superpowers
 
-See who needs a reply, split off a side task and review the result without losing your place in [BB](https://getbb.app).
+Run several agents in [BB](https://getbb.app) and pick up where you left off. See **who needs a decision**, **what changed** and **where the work lives** without reading every thread again.
 
-[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [User guide](docs/guide.md) · [What’s new](CHANGELOG.md) · [MIT](LICENSE)
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Artefacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 [![One chat, three agents. The Studio assistant stays above a checkout review with three child threads in Codex and Claude Code.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
 
-## What can I do with it?
+## Where do I start?
 
-A checkout test is running, a refund email is queued and an agent needs a decision. Where do you start?
+A checkout test is running. The refund email is still a draft. Yesterday’s launch dashboard is somewhere in another chat. Here’s where to look.
 
 | I want to… | Open |
 | --- | --- |
 | Answer the agent waiting on me | [Needs you](#go-straight-to-the-next-decision) |
+| Get back up to speed before replying | [Work so far](#pick-up-where-you-left-off) |
+| Reopen a dashboard, file or answer | [Artefacts](#open-a-dashboard-in-the-chat) |
 | Give a side task its own context | [Send as subthread](#keep-a-side-task-separate) |
 | Give an assistant a job and an inbox | [Pin as bot](#give-each-pin-a-job) |
 | Show an editor the exact frame to change | [Media Studio](#review-a-cut-or-a-screenshot) |
@@ -33,7 +35,27 @@ Review the source in BB’s install prompt. Community plugins run with full trus
 2. In **Settings → Plugins → Superpowers**, enable **Expandable sub-agents**. Leave **Fold sub-agents into their parent chat** on.
 3. Select the number beside a parent chat. Turn on **Main chats** to keep your most-used child at the top.
 
-Coming from Chat Sidebar? Your folders stay there. You can switch back in Appearance. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
+Try **+ → Artefacts** in an existing chat. It works with BB’s usual thread list too. If you’re coming from Chat Sidebar, your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
+
+## Open a dashboard in the chat
+
+[![The Artefacts library shows a launch dashboard, accessibility report, payment test results and a pinned checklist with their original chats.](screenshots/showcase/artefacts.png)](docs/guide.md#artefacts)
+
+**In one chat**, choose **+ → Artefacts**. A tab opens beside the conversation. Pick a page to use it, a pinned file to preview it, or a saved reply to jump to the original message.
+
+**Across chats**, open **Artefacts** in BB’s main menu. Search by name, choose a project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
+
+**For a new page**, enable [Thread Pages](https://getbb.app/marketplace/thread-pages), then choose **Draft a page request** in a top-level workspace chat. Add what you need and review the draft before you send. Try this request.
+
+> Build a launch dashboard from the work in this thread. Show the unresolved checks first, group the rest by owner and let me filter by status. Keep it in this chat.
+
+The dashboard stays in the chat’s storage. A future edit can update the same page. Superpowers never needs to install a plugin for each dashboard. [Page locations and limits](docs/guide.md#artefacts)
+
+## Pick up where you left off
+
+[![Work so far expands above the composer to show a live checklist step, the latest request and earlier results.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
+
+Expand **Work so far** above the composer. Open a recent update to check the original wording, or see the step an agent is working on. The strip uses message previews BB already has. It can include a current saved [Recap](https://getbb.app/marketplace/bb-recap), and never asks a model to write one.
 
 ## Keep a side task separate
 
@@ -43,15 +65,15 @@ The check runs locally on eligible English drafts. It makes no model calls. Pref
 
 ## Go straight to the next decision
 
-[![Needs you lists two questions. Activity groups the other threads under Working, Queued and Unread.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
+[![Needs you puts a decision first and separates an unsent draft and a suggested reply. Activity shows working and queued chats.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
 
-**All** keeps the chat tree. **Needs you** opens the exact chat waiting for a reply and separates failures from questions. **Activity** shows work in progress, queued messages and unread results. Your folders live under **View options**.
+**Needs you** puts questions and errors first. **Optional follow-ups** lists unsent drafts and ready suggestions from Composer Predictions. You decide what to send. **Activity** shows working, queued and unread chats. **All** takes you back to the tree.
 
 Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Tools → Recent activity**.
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
-To give a subthread its own place in the sidebar, drag its six dots onto **Move to top level**. Its history and children move with it. To arrange regular pins, choose **View options → Pinned chats → Manual**.
+To give a subthread its own place in the sidebar, drag its six dots onto **Move to top level**. Its history and children move with it. **A–Z** lets you drag a regular pin by its avatar and keeps the rest alphabetical. Choose **Return to A–Z** on that pin to release its position. [Keyboard and phone controls](docs/guide.md#folders-and-pins)
 
 **Keep a chat’s taste consistent.** Highlight a correction, choose **Remember for this chat…** and put it under **Do** or **Avoid**. [Chat context](docs/guide.md#chat-context) keeps earlier versions and shows shared BB memories and provider usage on separate tabs. You choose whether to include the saved preferences in new sessions.
 
@@ -189,11 +211,26 @@ For a conversation without tapping Send, turn on **Hands-free** for that call. A
 
 **Want lock screen alerts?** Check **Phone alerts** in the call sheet or **Settings → Plugins → Superpowers → Bot callbacks** in BB. Enable notifications for this server on your phone and send a test from your computer. [Phone setup](docs/guide.md#get-a-callback-on-the-lock-screen)
 
+## Choose your companions
+
+Start with Superpowers on its own. Add the companion that fits the work you do. BB keeps each plugin’s settings and permissions separate.
+
+| When you want to… | Pair Superpowers with |
+| --- | --- |
+| Revisit a dashboard or answer an interactive form | [Thread Pages](https://getbb.app/marketplace/thread-pages) by unifedev. Leave **Agent instructions** off if you only want pages on request. |
+| Compare options, screenshots or email drafts in the conversation | [Generative UI](https://getbb.app/marketplace/genui) by ComicBit. Start with **+ → Inline brief**. |
+| Include a saved summary above the composer | [Recap](https://getbb.app/marketplace/bb-recap) by MacHatter1. Set its display mode to **On demand** to avoid a second banner. |
+| Find a suggested next reply in **Needs you** | [Composer Predictions](https://getbb.app/marketplace/composer-predictions) by MacHatter1. Superpowers checks whether a suggestion is ready. |
+| Discover a command without loading the whole tool catalogue into a prompt | Our [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager). Review the connection before adding an app. |
+| Track a checklist or keep a project preference | BB’s **Tasks** and **Memory**. Open **Tasks** or **Chat context** in the thread. |
+
+Review each plugin before installation. Recap and Composer Predictions can use their own provider allowance. Opening the Superpowers index or summary never requests model generation.
+
 ## What stays in BB
 
 Superpowers uses BB’s existing chats and provider accounts. It reads thread metadata for badges and checks the first request of a possible handoff. Your device stores layout switches, media reviews and Studio presets. BB holds chat histories, output references, chat pins and archives. [Data, permissions and switching back](docs/guide.md#data-and-switching-back)
 
-Screenshots use fictional chats and services. The sidebar and bot captures use the installed plugin bundle with test data. The MCP app example uses the official MCP Apps client.
+Screenshots use fictional chats and services. The sidebar, bot, Artefacts and composer captures render installed Superpowers components with test data and BB styles. The MCP app example uses the official MCP Apps client.
 
 ## Development
 

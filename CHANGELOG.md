@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0
+
+- Open **+ → Artefacts** in an existing chat for its pages and pinned files or messages. Use **Artefacts** in BB’s main menu to search across chats and projects. Archived chats have their own filter.
+- Draft a request for a dashboard in an eligible workspace chat. The optional Thread Pages plugin hosts interactive documents. Superpowers opens a page only when you select it.
+- Expand **Work so far** above the composer for recent updates, the original messages, a live plan step when available and an optional saved Recap.
+- See unsent drafts and ready Composer Predictions in **Needs you → Optional follow-ups**, below questions and errors. Nothing is accepted or sent automatically.
+- Drag regular pins in **A–Z** order. Only the ones you place get a saved position. Choose **Return to A–Z** on a pin to release it. BB’s manual order is still available.
+
 ## 0.23.1
 
 - Cleaner labels in the marketplace pictures. Nothing in the plugin itself changed.

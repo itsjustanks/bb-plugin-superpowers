@@ -5,10 +5,12 @@
 // stays out of the app bundle.
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { MAX_PLACES } from "./pin-places";
 import { MAX_SWITCHES, threadIdPattern } from "./provider-sessions";
 
 import { CHAT_ICONS_CHANNEL, MAX_CHAT_ICONS, isChatIcon } from "./chat-icons";
 import { assistantDetails, assistantIcons, MAX_SHORTCUTS } from "./assistant";
+import { replyRpc } from "./reply-status";
 import { companionRpc } from "./companion-data";
 import { taskRpc } from "./task-contract";
 import { assistantRpc } from "./assistant-contract";
@@ -97,6 +99,12 @@ export const switchesSchema = z.object({
 }).strict();
 
 const sidebarId = z.string().regex(/^[A-Za-z0-9_-]{1,160}$/);
+export const pinPlaceState = z.object({
+  revision: z.number().int().nonnegative(),
+  places: z.array(z.object({
+    id: sidebarId, pinnedAt: z.number().int().nonnegative().nullable(), index: z.number().int().nonnegative(),
+  }).strict()).max(MAX_PLACES).refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
+}).strict();
 const assistantProfile = z.object({
   name: z.string().trim().max(64).regex(/^[^\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]*$/),
   color: z.enum(COLOR_IDS).nullable(),
@@ -110,9 +118,12 @@ export const assistantState = z.object({
 }).strict();
 
 export const rpcContract = defineRpcContract({
+  pin_places_get: { input: z.null(), output: pinPlaceState },
+  pin_places_set: { input: pinPlaceState, output: pinPlaceState.extend({ ok: z.boolean() }) },
   ...assistantRpc,
   ...taskRpc,
   ...companionRpc,
+  ...replyRpc,
   ...userMcpRpc,
   ...inboxRpc,
   assistant_get: { input: z.object({ threadId: sidebarId }).strict(), output: assistantState },

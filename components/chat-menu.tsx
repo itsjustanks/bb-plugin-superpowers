@@ -42,6 +42,7 @@ export function ChatMenu({
   onOpen,
   onRename,
   onRules,
+  onResetPin,
 }: {
   row: Chat;
   children: ReactNode;
@@ -50,6 +51,7 @@ export function ChatMenu({
   onOpen: (threadId: string, split: boolean) => void;
   onRename: () => void;
   onRules?: () => void;
+  onResetPin?: () => void;
 }) {
   const t = useT();
   const { settings } = useChat();
@@ -64,6 +66,10 @@ export function ChatMenu({
   const candidates = changeMain ? mainCandidates(row) : [];
 
   const inline: PluginThreadActionsInlineItem[] = [];
+  if (onResetPin) inline.push({
+    key: "reset-pin", group: GROUPS.organize,
+    action: { label: t("order.restore"), icon: "RotateCcw", run: onResetPin },
+  });
   const [reviewing, setReviewing] = useState(false);
   if (!earlier(thread) && !thread.isArchived && !thread.isHidden && !thread.parentThreadId && !thread.lifecycleOwnerThreadId) {
     const ids = shortcutIds(settings.assistantThreadId);

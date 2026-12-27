@@ -1,0 +1,95 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import app from "../app";
+import { project, thread } from "./fixtures";
+import { REPLY_BATCH } from "../lib/chat-activity";
+
+beforeEach(() => {
+  vi.stubGlobal("IntersectionObserver", class { observe() {} disconnect() {} unobserve() {} });
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const reply = (ready: string[]) => ({available:true, ready, generating:[]});
+async function mount({
+  phone = false, draftIds = ["note"], extra = 0,
+  get = async (_: { ids: string[] }) => reply(["ready", "stale"]),
+  positions = [{ id:"z", index:0, pinnedAt:3 }],
+} = {}) {
+  const loaded = await loadPluginApp(app);
+  const read = vi.fn(get);
+  const settings = vi.fn();
+  const setPlaces = vi.fn(async (input: unknown) => ({...(input as object), revision:3,ok:true}));
+  const rows = [thread("ready",{title:"Next step",isUnread:true,indicator:"unread-success"}),
+    thread("note",{title:"My note",isUnread:true,indicator:"unread-success"}),
+    thread("decision",{title:"Permission",hasPendingInteraction:true}),
+    thread("a",{title:"Atlas",isPinned:true,pinnedAt:1}),
+    thread("z",{title:"Zebra",isPinned:true,pinnedAt:3}),
+    thread("stale",{title:"Busy",status:"active"}),
+    ...Array.from({length:extra},(_,i) => thread("other"+i))];
+  const list = renderSlot(loaded.threadLists[0]!, {
+    activeThreadId:"ready",activeProjectId:null,onNavigate:vi.fn(),isCompactViewport:phone,
+    experimental_scrollElement:document.createElement("div"),
+  }, {
+    settings:{language:"English",alphabeticalPins:true},
+    sidebarDraftThreadIds:draftIds,
+    sidebarThreads:{status:"ready",threads:rows,projects:[project("proj_a","Design")],sections:[]},
+    rpc:{folders_get:()=>({layout:null,revision:0}), reply_status:input => read(input as {ids:string[]}), settings_set:settings,
+      pin_places_get:()=>({revision:2,places:positions}), pin_places_set:setPlaces},
+  });
+  return { read, list, settings, setPlaces };
+}
+const row = (id: string) => document.querySelector<HTMLElement>('[data-chat-row="'+id+'"]')!;
+const needs = () => screen.getByRole("button",{name:/Needs you/});
+
+describe("Sidebar suggestions", () => {
+  it.each([true,false])("links the exact optional follow-up below real requests on phone=%s",async phone => {
+    const { list, read } = await mount({phone});
+    await waitFor(() => expect(row("ready").textContent).toContain("Suggested reply"));
+    expect(row("ready").textContent).not.toContain("Done");
+    expect(row("note").textContent).toContain("Draft");
+    expect(read.mock.calls[0]![0].ids).not.toContain("note");
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 3");
+    expect(needs().hasAttribute("data-optional")).toBe(false);
+    fireEvent.click(needs());
+    const tab = within(screen.getByRole("region",{name:"Needs you"}));
+    expect(tab.getAllByRole("link").map(el => el.dataset.reason)).toEqual(["reply","draft","suggestion"]);
+    expect(tab.getByText("Optional follow-ups")).toBeTruthy();
+    fireEvent.click(tab.getByRole("link",{name:/Suggested reply/}));
+    expect(list.inspection.navigateCalls).toMatchObject([{threadId:"ready"}]);
+  });
+  it("removes a dismissed prediction without mutating its draft or the user's settings", async () => {
+    let ready = true;
+    const { settings } = await mount({get:async()=>reply(ready ? ["ready"] : [])});
+    await waitFor(() => expect(row("ready").textContent).toContain("Suggested reply"));
+    ready = false;
+    fireEvent.keyUp(window,{key:"Escape"});
+    await waitFor(() => expect(needs().getAttribute("aria-label")).toBe("Needs you 2"));
+    expect(row("ready").textContent).toContain("Done");
+    expect(settings).not.toHaveBeenCalled();
+  });
+  it("bounds reads, ignores data for an unrelated chat, and checks more only on opening the tab", async () => {
+    const { read } = await mount({extra:160,get:async()=>reply(["other151"])});
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    expect(read.mock.calls[0]![0].ids).toHaveLength(REPLY_BATCH);
+    fireEvent.click(needs());
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(5));
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 2");
+  });
+  it("keeps local drafts and real decisions available without Composer Predictions", async () => {
+    const { read } = await mount({ get:async()=>{ throw Error("missing"); } });
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 2");
+    expect(row("note").textContent).toContain("Draft");
+  });
+  it("offers both grips immediately in A–Z and honors a saved slot without opening View options", async () => {
+    const { settings, setPlaces } = await mount();
+    await waitFor(() => expect(row("z").hasAttribute("data-sp-placed")).toBe(true));
+    expect(Array.from(document.querySelectorAll(".sp-pin-grip")).map(el => el.closest("li")?.dataset.chatRow)).toEqual(["z","a"]);
+    expect(screen.queryByRole("group",{name:"Pinned chats"})).toBeNull();
+    expect(settings).not.toHaveBeenCalled();
+    expect(setPlaces).not.toHaveBeenCalled();
+    fireEvent.click(row("z").querySelector("[data-chat-anchor]")!);
+  });
+});

@@ -28,7 +28,7 @@ import { avatarLetter, type Chat } from "@/lib/model";
 import { laneOf, statusMessage } from "@/lib/status";
 import { BotTray } from "./bot-home";
 import { Grip } from "./sidebar-order";
-import { reasonFor } from "@/lib/chat-activity";
+import { reasonFor, type FollowUp } from "@/lib/chat-activity";
 import { formatChatTime, shortChatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useChat } from "./chat-context";
@@ -77,7 +77,7 @@ export function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; p
 }
 
 /** Status first, then another plugin's row status, then the draft marker. */
-function StatusBadge({ row, active, short = false }: { row: Chat; active: boolean; short?: boolean }) {
+function StatusBadge({ row, active, short = false, followUp }: { row: Chat; active: boolean; short?: boolean; followUp?: FollowUp }) {
   const { t } = useChat().i18n;
   const { thread, lane } = row;
   const rowStatus = useSidebarThreadRowStatus(thread.id);
@@ -115,13 +115,19 @@ function StatusBadge({ row, active, short = false }: { row: Chat; active: boolea
       </span>
     );
   }
-  if (hasUnsubmittedDraft && !active) {
+  if (followUp === "draft" || (hasUnsubmittedDraft && !active)) {
     return (
       <span className="flex shrink-0 items-center gap-1 font-medium text-destructive">
         <Icon name="Edit" className="size-3" />
         {t("row.draft")}
       </span>
     );
+  }
+  if (followUp === "suggestion" && !hasUnsubmittedDraft) {
+    return <span className="sp-status flex min-w-0 items-center gap-1 text-muted-foreground">
+      <Icon name="Sparkles" className="size-3 shrink-0" />
+      <span className="truncate">{t("focus.suggestion")}</span>
+    </span>;
   }
   if (lane === "done") {
     return (
@@ -259,9 +265,11 @@ export function ChatRow({
   aliasMatch,
   focused = false,
   waiting,
+  followUp,
   assistant,
   role,
   onRules,
+  onResetPin,
   subThreads = null,
   onOpen,
 }: {
@@ -281,9 +289,11 @@ export function ChatRow({
   aliasMatch?: AssistantProfile;
   focused?: boolean;
   waiting?: boolean;
+  followUp?: FollowUp;
   assistant?: { tray?: { count: number; open: (button: HTMLButtonElement) => void }; profile: AssistantProfile; touch: boolean; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
+  onResetPin?: () => void;
   subThreads?: { count: number; bots: number; activity: boolean; expanded: boolean; onToggle: () => void } | null;
   onOpen: (threadId: string, split: boolean) => void;
 }) {
@@ -358,12 +368,11 @@ export function ChatRow({
       ref={bindItem}
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       data-chat-row={thread.id}
+      data-sp-placed={!!onResetPin || undefined}
       data-sp-pinned={thread.isPinned || undefined}
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
-      {sortable && !renaming && <span aria-hidden="true" className="sp-pin-grip" title={t("order.hint")}
-        onMouseDown={sortable.handleProps.onMouseDown} onTouchStart={sortable.handleProps.onTouchStart}><Grip /></span>}
       {!renaming && assistant?.touch && <button type="button" className="sp-bot-portrait sp-strip-button"
         aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
         title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
@@ -378,12 +387,14 @@ export function ChatRow({
           <RenameInput thread={thread} onDone={() => setRenameHeight(null)} />
         </div>
       ) : (
-        <ChatMenu row={row} onOpen={onOpen} onRename={rename} onRules={onRules ? () => {
+        <ChatMenu row={row} onResetPin={onResetPin} onOpen={onOpen} onRename={rename} onRules={onRules ? () => {
           const trigger = item.current?.querySelector<HTMLElement>("[data-chat-anchor]");
           if (trigger) onRules(trigger);
         } : undefined}>
           <a
             {...sortable?.handleProps}
+            onMouseDown={undefined}
+            onTouchStart={undefined}
             href={thread.href}
             data-sidebar-thread-shortcut-target=""
             title={assistant ? assistant.profile.name || thread.displayTitle : undefined}
@@ -395,7 +406,9 @@ export function ChatRow({
             aria-keyshortcuts={shortcut?.ariaKeyshortcuts}
             draggable={false}
             onClick={onClick}
-            onPointerDown={splitProps.onPointerDown}
+            onPointerDown={event => {
+              if (!(event.target as Element).closest(".sp-pin-grip")) splitProps.onPointerDown?.(event);
+            }}
             onDoubleClick={(event) => {
               event.preventDefault();
               rename();
@@ -408,7 +421,12 @@ export function ChatRow({
               active ? "bg-sidebar-accent text-foreground" : "group-hover/row:bg-sidebar-accent/60",
             )}
           >
-            {!assistant?.touch && portrait}
+            {sortable ? (
+              <span className="sp-pin-grip" title={t("order.hint")}
+                onMouseDown={sortable.handleProps.onMouseDown} onTouchStart={sortable.handleProps.onTouchStart}>
+                {portrait}<Grip />
+              </span>
+            ) : !assistant?.touch && portrait}
             {assistant?.count ? <span className="sr-only">
               {assistant.count} pending inbox {assistant.count === 1 ? "event" : "events"}
             </span> : null}
@@ -432,10 +450,10 @@ export function ChatRow({
                   {sessions && <span title={providerName} className="sp-provider">
                     <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
                   </span>}
-                  <StatusBadge row={display} active={active} short />
+                  <StatusBadge followUp={followUp} row={display} active={active} short />
                   {muted}
                   {thread.isPinned ? (
-                    <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
+                    <Icon name="Pin" aria-label={t(onResetPin ? "order.placed" : "row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                   ) : null}
                   {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
                   <span className="sp-compact-time">{stamp}</span>
@@ -448,14 +466,14 @@ export function ChatRow({
                     {title}
                     {muted}
                     {thread.isPinned ? (
-                      <Icon name="Pin" aria-label={t("row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
+                      <Icon name="Pin" aria-label={t(onResetPin ? "order.placed" : "row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                     ) : null}
                   </span>
                   {focused && !shortcut && (subThreads || thread.isPinned) ?
                     <span className="sr-only">{stamp}</span> : stamp}
                 </span>
                 <span className="sp-location flex items-center">
-                  <StatusBadge row={display} active={active} short={focused} />
+                  <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
                   {details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?

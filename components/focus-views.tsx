@@ -10,9 +10,9 @@ type Open = (id: string, split: boolean) => void;
 
 // BB normally places both shortcuts just above the list. Only supply
 // missing actions here, so a custom navigation choice keeps them reachable.
-export function FocusTabs({ view, choose, count, options, toggleOptions, folder, search, create, top }: {
+export function FocusTabs({ view, choose, count, optional = 0, options, toggleOptions, folder, search, create, top }: {
   search: ReactNode; create: ReactNode; top: ReactNode;
-  view: FocusView; choose: (view: FocusView) => void; count: number;
+  view: FocusView; choose: (view: FocusView) => void; count: number; optional?: number;
   options: boolean; toggleOptions: () => void; folder: boolean;
 }) {
   const t = useT();
@@ -29,7 +29,7 @@ export function FocusTabs({ view, choose, count, options, toggleOptions, folder,
       {t("folder.all")}
     </button>
     <button type="button" className="sp-needs-tab" aria-pressed={view === "needs"} onClick={() => choose("needs")}
-      aria-label={needs} title={needs}>
+      aria-label={needs} title={needs} data-optional={optional > 0 && count === optional || undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
         <path d="M12 7v5m0 2.5v1M6 4h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
       </svg>
@@ -68,6 +68,13 @@ function Target({ item, open, active, children, preview = false }: {
     }}>{children}</a>;
 }
 
+function SubthreadArrow() {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" width="1em" height="1em" className="inline-block shrink-0 align-text-bottom"
+    fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 2.75V8a2 2 0 0 0 2 2h8m-3-3 3 3-3 3" />
+  </svg>;
+}
+
 export function WaitingChild({ items, active, open, more }: {
   items: Destination[]; active: string | null; open: Open; more: () => void;
 }) {
@@ -76,7 +83,7 @@ export function WaitingChild({ items, active, open, more }: {
   if (!item) return null;
   return <li className="sp-waiting-child">
     <Target item={item} open={open} active={active} preview>
-      <span aria-hidden>↳</span>
+      <SubthreadArrow />
       <strong title={item.thread.displayTitle}>{item.thread.displayTitle}</strong>
       <span>{t(item.reason === "failed" ? "focus.failed" : "status.waiting")}</span>
       {items.length === 1 && <Icon name="ChevronRight" className="size-3" />}
@@ -104,25 +111,32 @@ export function FocusList({ snapshot, view, active, open, more, limit, now }: {
       const { thread, reason, root } = item;
       const project = root.project?.name || t("folder.personal");
       const parent = item.parent ?? (thread.id !== root.thread.id ? root.thread : null);
-      const header = reason === "reply" || reason === "failed" ? project : t(labels[reason]);
+      const optional = reason === "draft" || reason === "suggestion";
       const previous = entries[i - 1];
-      const heading = !previous || (needs ? previous.root.project?.id !== root.project?.id : previous.reason !== reason);
+      const section = optional ? t("focus.followUps") : reason === "reply" || reason === "failed"
+        ? project : t(labels[reason]) + " · " + snapshot.totals[reason];
+      const heading = !previous || (optional
+        ? previous.reason !== "draft" && previous.reason !== "suggestion"
+        : needs ? previous.root.project?.id !== root.project?.id : previous.reason !== reason);
       const failedSend = thread.queuedWork === "failed" || thread.indicator === "queued-failed";
       return <Fragment key={thread.id}>
-        {heading && <h3>{header}{reason !== "reply" && reason !== "failed" && " · " + snapshot.totals[reason]}</h3>}
+        {heading && <h3>{section}</h3>}
         <Target item={item} active={active} open={open}>
           {!needs && <Avatar size="md" row={{ ...root, thread, lane: null }} />}
-          {needs && <small><i />{t(reason === "reply" ? "status.waitingReply" : failedSend ? "status.sendFailed" : "status.error")}</small>}
+          {optional ? <small>
+            <Icon name={reason === "draft" ? "Edit" : "Sparkles"} className="size-3" />
+            {t(reason === "draft" ? "row.draft" : "focus.suggestion")}
+          </small> : needs && <small><i />{t(reason === "reply" ? "status.waitingReply" : failedSend ? "status.sendFailed" : "status.error")}</small>}
           <strong title={thread.displayTitle}>{thread.displayTitle}</strong>
           {needs ? <span aria-hidden>→</span> : <time title={new Date(thread.updatedAt).toLocaleString()}>
             {shortChatTime(thread.updatedAt, now, i18n)}
           </time>}
-          {(parent || !needs) && <div>
+          {(parent || !needs || optional) && <div>
             {reason === "working" && <span className="chat-lane-text" data-lane="working">
               <i aria-hidden className="chat-spinner" />{t("status.working")} · </span>}
             {reason === "unread" && thread.indicator === "unread-success" &&
               <span data-lane="done" className="chat-lane-text">{t("status.done")} · </span>}
-            {parent && needs && <span aria-hidden>↳ </span>}
+            {parent && needs && <><SubthreadArrow />{" "}</>}
             {parent?.displayTitle ?? project}</div>}
         </Target>
       </Fragment>;

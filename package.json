@@ -1,8 +1,16 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.23.1",
-  "description": "See which agent needs you, give side tasks their own threads and mark up the results in chat.",
+  "version": "0.24.0",
+  "description": "Find chats that need you, catch up above the composer and open dashboards, reports and pinned outputs in BB.",
   "license": "MIT",
+  "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/itsjustanks/bb-plugin-superpowers.git"
+  },
+  "bugs": {
+    "url": "https://github.com/itsjustanks/bb-plugin-superpowers/issues"
+  },
   "author": "Superpowers contributors, based on Chat Sidebar by Evgeniy Perin",
   "type": "module",
   "engines": {
@@ -11,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "See which agent needs you, give side tasks their own threads and mark up the results in chat.",
+    "description": "Find chats that need you, catch up above the composer and open dashboards, reports and pinned outputs in BB.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {
@@ -156,8 +164,8 @@
     "bots",
     "folders",
     "provider-switching",
-    "mobile",
-    "agentmail",
+    "artefacts",
+    "thread-pages",
     "genui",
     "media-review"
   ],
@@ -171,8 +179,8 @@
       "./screenshots/showcase/focus.png",
       "./screenshots/showcase/bots.png",
       "./screenshots/showcase/media.png",
-      "./screenshots/showcase/email.png",
-      "./screenshots/showcase/mobile.png"
+      "./screenshots/showcase/artefacts.png",
+      "./screenshots/showcase/recap.png"
     ]
   }
 }

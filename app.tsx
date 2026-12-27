@@ -1,3 +1,4 @@
+import { AllArtefacts, artefactsMenu, artefactsTab } from "./components/artefacts";
 // Superpowers owns a selectable chat list and an optional navigation slot.
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
@@ -9,6 +10,7 @@ import "./child-work.css";
 import "./mcp-apps.css";
 import "./review.css";
 import "./browser.css";
+import { WorkSoFar } from "./components/work-so-far";
 import { BrowserApproval } from "./components/browser-approval";
 import { reviewId } from "./lib/browser-review";
 import "./components/review-studio.css";
@@ -48,6 +50,8 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 
 export default definePluginApp((app) => {
   registerMenuIcons(app);
+  app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artefacts",icon:"Layers",component:AllArtefacts});
+  app.slots.experimental_tab(artefactsTab);
   app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});
   app.slots.experimental_browserToolbarAction?.({
     id: "browser-tools", title: "Browser and chat", component: BrowserTools,
@@ -82,11 +86,12 @@ export default definePluginApp((app) => {
   app.composer.customize({
     id: "duo-tools",
     scopes: ["thread"],
-    plusMenu: [briefMenu],
+    plusMenu: [briefMenu, artefactsMenu],
     sendMenu: [subthreadMenu],
     experimental_popups: [briefPopup],
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },
+      { id: "work-so-far", chrome: "bare", component: WorkSoFar },
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
       { id: "pinned-bot", chrome: "bare", component: BotComposer },
       { id: "topic-guide", chrome: "bare", component: TopicGuide },

@@ -4,7 +4,9 @@ import { laneOf } from "./status";
 
 export type FocusView = "all" | "needs" | "activity";
 export type Reason = "reply" | "failed" | "working" | "queued" | "unread";
-export type Destination = { thread: Thread; root: Chat; parent?: Thread; reason: Reason };
+export type FollowUp = "draft" | "suggestion";
+export type Destination = { thread: Thread; root: Chat; parent?: Thread; reason: Reason | FollowUp };
+export const REPLY_BATCH = 24;
 export const activityGroups = ["working", "queued", "unread"] as const;
 export const isDecision = (reason: Reason | null) => reason === "reply" || reason === "failed";
 
@@ -20,13 +22,23 @@ export function reasonFor(t: Thread): Reason | null {
   return null;
 }
 
-export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>) {
+// A saved draft or prediction is a next step, never a permission prompt or
+// evidence that work is still running. Keep reasonFor() for actual work.
+export function maySuggest(thread: Thread) {
+  const state = reasonFor(thread);
+  return !thread.isHidden && !thread.isArchived && thread.status === "idle" &&
+    (state === null || state === "unread");
+}
+
+export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
+  drafts?: ReadonlySet<string>, suggested?: ReadonlySet<string>) {
   const rows = new Map<string, Thread>();
   for (const { thread, children } of chats) {
     rows.set(thread.id, thread);
     for (const child of children) rows.set(child.id, child);
   }
   const needs: Destination[] = [];
+  const followUps = new Map<string, FollowUp>();
   const activity: Destination[] = [];
   const previews = new Map<string, Destination[]>();
   const totals = { working: 0, queued: 0, unread: 0 };
@@ -34,11 +46,19 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>)
     if (muted.has(root.thread.id)) continue;
     for (const thread of [root.thread, ...root.children]) {
       if (thread.isHidden || thread.isArchived || muted.has(thread.id)) continue;
-      const reason = reasonFor(thread);
+      const state = reasonFor(thread);
+      let reason: Destination["reason"] | null = state;
+      if (state === null || state === "unread") {
+        if (drafts?.has(thread.id) || thread.indicator === "draft") reason = "draft";
+        else if (suggested?.has(thread.id) && maySuggest(thread)) reason = "suggestion";
+      }
       if (!reason) continue;
       const parent = rows.get(thread.parentThreadId ?? thread.lifecycleOwnerThreadId ?? "");
       const item = { root, thread, reason, parent: parent?.id === thread.id ? undefined : parent };
-      if (reason === "reply" || reason === "failed") {
+      if (reason === "draft" || reason === "suggestion") {
+        followUps.set(thread.id, reason);
+        needs.push(item);
+      } else if (reason === "reply" || reason === "failed") {
         needs.push(item);
         if (thread !== root.thread) {
           const group = previews.get(root.thread.id) ?? [];
@@ -51,10 +71,10 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>)
       }
     }
   }
-  const rank = { reply: 0, failed: 1, working: 2, queued: 3, unread: 4 };
+  const rank = { reply: 0, failed: 1, draft: 2, suggestion: 3, working: 4, queued: 5, unread: 6 };
   const order = (a: Destination, b: Destination) => rank[a.reason] - rank[b.reason] ||
     Math.max(b.thread.updatedAt, b.thread.latestAttentionAt) - Math.max(a.thread.updatedAt, a.thread.latestAttentionAt);
   for (const group of previews.values()) group.sort(order);
-  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews };
+  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews, followUps };
 }
 export type ChatActivity = ReturnType<typeof chatActivity>;
