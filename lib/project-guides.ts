@@ -14,14 +14,18 @@ const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const path = z.string().refine(safeProjectPath);
 export const guideRequest = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("open"), source, file}),
-  z.strictObject({action:z.literal("save"), source, file, revision:revision.nullable(),
+  z.strictObject({action:z.literal("save"), source, file, revision:revision.nullable(), binding:revision,
     text:z.string().refine(editableText).refine(value=>!!value.trim())}),
   z.strictObject({action:z.literal("list"), source, folder:z.union([z.literal(""),path]), query:z.string().max(160)}),
   z.strictObject({action:z.literal("preview"), source, path}),
 ]);
 export type GuideRequest = z.infer<typeof guideRequest>;
 
-export const guideResult = z.object({file, text:z.string().refine(editableText), revision, editable:z.literal(true)});
+export const guideResult = z.object({
+  file, text:z.string().refine(editableText).nullable(), revision:revision.nullable(),
+  binding:revision.nullable(), branch:z.string().nullable(),
+}).refine(doc=>(doc.text===null)===(doc.revision===null));
+export type GuideDocument = z.infer<typeof guideResult>;
 export const folderResult = z.object({
   rows:z.array(z.object({path,name:z.string(),kind:z.enum(["directory","file"])})).max(500),
   truncated:z.boolean(),
@@ -47,10 +51,8 @@ export async function requestGuide(input:GuideRequest, signal:AbortSignal) {
 
 export async function guideDocument(input:Extract<GuideRequest,{file:GuideFile}>, signal:AbortSignal) {
   const result=await requestGuide(input,signal);
-  if(input.action==="open" && z.object({file:z.literal(input.file),unreadable:z.literal(true)}).safeParse(result).success)
-    throw Error("unreadable");
   const doc=guideResult.parse(result);
-  if(doc.file!==input.file || (input.action==="save" && input.text!==doc.text))throw Error();
+  if(doc.file!==input.file || (input.action==="save" && (input.text!==doc.text || !doc.binding)))throw Error();
   return doc;
 }
 
