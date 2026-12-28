@@ -53,7 +53,8 @@ function setup(){
     visibility:"visible",parentNotifications:"auto"};
   const spawn=vi.fn(async()=>child);
   const provider={id:"worker",available:true,capabilities:{permissionModes:["accept-edits","full"]},placement:"host"};
-  const model={model:"draft",id:"draft",defaultReasoningEffort:"medium",
+  const model={model:"draft",id:"draft",defaultReasoningEffort:"medium",routeProviderId:undefined as string|undefined,
+    reasoningDiscovery:"known",
     supportedReasoningEfforts:[],supportedServiceTiers:[] as {id:string}[]};
   const models=vi.fn(async()=>({providers:[provider],models:[model]}));
   const defaults=vi.fn(async()=>({model:"lead",reasoningLevel:"high"}));
@@ -246,13 +247,11 @@ it("requires explicit dispatch, starts a nested worker in a managed worktree and
   expect(rpc.mock.calls.some(([a])=>a.method==="updateTask")).toBe(false);
 });
 
-it("supports shared checkouts and server providers without a local environment",async()=>{
-  const {post,prepare,child,provider,spawn}=setup();
+it("rejects a server provider when a task was reviewed against a shared checkout",async()=>{
+  const {post,prepare,provider,spawn}=setup();
   provider.placement="server";
-  Object.assign(child,{environmentId:null});
-  const response=await post({...await prepare(),workspace:"reuse"});
-  expect((await response.json()).linked).toBe(true);
-  expect(spawn).toHaveBeenCalledWith(expect.objectContaining({environment:{type:"reuse",environmentId}}));
+  expect((await post({...await prepare(),workspace:"reuse"})).status).toBe(422);
+  expect(spawn).not.toHaveBeenCalled();
 });
 
 it.each(["chat","project","branch","machine","description","status","board","parent defaults","worker","expiry"])(
@@ -785,4 +784,92 @@ it("binds a refused first turn to the exact request before allowing release",asy
   turn.turnRequestId="another";
   expect((await post(release(releaseToken))).status).toBe(409);
   expect(await (await post(review)).json()).toEqual({...review,existing:child.id});
+});
+
+const otherSelection={providerId:"other_worker",model:"other_model",reasoningLevel:"medium",serviceTier:"default"};
+function crossProviderSetup(){
+  const fixture=directSetup();
+  const alternate={...fixture.provider,id:otherSelection.providerId};
+  const alternateModel={...fixture.model,id:otherSelection.model,model:otherSelection.model,routeProviderId:alternate.id};
+  fixture.models.mockResolvedValue({providers:[fixture.provider,alternate],models:[alternateModel]});
+  fixture.child.providerId=alternate.id;
+  return {...fixture,alternate,alternateModel};
+}
+
+it.each(["reuse","worktree"] as const)("starts only the explicitly selected provider in a reviewed %s",async workspace=>{
+  const {post,prepare,models,spawn,child,parent}=crossProviderSetup();
+  const {command,receipt}=await prepare();
+  expect(receipt.selection).toEqual({providerId:parent.providerId,model:"lead",reasoningLevel:"high"});
+  expect(models).not.toHaveBeenCalled();
+  expect(spawn).not.toHaveBeenCalled();
+  const launch={...command,workspace,selection:otherSelection};
+  if(workspace==="reuse")child.environmentId=environmentId;
+  expect(await (await post(launch)).json()).toMatchObject({childId:child.id});
+  expect(models).toHaveBeenCalledExactlyOnceWith({
+    environmentId,providerId:otherSelection.providerId,preferCached:false,signal:expect.any(AbortSignal),
+  });
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    ...otherSelection,parentThreadId:parent.id,projectId,parentNotifications:"auto",permissionMode:"accept-edits",
+    environment:workspace==="reuse"?{type:"reuse",environmentId}:
+      {type:"host",hostId:"host_one",workspace:{type:"managed-worktree",baseBranch:{kind:"named",name:"release"}}},
+  }));
+  expect((await post(launch)).status).toBe(409);
+  expect((await prepare()).receipt.selection).toEqual(receipt.selection);
+});
+
+it.each(["provider unavailable","server placement","wrong route","missing model","unknown effort","unsupported tier","permission"] as const)(
+  "rejects cross-provider %s before attempting to spawn",async change=>{
+    const {post,prepare,spawn,alternate,alternateModel}=crossProviderSetup();
+    const {command}=await prepare();
+    const selected={...otherSelection};
+    if(change==="provider unavailable")alternate.available=false;
+    if(change==="server placement")alternate.placement="server";
+    if(change==="wrong route")alternateModel.routeProviderId="unrelated";
+    if(change==="missing model")selected.model="removed_model";
+    if(change==="unknown effort"){
+      alternateModel.reasoningDiscovery="unknown";
+      selected.reasoningLevel="unlisted";
+    }
+    if(change==="unsupported tier")selected.serviceTier="extra";
+    if(change==="permission")alternate.capabilities={permissionModes:["full"]};
+    expect((await post({...command,workspace:"reuse",selection:selected})).status).toBe(422);
+    expect(spawn).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["environment","environment identity","host","source","eligibility","expiry"] as const)(
+  "rejects a changed %s before launching with another provider",async change=>{
+    const {post,prepare,spawn,env,parent,project}=crossProviderSetup();
+    vi.useFakeTimers({toFake:["Date"]});
+    const {command}=await prepare();
+    if(change==="environment")Object.assign(parent,{environmentId:null});
+    if(change==="environment identity")env.id="env_unexpected";
+    if(change==="host")env.hostLifecycle="removed";
+    if(change==="source")project.sources[0]!.path="/changed";
+    if(change==="eligibility")parent.canSpawnChild=false;
+    if(change==="expiry")vi.advanceTimersByTime(300_001);
+    expect((await post({...command,selection:otherSelection})).status).toBe(409);
+    expect(spawn).not.toHaveBeenCalled();
+  },
+);
+
+it("limits hostless direct launches to the reviewed parent provider",async()=>{
+  const {post,prepare,parent,models,spawn}=crossProviderSetup();
+  Object.assign(parent,{environmentId:null});
+  const {command}=await prepare();
+  expect((await post({...command,workspace:"reuse",selection:otherSelection})).status).toBe(409);
+  expect(models).not.toHaveBeenCalled();
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("rechecks parent eligibility after resolving a different provider’s model",async()=>{
+  const {post,prepare,models,parent,spawn}=crossProviderSetup();
+  const {command}=await prepare();
+  const catalog=await models();
+  models.mockImplementationOnce(async()=>{
+    parent.canSpawnChild=false;
+    return catalog;
+  });
+  expect((await post({...command,selection:otherSelection})).status).toBe(409);
+  expect(spawn).not.toHaveBeenCalled();
 });

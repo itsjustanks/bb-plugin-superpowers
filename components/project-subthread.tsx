@@ -45,7 +45,9 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
   },[projectId,parentId,environmentId,providerId]);
 
   const draft=subthreadDraft.safeParse({title:title.trim(),instructions});
-  const ready=active && review && session?.providerId===providerId && draft.success && state==="idle"
+  const allowProviderChange=!!review?.environmentId;
+  const ready=active && review && session && (allowProviderChange || session.providerId===providerId) &&
+    draft.success && state==="idle"
     ? {token:review.token,fields:draft.data,session} : null;
   async function start(){
     if(!ready || sent.current)return;
@@ -58,7 +60,7 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
       childId=receipt.childId;
     } catch (err) {
       const code=err instanceof Error?err.message:"";
-      const message=code==="422"?"This model or workspace can’t start with Accept edits. Close the form and choose another option.":
+      const message=code==="422"?"This provider or model can’t start here with Accept edits. Reopen the form and choose a compatible option.":
         code==="409"?"The parent chat or its launch settings changed. Close the form and review again.":
         code==="412"?"These instructions were already submitted with this title. Check the parent’s subthreads for the result.":
         "Couldn’t confirm the start. Check the parent’s subthreads before trying again.";
@@ -89,7 +91,7 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
     {review && session && <>
       <div className="sp-work-model" role="group" aria-label="Model">
         <strong>Model</strong>
-        <ModelPicker value={session} onChange={setSession} allowProviderChange={false} disabled={state!=="idle"}
+        <ModelPicker value={session} onChange={setSession} allowProviderChange={allowProviderChange} disabled={state!=="idle"}
           routing={environmentId?{kind:"environment",environmentId}:{kind:"project",projectId}}/>
       </div>
       {review.base ? <label>Workspace<select value={workspace} disabled={state!=="idle"}
