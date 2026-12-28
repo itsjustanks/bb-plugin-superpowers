@@ -20,12 +20,12 @@ function setup(){
   const c=thread("c",{title:"Assets"});
   const rows=buildChats([a,b,c], [project("proj_a","Demo")]);
   let drag:ReturnType<typeof useThreadDrag>;
-  const order=vi.fn(),reveal=vi.fn();
+  const order=vi.fn(),reveal=vi.fn(),file=vi.fn();
   const live=[a,b,c].map(t=>({...t,visibility:"visible",archivedAt:null,deletedAt:null,environmentId:null}));
   host.get.mockImplementation(async({threadId})=>live.find(t=>t.id===threadId));
   host.update.mockImplementation(async({threadId,parentThreadId})=>Object.assign(live.find(t=>t.id===threadId)!,{parentThreadId}));
   function Holder(){
-    drag=useThreadDrag({rows,bots:new Map(),enabled:true,tree:true,list:{current:null},order,reveal});
+    drag=useThreadDrag({rows,bots:new Map(),enabled:true,tree:true,list:{current:null},order,reveal,folders:["custom:review","custom:studio"],file});
     return <>{drag.dialog}</>;
   }
   render(<ChatProvider><Holder/></ChatProvider>);
@@ -34,7 +34,7 @@ function setup(){
     activatorEvent:new Event(type),over:id?{id,data:{current:{sortable:{index:1}}}}:null,delta:{x:dx,y:45},
   } as never);
   return {
-    target:()=>drag.target,order,reveal,
+    target:()=>drag.target,order,reveal,file,folder:()=>drag.folder,
     start:(keys=false)=>act(()=>{drag.dnd.onDragStart!(event(0,"a",keys?"keydown":"mousedown"));}),
     move:(dx=0,id="b")=>act(()=>{drag.dnd.onDragMove!(event(dx,id));}),
     end:(dx=0,id="b")=>act(()=>{drag.dnd.onDragEnd!(event(dx,id));}),
@@ -42,6 +42,29 @@ function setup(){
 }
 
 describe("sidebar drag",()=>{
+  it("files only the exact highlighted chat and folder without a pin or parent change",()=>{
+    const d=setup();
+    d.start(); d.move(52,"custom:review");
+    expect(d.folder()).toBe("custom:review");
+    d.end(52,"custom:review");
+    expect(d.file).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({thread:expect.objectContaining({id:"a"})}),"custom:review");
+    expect(d.folder()).toBeUndefined();
+    expect(d.order).not.toHaveBeenCalled();
+    expect(host.update).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("ignores stale, changed, missing and keyboard folder drops",()=>{
+    const d=setup();
+    for(const [start,end] of [["custom:review","custom:studio"],["custom:review","b"],["b","custom:studio"],
+      ["custom:review",""],["custom:absent","custom:absent"]]){
+      d.start(); d.move(0,start); d.end(0,end);
+    }
+    d.start(true); d.move(0,"custom:review"); d.end(0,"custom:review");
+    expect(d.file).not.toHaveBeenCalled();
+    expect(d.order).not.toHaveBeenCalled();
+    expect(host.update).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   it("keeps the standard reorder and never opens a review outside the list",()=>{
     const d=setup();
     d.start(); d.move(); d.end();

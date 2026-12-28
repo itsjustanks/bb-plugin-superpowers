@@ -40,6 +40,7 @@ function RailFolder({
       <button
         type="button"
         aria-pressed={selected}
+        data-sp-folder={folder.kind === "custom" ? folder.id : undefined}
         title={name}
         onClick={() => onSelect(folder.id)}
         className={cn(

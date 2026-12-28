@@ -28,6 +28,18 @@ describe("One badge, one reachable chat", () => {
     expect(result.previews.get("parent")?.[0]?.thread.id).toBe("deep");
     expect(chatActivity(buildChats(data, []), new Set(["parent"])).needs).toHaveLength(0);
   });
+  it("counts decisions once and keeps them ordered by attention across title and read updates", () => {
+    const rows = [
+      thread("a", { experimental_statusChangedAt:4, updatedAt:800, hasPendingInteraction:true }),
+      thread("b", { latestAttentionAt:6, experimental_statusChangedAt:2, updatedAt:60, hasPendingInteraction:true }),
+      thread("e", { status:"error", queuedWork:"failed" }),
+      thread("d"), thread("s"),
+    ];
+    const data = chatActivity(buildChats(rows, []), new Set(), new Set(["a","d"]), new Set(["d","e","s"]));
+    expect(data.counts).toEqual({reply:2, failed:1, draft:1, suggestion:1});
+    expect(data.required).toBe(3);
+    expect(data.needs.map(i=>i.thread.id)).toEqual(["b","a","e","d","s"]);
+  });
   it("distinguishes a failed send or error from input and prioritises the live turn over its queue", () => {
     expect(reasonFor(thread("a", { queuedWork: "failed", isUnread: true }))).toBe("failed");
     expect(reasonFor(thread("b", { status: "error", indicator:"unread-error" }))).toBe("failed");

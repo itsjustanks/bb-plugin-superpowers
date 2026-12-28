@@ -18,17 +18,21 @@ afterEach(() => {
   window.dispatchEvent(new StorageEvent("storage", { key: null }));
 });
 
-async function setup(touch = true) {
+async function setup(touch = true, errors = false) {
   const loaded = await loadPluginApp(app);
   const onNavigate = vi.fn();
   const parent = thread("parent", { title: "Checkout review", isPinned: true });
   const reply = thread("reply", { parentThreadId: parent.id, title: "Receipt copy", hasPendingInteraction: true });
   const data = [parent, reply, thread("worker", { parentThreadId: parent.id, title: "Payment retries", status: "active" }),
     thread("queue", { title: "Refund email", queuedWork: "waiting" }), thread("done", { isUnread: true, title: "New chart" })];
+  if (errors) data.push(
+    thread("other", { parentThreadId: "parent", projectId:"proj_b", title:"Ship", queuedWork:"failed" }),
+    thread("stop", { status:"error", title:"Build" }),
+  );
   const list = renderSlot(loaded.threadLists[0]!, { activeThreadId: parent.id, activeProjectId: null,
     onNavigate, isCompactViewport: touch, experimental_scrollElement: document.createElement("div") }, {
     settings: { language: "English", expandChildren: true, foldChildren: true },
-    sidebarThreads: { status: "ready", threads: data, projects: [project("proj_a", "Northstar")], sections: [] },
+    sidebarThreads: { status: "ready", threads: data, projects: [project("proj_a", "Northstar"), project("proj_b", "Studio")], sections: [] },
     rpc: { folders_get: () => ({ layout: null, revision: 0 }) },
   });
   return { list, onNavigate, settings: () => renderSlot(loaded.settingsSections.find(s => s.id === "phone-spacing")!, {}) };
@@ -55,6 +59,14 @@ describe("Focused sidebar", () => {
     fireEvent.click(document.querySelector(".sp-disclosure")!);
     expect(document.querySelector(".sp-waiting-child")).toBeNull();
     expect(screen.getAllByRole("link",{name:/Receipt copy/})).toHaveLength(1);
+  });
+  it("separates errors and shows a nested chat’s actual project", async () => {
+    await setup(false,true);
+    fireEvent.click(button("Needs you 3"));
+    const tab = within(screen.getByRole("region", {name:"Needs you"}));
+    expect(tab.getAllByRole("heading").map(el=>el.textContent)).toEqual(["Waiting for input 1","Errors 2"]);
+    expect(tab.getByRole("link",{name:/Ship/}).textContent).toContain("Message failed to send · Studio");
+    expect(tab.getByRole("link",{name:/Build/}).textContent).toContain("Stopped with an error");
   });
   it("keeps real folder and search actions a tap away and restores the classic layout", async () => {
     await setup();

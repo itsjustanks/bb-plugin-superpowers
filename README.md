@@ -71,15 +71,19 @@ The check runs locally on eligible English drafts. It makes no model calls. Pref
 
 [![Needs you puts a decision first and separates an unsent draft and a suggested reply. Activity shows working and queued chats.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
 
-**Needs you** puts questions and errors first. **Optional follow-ups** lists unsent drafts and ready suggestions from Composer Predictions. You decide what to send. **Activity** shows working, queued and unread chats. **All** takes you back to the tree.
+The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Waiting for input** first, followed by **Errors**. Each row opens the exact chat, including a child waiting for your answer. Expand **Optional follow-ups** for unsent drafts and suggested replies. A quiet dot means those are the only items left.
+
+**Activity** shows working, queued and unread chats. **All** takes you back to the tree.
 
 Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Tools → Recent activity**.
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
+**Give a project its own home.** Create a custom folder in **View options → Edit folders**. Drag a chat onto its name below the tabs, or open the folder and choose **Add chats**. The folder brings the chats, work counts and a short brief together. Sharing the brief is optional. [Choose which chats inherit it](docs/guide.md#folder-homes)
+
 **Group related chats.** In **All**, hover over an avatar to reveal its grip. On a phone, press and hold the avatar. Drag onto another chat and slide right to preview the tree. Select **Move chat** to confirm. Its children follow it, and each chat keeps its workspace. BB can notify the new parent and start a turn.
 
-To give a subthread its own place again, drag its six dots onto **Move to top level**. Drag straight up or down between pins to change their order. **A–Z** keeps the rest alphabetical. Choose **Return to A–Z** on a pin to release its position. [Keyboard and phone controls](docs/guide.md#folders-and-pins)
+To give a subthread its own place again, hover over the row and drag its grip onto **Move to top level**. On a phone, hold the child’s title to start dragging. Drag straight up or down between pins to change their order. **A–Z** keeps the rest alphabetical. Choose **Return to A–Z** on a pin to release its position. [Keyboard and phone controls](docs/guide.md#folders-and-pins)
 
 **Keep a chat’s taste consistent.** Highlight a correction, choose **Remember for this chat…** and put it under **Do** or **Avoid**. [Chat context](docs/guide.md#chat-context) keeps earlier versions and shows shared BB memories and provider usage on separate tabs. You choose whether to include the saved preferences in new sessions.
 

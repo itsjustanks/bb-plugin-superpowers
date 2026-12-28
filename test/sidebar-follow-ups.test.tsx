@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const reply = (ready: string[]) => ({available:true, ready, generating:[]});
 async function mount({
-  phone = false, draftIds = ["note"], extra = 0,
+  pending = true, phone = false, draftIds = ["note"], extra = 0,
   get = async (_: { ids: string[] }) => reply(["ready", "stale"]),
   positions = [{ id:"z", index:0, pinnedAt:3 }],
 } = {}) {
@@ -23,7 +23,7 @@ async function mount({
   const setPlaces = vi.fn(async (input: unknown) => ({...(input as object), revision:3,ok:true}));
   const rows = [thread("ready",{title:"Next step",isUnread:true,indicator:"unread-success"}),
     thread("note",{title:"My note",isUnread:true,indicator:"unread-success"}),
-    thread("decision",{title:"Permission",hasPendingInteraction:true}),
+    thread("decision",{title:"Permission",hasPendingInteraction:pending}),
     thread("a",{title:"Atlas",isPinned:true,pinnedAt:1}),
     thread("z",{title:"Zebra",isPinned:true,pinnedAt:3}),
     thread("stale",{title:"Busy",status:"active"}),
@@ -50,14 +50,34 @@ describe("Sidebar suggestions", () => {
     expect(row("ready").textContent).not.toContain("Done");
     expect(row("note").textContent).toContain("Draft");
     expect(read.mock.calls[0]![0].ids).not.toContain("note");
-    expect(needs().getAttribute("aria-label")).toBe("Needs you 3");
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 1");
     expect(needs().hasAttribute("data-optional")).toBe(false);
     fireEvent.click(needs());
     const tab = within(screen.getByRole("region",{name:"Needs you"}));
+    const toggle = tab.getByRole("button", {name:/Optional follow-ups/});
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toContain("1 draft · 1 suggested reply");
+    expect(tab.getAllByRole("link")).toHaveLength(1);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(tab.getAllByRole("link").map(el => el.dataset.reason)).toEqual(["reply","draft","suggestion"]);
-    expect(tab.getByText("Optional follow-ups")).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(tab.queryByRole("link",{name:/Suggested reply/})).toBeNull();
+    fireEvent.click(toggle);
     fireEvent.click(tab.getByRole("link",{name:/Suggested reply/}));
     expect(list.inspection.navigateCalls).toMatchObject([{threadId:"ready"}]);
+  });
+  it("keeps optional items discoverable without suggesting a block", async () => {
+    await mount({pending:false});
+    await waitFor(() => expect(needs().getAttribute("aria-description")).toBe("Optional follow-ups · 2"));
+    expect(needs().querySelector("b")).toBeNull();
+    expect(needs().hasAttribute("data-optional")).toBe(true);
+    fireEvent.click(needs());
+    const tab = within(screen.getByRole("region", {name:"Needs you"}));
+    expect(tab.getByRole("status").textContent).toBe("Nothing needs your attention");
+    expect(tab.queryByRole("link")).toBeNull();
+    fireEvent.click(tab.getByRole("button", {name:/Optional follow-ups/}));
+    expect(tab.getAllByRole("link")).toHaveLength(2);
   });
   it("removes a dismissed prediction without mutating its draft or the user's settings", async () => {
     let ready = true;
@@ -65,7 +85,7 @@ describe("Sidebar suggestions", () => {
     await waitFor(() => expect(row("ready").textContent).toContain("Suggested reply"));
     ready = false;
     fireEvent.keyUp(window,{key:"Escape"});
-    await waitFor(() => expect(needs().getAttribute("aria-label")).toBe("Needs you 2"));
+    await waitFor(() => expect(needs().getAttribute("aria-description")).toBe("Optional follow-ups · 1"));
     expect(row("ready").textContent).toContain("Done");
     expect(settings).not.toHaveBeenCalled();
   });
@@ -75,12 +95,18 @@ describe("Sidebar suggestions", () => {
     expect(read.mock.calls[0]![0].ids).toHaveLength(REPLY_BATCH);
     fireEvent.click(needs());
     await waitFor(() => expect(read).toHaveBeenCalledTimes(5));
-    expect(needs().getAttribute("aria-label")).toBe("Needs you 2");
+    const scanned = read.mock.calls.flatMap(([{ids}]) => ids);
+    expect(new Set(scanned).size).toBe(REPLY_BATCH * 4);
+    expect(scanned.length).toBe(REPLY_BATCH * 4 + 1);
+    fireEvent.click(screen.getByRole("button", {name:"All"}));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(6));
+    expect(read.mock.calls[5]![0].ids).toEqual(["ready"]);
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 1");
   });
   it("keeps local drafts and real decisions available without Composer Predictions", async () => {
     const { read } = await mount({ get:async()=>{ throw Error("missing"); } });
     await waitFor(() => expect(read).toHaveBeenCalledOnce());
-    expect(needs().getAttribute("aria-label")).toBe("Needs you 2");
+    expect(needs().getAttribute("aria-label")).toBe("Needs you 1");
     expect(row("note").textContent).toContain("Draft");
   });
   it("offers both grips immediately in A–Z and honors a saved slot without opening View options", async () => {

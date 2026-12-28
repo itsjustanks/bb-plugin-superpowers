@@ -7,17 +7,20 @@ import { useT } from "@/components/chat-context";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { dropIntent, moveRoot, nestable, type RootPair } from "@/lib/thread-nesting";
 import type { Chat } from "@/lib/model";
+import { withFolderTargets } from "@/components/folder-drop";
 import { useReorderDnd } from "./use-sortable";
 
 type Review = RootPair & { childProject: string; parentProject: string };
 type Drag = {from: string; to: string; dx: number; indent: boolean; keys: boolean};
 const stay = () => null;
 
-export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal}: {
+export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal,folders,file}: {
   rows: readonly Chat[];
   bots: ReadonlyMap<string,unknown>;
   enabled: boolean;
   tree: boolean;
+  folders?: readonly string[];
+  file?: (row:Chat, folderId:string) => void;
   list: RefObject<HTMLDivElement | null>;
   order: (a:string,b:string,place:"before"|"after")=>void;
   reveal: (id:string)=>void;
@@ -65,8 +68,11 @@ export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal}: {
   }
   const tracking=drag && intent(drag)==="nest";
   const target=tracking ? drag.to : undefined;
+  const folder = drag && folders?.includes(drag.to) ? drag.to : undefined;
   const dnd: DndContextProps = {
     ...base, modifiers:tree ? [] : base.modifiers,
+    collisionDetection: folders?.length && base.collisionDetection
+      ? withFolderTargets(base.collisionDetection) : base.collisionDetection,
     onDragStart(e) {
       base.onDragStart?.(e);
       latest.current={from:String(e.active.id),to:"",dx:0,indent:false,keys:e.activatorEvent.type==="keydown"};
@@ -79,6 +85,12 @@ export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal}: {
       const drop=destination(e);
       reset();
       if (!drop || document.hidden || !enabled) { base.onDragCancel?.(e); return; }
+      if (drop.to.startsWith("custom:") || prior?.to.startsWith("custom:")) {
+        base.onDragCancel?.(e);
+        const source = choices.get(drop.from);
+        if (source && !drop.keys && prior?.to === drop.to && folders?.includes(drop.to)) file?.(source,drop.to);
+        return;
+      }
       // A late horizontal drift on release must not convert a highlighted
       // nesting destination into a silent pin-order write.
       if (!drop.to || drop.from===drop.to ||
@@ -141,6 +153,6 @@ export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal}: {
       </DialogFooter>
     </DialogContent>
   </Dialog>;
-  return {dnd, ids, choices, target, source:tracking ? row(drag.from) : undefined, dialog, dragging:!!drag,
+  return {dnd, ids, choices, target, folder, source:tracking ? row(drag.from) : undefined, dialog, dragging:!!drag,
     strategy:drag && (tracking || !canOrder(drag.from,drag.to)) ? stay : verticalListSortingStrategy};
 }

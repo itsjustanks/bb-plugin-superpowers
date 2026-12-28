@@ -189,7 +189,7 @@ export const rpcContract = defineRpcContract({
    */
   folders_set: {
     input: z.object({ layout: layoutSchema.nullable(), baseRevision: z.number().int().min(0) }).strict(),
-    output: folderState.extend({ ok: z.boolean() }),
+    output: folderState.extend({ ok: z.boolean(), sharing: z.record(z.string(), z.string().uuid()).optional() }),
   },
   /** The layouts recent saves replaced, newest first. */
   folders_history: {

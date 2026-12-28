@@ -28,17 +28,17 @@ If nothing changed, check which thread list you selected. BB displays one list a
 
 ## Find work
 
-Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. Choose **Needs you** for decisions and failures. **Activity** shows running, queued and unread work. **View options** opens your folders. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
+Start in **All** for the whole tree. An attention row beneath a parent opens the child that needs a decision. The **Needs you** badge counts pending decisions and errors. The tab separates requests for input from failed sends and stopped chats. The project, parent and age help you identify the right conversation. **Activity** shows running, queued and unread work. Visible [custom folders](#folder-homes) appear just below the tabs. **View options** opens the full folder list. To keep the original folder strip instead, turn off **Needs you and Activity tabs** under **This device**.
 
-**Optional follow-ups** sits below decisions and errors. A **Draft** is text or another unsent change BB has saved. A **Suggested reply** is a ready completion from [Composer Predictions](https://getbb.app/marketplace/composer-predictions). The chat can be idle in both cases. Open the row to review it. Superpowers never accepts, generates or sends a prediction.
+Expand **Optional follow-ups** below decisions and errors. If only follow-ups remain, the tab shows a small dot and the panel says you’re caught up. A **Draft** is text or another unsent change BB has saved. A **Suggested reply** is a ready completion from [Composer Predictions](https://getbb.app/marketplace/composer-predictions). The chat can be idle in both cases. Open the row to review it. Superpowers never accepts, generates or sends a prediction.
 
-The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. The optional count can therefore change as a suggestion finishes or a draft is cleared.
+The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. Returning to the tab within 30 seconds reuses recent results for unchanged background chats. The active chat and pending suggestions can refresh sooner. These checks leave the decision count alone.
 
 If work changed while you were away, open **Since your last visit**. See what finished, the current step if available and which children need a decision. Follow the links to a reply, file or child chat. An older saved summary appears separately under **Earlier recap**. This view checks recent messages on demand and may miss older work. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
 
 ## Work so far
 
-On desktop, **Work so far** shows up to two lines of the latest summary above the composer. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible. On compact touch screens the card stays off. Use **Since your last visit** or **Recent activity** instead. A subtle outline around the composer takes no extra space.
+On desktop, **Work so far** uses small secondary text that follows BB’s UI Scale. It shows up to two lines of the latest summary above the composer. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible. On compact touch screens the card stays off. Use **Since your last visit** or **Recent activity** instead. A subtle outline around the composer takes no extra space.
 
 - **After a reply**, a current saved [Recap](https://getbb.app/marketplace/bb-recap) takes priority. Set Recap’s display mode to **On demand** if you see two banners.
 - **Without a current recap**, Superpowers uses the agent’s words from message previews already loaded in this pane. It keeps up to three distinct updates, skips link galleries and short acknowledgements, and labels older work **Earlier**. The previews may omit parts of a long answer or chat.
@@ -162,6 +162,23 @@ The two send buttons start work immediately with your selected model and permiss
 
 The hint uses English phrases and word overlap. After 800 ms it compares a single line of 26–800 characters with the chat title and up to four recent user previews BB already has open. It skips pinned bots, mentions, attachments and commands. It makes no model call, requests no older history and saves no prompt. Turn off **Suggest a separate thread** under **Settings → Plugins → Superpowers → This device** to hide the hint.
 
+### Folder homes
+
+Choose **View options → Edit folders → New folder** to create a custom folder. Its shortcut appears below **All**, **Needs you** and **Activity**. Scroll sideways for more folders. Select a shortcut to open its home and select it again to return to **All**. Hidden folders stay out of this strip.
+
+A folder home groups chats across workspaces and shows how many need attention or are working. One chat can belong to several folders. Filing a chat keeps its project, parent, files and position among pins.
+
+- **Drag a chat** by its avatar onto a folder shortcut, tab or rail icon. On touch screens, hold the avatar before moving it.
+- **Add several chats** with **+** beside the folder name. Search by chat or project, check the rows and select **Add**. **By rule** means a filter already shows that chat. **Select current filter matches** lets you add those chats permanently, even if the filter stops matching. Review the selection before saving.
+- **Edit membership** with the gear beside the folder name. You can remove chats, adjust filters and exclude individual chats.
+
+Open **Folder brief** and write up to 400 characters. For example, “This release is for new customers. Keep the checkout accessible, and check the smallest phone layout before sign-off.” The note is private to the owner by default. Keep credentials out of it.
+
+- Turn on **Share with chats added by hand** to include current and future manual additions, including drops. Each eligible chat gets the note in its own project. A filtered match or a child folded under a member does not inherit it automatically.
+- A folder filtered only by BB projects also offers a separate switch for **all current and future chats** in the listed projects, including their subthreads. Excluded chats stay out. Adding another project requires fresh approval.
+- When BB builds a new provider session, Superpowers supplies up to three distinct briefs, prioritising manual membership and then folder order. Existing chat preferences and your latest request take priority. No conversation history or files pass between chats. Running sessions keep the instructions they already received.
+- Turn sharing off to keep a private note. Hide a folder to pause it, or delete its brief to remove the note. Removing a manual member ends its individual grant. Another explicit project or folder grant may still apply. Restoring a previous folder layout does not restore removed individual grants or deleted notes.
+
 ### Folders and pins
 
 Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
@@ -174,7 +191,7 @@ Start in **All** with search closed. Hover a chat to reveal the grip in place of
 
 - **A–Z** keeps the positions you choose. Other pins fill the gaps alphabetically as you add and rename chats. In the moved chat’s menu, choose **Return to A–Z** to release its position. Unpinning and pinning it again also starts fresh.
 - **Manual** uses BB’s own pinned order. The two orders are independent. Change the mode in **View options → Pinned chats** or with **Alphabetical pins** in plugin settings.
-- **Subthreads** use a separate six-dot grip on expanded rows. Drag to **Move to top level**, or use the row menu. This moves the thread and its children. **Undo** returns it to its original parent when the move is still safe.
+- **Subthreads** use the existing indentation for their grip. Hover or focus a child to reveal it. Drag to **Move to top level**, hold the title on touch screens, or focus the grip and press Enter to review the move. The row menu also works. This moves the thread and its children. **Undo** returns it to its original parent when the move is still safe.
 
 Bots have a [separate order](#bots). Unpinned chats keep their usual sort order.
 
@@ -602,6 +619,7 @@ Superpowers checks each selected thread again before asking BB to archive it. Ma
 | Data | Where it lives |
 | --- | --- |
 | Messages, native pins, titles, parent links and archives | BB. Changes here appear in every thread list. |
+| Folder briefs | Owner-only notes and approved membership IDs in plugin storage, kept separate from layout history. Only enabled guidance is supplied to the relevant providers. |
 | Folders, folder history, row preferences, main-chat choices and provider links | Superpowers’ plugin storage and metadata in BB. |
 | Bot profiles, role settings, selected thread IDs, standing briefs and app preferences | Superpowers’ plugin storage in BB. Enabled instructions are shared with that chat’s provider. |
 | Bot email | BB’s plugin secret store holds the AgentMail key. Plugin storage holds the address and identifiers for the assignment and its verification. AgentMail keeps the mail. Previews requested by a bot can enter its chat. |

@@ -17,6 +17,8 @@ import { toast } from "sonner";
 import { useRealtime, useRealtimeConnectionState, useRpc } from "@get-bb/plugin-sdk/app";
 
 import { useReorderDnd } from "@/hooks/use-sortable";
+import { additions } from "@/lib/folder-brief";
+import { briefRequest } from "./folder-brief-request";
 import type { FolderState, HistoryEntry } from "@/lib/folder-store";
 import {
   defaultLayout,
@@ -36,10 +38,11 @@ const UNDO_MS = 8_000;
 
 interface FoldersValue {
   layout: FolderLayout;
+  revision: number;
   /** The user has arranged the folders (otherwise they follow the settings). */
   customized: boolean;
   setLayout: (next: FolderLayout) => void;
-  updateEntry: (id: string, patch: Partial<FolderEntry>) => void;
+  updateEntry: (id: string, patch: Partial<FolderEntry>, done?: () => void) => void;
   /** Delete a custom folder, with "Undo" in the toast. */
   deleteEntry: (id: string, name: string) => void;
   /** Back to the folders the settings describe, with "Undo" in the toast. */
@@ -173,9 +176,10 @@ export function FoldersProvider({ children }: { children: ReactNode }) {
   );
 
   const save = useCallback(
-    (layout: FolderLayout | null) => {
+    (layout: FolderLayout | null, done?: () => void) => {
       // The first save of a run builds on what the list showed, which is what the backend confirmed.
       if (saving.current === 0) base.current = confirmed.current?.revision ?? 0;
+      const filed = additions(remembered?.layout ?? null, layout);
       setShown({ layout, revision: confirmed.current?.revision ?? 0 });
       enqueue(async () => {
         if (base.current === null) return;
@@ -183,6 +187,15 @@ export function FoldersProvider({ children }: { children: ReactNode }) {
         confirmed.current = { layout: result.layout, revision: result.revision };
         if (result.ok) {
           base.current = result.revision;
+          done?.();
+          for (const addition of filed) {
+            const expected = result.sharing?.[addition.folderId];
+            if (!expected) continue;
+            // An ordinary layout RPC must never be able to grant access.
+            // Confirm the exact addition separately as the signed-in owner.
+            await briefRequest({action:"add", ...addition, expected, layoutRevision:result.revision})
+              .catch(() => toast.error(t("home.enrollFailed")));
+          }
         } else {
           // Another device saved first: its layout stands, ours and the ones queued behind it are dropped.
           base.current = null;
@@ -216,24 +229,25 @@ export function FoldersProvider({ children }: { children: ReactNode }) {
     const layout = customized ? shown!.layout! : defaultLayout(settings);
     // The layout as of now, which an edit made in this render may already have changed.
     const latest = () => (remembered === undefined ? layout : (remembered.layout ?? defaultLayout(settings)));
-    const setLayout = (next: FolderLayout) => {
+    const setLayout = (next: FolderLayout, done?: () => void) => {
       const normalized = normalizeLayout(next);
       // Nothing changed: no new revision, no history row.
       if (remembered?.layout != null && JSON.stringify(normalized) === JSON.stringify(remembered.layout)) return;
-      save(normalized);
+      save(normalized,done);
     };
     return {
       layout,
+      revision: shown?.revision ?? 0,
       customized,
       setLayout,
-      updateEntry: (id, patch) => {
+      updateEntry: (id, patch, done) => {
         const current = latest();
         // A field that saves as its pane closes may come after the folder was deleted.
         if (!current.entries.some((entry) => entry.id === id)) return;
         setLayout({
           ...current,
           entries: current.entries.map((entry) => (entry.id === id ? { ...entry, ...patch } : entry)),
-        });
+        },done);
       },
       deleteEntry: (id, name) => {
         const current = latest();

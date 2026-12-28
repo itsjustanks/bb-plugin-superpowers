@@ -2,7 +2,7 @@
 // with the button that opens the folder editor at the end.
 // The strip scrolls sideways (a mouse wheel scrolls it too), fades an edge
 // while there is more that way, and keeps the active tab in view.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { DndContext } from "@dnd-kit/core";
 import { horizontalListSortingStrategy, SortableContext } from "@dnd-kit/sortable";
 
@@ -26,30 +26,9 @@ function revealFolder(strip: HTMLElement, tab: HTMLElement) {
     strip.scrollLeft += item.right - edge.right + inset;
 }
 
-export function FolderTabs({
-  leading,
-  trailing,
-  compact = false,
-  folders,
-  rows,
-  active,
-  onSelect,
-}: {
-  leading?: ReactNode;
-  trailing?: ReactNode;
-  compact?: boolean;
-  folders: readonly Folder[];
-  rows: readonly Chat[];
-  active: FolderId;
-  onSelect: (id: FolderId) => void;
-}) {
-  const t = useT();
-  const label = useFolderLabel();
-  const { openEditor } = useFolders();
+/** Custom folder shortcuts and the full folder list use the same scroll and keyboard behavior. */
+export function useFolderStrip(active: string, count: number, compact = false) {
   const stripRef = useRef<HTMLElement>(null);
-  const dnd = useFolderDnd("horizontal");
-  const blocks = folderBlocks(folders);
-
   // A vertical wheel scrolls the strip sideways; React's onWheel is passive.
   useEffect(() => {
     const strip = stripRef.current;
@@ -84,7 +63,7 @@ export function FolderTabs({
       strip.removeEventListener("scroll", update);
       observer?.disconnect();
     };
-  }, [folders.length]);
+  }, [count]);
 
   useEffect(() => {
     const strip = stripRef.current;
@@ -107,7 +86,42 @@ export function FolderTabs({
     });
     observer?.observe(strip);
     return () => observer?.disconnect();
-  }, [active, compact, folders.length]);
+  }, [active, compact, count]);
+
+  return {
+    ref: stripRef,
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      const tab = event.target;
+      if (tab.matches("button:focus-visible")) revealFolder(event.currentTarget, tab);
+    },
+    "data-fade-start": overflow.start || undefined,
+    "data-fade-end": overflow.end || undefined,
+  };
+}
+
+export function FolderTabs({
+  leading,
+  trailing,
+  compact = false,
+  folders,
+  rows,
+  active,
+  onSelect,
+}: {
+  leading?: ReactNode;
+  trailing?: ReactNode;
+  compact?: boolean;
+  folders: readonly Folder[];
+  rows: readonly Chat[];
+  active: FolderId;
+  onSelect: (id: FolderId) => void;
+}) {
+  const t = useT();
+  const label = useFolderLabel();
+  const { openEditor } = useFolders();
+  const stripProps = useFolderStrip(active, folders.length, compact);
+  const dnd = useFolderDnd("horizontal");
+  const blocks = folderBlocks(folders);
 
   const edit = (
     <button
@@ -124,14 +138,8 @@ export function FolderTabs({
   // containing block inside this scroller so BB's entire drawer can't pan.
   const strip = (
     <nav
-      ref={stripRef}
-      onFocus={event => {
-        const tab = event.target;
-        if (tab.matches("button:focus-visible")) revealFolder(event.currentTarget, tab);
-      }}
+      {...stripProps}
       aria-label={t("folder.tabs")}
-      data-fade-start={overflow.start || undefined}
-      data-fade-end={overflow.end || undefined}
       className={cn(
         "chat-tab-strip relative flex min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         leading ? "flex-1 px-0.5" : "px-2 pb-1",
@@ -156,6 +164,7 @@ export function FolderTabs({
                     <button
                       type="button"
                       aria-pressed={selected}
+                      data-sp-folder={folder.kind === "custom" ? folder.id : undefined}
                       onClick={() => onSelect(folder.id)}
                       className="sp-folder-target flex shrink-0 cursor-pointer select-none items-center rounded-full outline-none"
                     >

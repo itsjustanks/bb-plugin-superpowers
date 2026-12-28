@@ -32,7 +32,7 @@ const headers = { "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff"
 const status = (code: number) => new Response(null, {status:code, headers});
 const show = (value: unknown) => Response.json(value, {headers});
 
-export function registerThreadContext(bb: BbPluginApi) {
+export function registerThreadContext(bb: BbPluginApi, folderNotes?: (chat: ChatKey) => string | null) {
   if (typeof bb.http?.route !== "function" || typeof bb.http.experimental_caller !== "function") return Promise.resolve();
   const kv = bb.storage.kv;
   const enabled = new Map<string, { projectId:string; text:string; revision:string }>();
@@ -56,10 +56,11 @@ export function registerThreadContext(bb: BbPluginApi) {
   // Dynamic instructions are synchronous. No provider, project, timeline or
   // Memory lookup at turn start. An existing session may retain an older copy.
   if (canContribute) bb.agents.contributeInstructions(({threadId,projectId}) => {
+    const shared = folderNotes?.({threadId,projectId}) ?? null;
     const value = enabled.get(threadId);
-    if (!value || value.projectId !== projectId) return null;
+    if (!value || value.projectId !== projectId) return shared;
     offers.set(threadId,{revision:value.revision,at:Date.now()});
-    return value.text;
+    return shared ? shared + "\n" + value.text : value.text;
   });
 
   let queue: Promise<unknown> = ready;

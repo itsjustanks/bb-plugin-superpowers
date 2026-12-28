@@ -84,7 +84,11 @@ import { Icon } from "./ui/icon";
 import { SubThreadRows } from "./sub-threads";
 import { SidebarArchiveReview } from "./child-archive";
 import type { Parent } from "@/lib/child-archive";
-import { publishFolderBridge } from "./thread-actions";
+import { toast } from "sonner";
+import { MAX_RULE_ITEMS } from "@/lib/folders";
+import { FolderDropTarget } from "./folder-drop";
+import { FolderHome, FolderShelf } from "./folder-home";
+import { publishFolderBridge, withChat } from "./thread-actions";
 
 const PAGE_SIZE = 60;
 
@@ -164,6 +168,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const rail = settings.folderLayout === "rail" && !(touch && settings.phoneFolderLayout === "tabs");
   const focused = useDeviceToggle(focusTabs) && !rail;
   const [view, setView] = useState<FocusView>("all");
+  const [followUpsOpen, setFollowUpsOpen] = useState(false);
   const [options, setOptions] = useState(false);
   const compactSearch = (settings.compactSearch || focused) && !rail;
   const showSearch = !compactSearch || searchOpen || query !== "";
@@ -268,7 +273,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const { muted, refresh: refreshMuted } = useMutedThreads(threads);
   const drafts = useSidebarThreadDraftIds(threads);
   const suggestions = useSuggestedReplies(chats, activeThreadId, muted, drafts,
-    focused && !archiveMode && status === "ready", view === "needs");
+    focused && (!archiveMode || view === "needs") && status === "ready", view === "needs" && !showSearch);
   const activity = useMemo(() => chatActivity(chats, muted, drafts, suggestions), [chats, muted, drafts, suggestions]);
   const folders = useMemo(
     () => buildFolders(chats, projects, sections, layout, now, (row) => muted.has(row.thread.id)),
@@ -279,7 +284,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const activeFolder: FolderId = currentFolder?.id ?? "all";
 
   const subView = focused && !showSearch && view !== "all" ? view : null;
-  const optionsVisible = options || (view === "all" && activeFolder !== "all");
+  const custom = useMemo(() => folders.filter(item => item.kind === "custom"), [folders]);
+  const optionsVisible = options || (view === "all" && activeFolder !== "all" && currentFolder?.kind !== "custom");
+  const showShelf = focused && !optionsVisible && !showSearch && custom.length > 0;
+  const showHome = currentFolder?.kind === "custom" && !subView && query.trim() === "" && !searchOpen;
   const selectView = (next: FocusView) => {
     setOptions(false);
     setSearchOpen(false);
@@ -367,7 +375,9 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
   const pageKey = subView ? "focus/" + subView : activeFolder;
-  const paging = usePaging(subView ? activity[subView].length : shown.length,
+  const listSize = subView === "needs" && !followUpsOpen ? activity.required
+    : subView ? activity[subView].length : shown.length;
+  const paging = usePaging(listSize,
     PAGE_SIZE, `${pageKey}\n${needle}`, scroller,
     touch && !needle && !archiveMode ? pageKey : null, status === "ready");
   const visible = subView ? [] : shown.slice(0, paging.limit);
@@ -387,6 +397,17 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
     rows:visible, bots:assistants, list:listRef, order:movePin,
     enabled:status === "ready" && !archiveMode && !subView && !needle,
     tree:!search,
+    folders:custom.map(item => item.id),
+    file: (row, id) => {
+      const target = custom.find(f => f.id === id);
+      const entry = target && layout.entries.find(e => e.id === target.entryId);
+      if (!target || !entry?.rule || entry.hidden) return;
+      const rule = withChat(entry.rule, row, true);
+      const name = folderLabel(target);
+      if (rule.chats.length > MAX_RULE_ITEMS) return void toast.error(t("home.full"));
+      if (entry.rule.chats.includes(row.thread.id) && target.matches(row)) return void toast(t("home.already", {name}));
+      updateEntry(entry.id, {rule}, () => toast.success(t("home.added", {name})));
+    },
     reveal:(id)=>{
       if (!settings.foldChildren) return;
       setRecentParent(id);
@@ -556,6 +577,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
           style={{ "--chat-top": `${topHeight}px` } as CSSProperties}
           data-phone={touch || undefined}
           data-focus={focused || undefined}
+          data-filing={drag.folder ? "" : undefined}
         >
           {rail ? (
             <FolderRail
@@ -583,7 +605,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                   </li>}
               </ul>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
-                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.needs.length} optional={activity.followUps.size} choose={selectView}
+                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.required} optional={activity.followUps.size} choose={selectView}
                   search={searchButton} create={!showSearch && newChat} top={toTop}
                   options={optionsVisible} folder={!subView && activeFolder !== "all"}
                   toggleOptions={() => {
@@ -603,6 +625,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                     onSelect={setFolder}
                   />
                 )}
+                {showShelf && <FolderShelf folders={custom} rows={chats} active={subView ? "" : activeFolder} select={setFolder} />}
                 {compactSearch && searchTools}
                 {focused && options && !subView && !archiveMode && !showSearch && <PinOrder />}
               </div>
@@ -615,7 +638,10 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
               aria-label={t("list.label")}
               className="px-1.5 pb-2"
             >
+              {showHome && status === "ready" && <FolderHome key={currentFolder.id} folder={currentFolder}
+                rows={chats} projects={projects} activity={activity} />}
               <DndContext {...drag.dnd}>
+                {custom.map(item => <FolderDropTarget key={item.id} id={item.id} list={listRef} />)}
                 <SortableContext items={drag.ids} strategy={drag.strategy}>
                   {status === "loading" ? (
                     note(t("list.loading"))
@@ -623,6 +649,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                     note(t("list.error"))
                   ) : subView ? (
                     <FocusList snapshot={activity} view={subView} active={activeThreadId} open={open}
+                      projects={projects} followUpsOpen={followUpsOpen} toggleFollowUps={() => setFollowUpsOpen(v => !v)}
                       more={() => selectView("activity")} now={now} limit={paging.limit} />
                   ) : shown.length === 0 ? (
                     note(emptyText)

@@ -10,6 +10,12 @@ export const REPLY_BATCH = 24;
 export const activityGroups = ["working", "queued", "unread"] as const;
 export const isDecision = (reason: Reason | null) => reason === "reply" || reason === "failed";
 
+// Reading or renaming a chat also changes updatedAt. Keep an outstanding
+// request in place until its attention or status marker actually changes.
+export function attentionTime(thread: Thread) {
+  return Math.max(thread.experimental_statusChangedAt || thread.updatedAt, thread.latestAttentionAt);
+}
+
 /** A thread is a single destination, even if it's both active and unread. */
 export function reasonFor(t: Thread): Reason | null {
   if (t.hasPendingInteraction || t.indicator === "waiting-for-input") return "reply";
@@ -42,6 +48,7 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
   const activity: Destination[] = [];
   const previews = new Map<string, Destination[]>();
   const totals = { working: 0, queued: 0, unread: 0 };
+  const counts = { reply: 0, failed: 0, draft: 0, suggestion: 0 };
   for (const root of chats) {
     if (muted.has(root.thread.id)) continue;
     for (const thread of [root.thread, ...root.children]) {
@@ -56,9 +63,11 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
       const parent = rows.get(thread.parentThreadId ?? thread.lifecycleOwnerThreadId ?? "");
       const item = { root, thread, reason, parent: parent?.id === thread.id ? undefined : parent };
       if (reason === "draft" || reason === "suggestion") {
+        counts[reason]++;
         followUps.set(thread.id, reason);
         needs.push(item);
       } else if (reason === "reply" || reason === "failed") {
+        counts[reason]++;
         needs.push(item);
         if (thread !== root.thread) {
           const group = previews.get(root.thread.id) ?? [];
@@ -73,8 +82,11 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
   }
   const rank = { reply: 0, failed: 1, draft: 2, suggestion: 3, working: 4, queued: 5, unread: 6 };
   const order = (a: Destination, b: Destination) => rank[a.reason] - rank[b.reason] ||
-    Math.max(b.thread.updatedAt, b.thread.latestAttentionAt) - Math.max(a.thread.updatedAt, a.thread.latestAttentionAt);
+    (a.reason === "reply" || a.reason === "failed"
+      ? attentionTime(b.thread) - attentionTime(a.thread) || a.thread.id.localeCompare(b.thread.id)
+      : Math.max(b.thread.updatedAt, b.thread.latestAttentionAt) - Math.max(a.thread.updatedAt, a.thread.latestAttentionAt));
   for (const group of previews.values()) group.sort(order);
-  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews, followUps };
+  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews, followUps,
+    counts, required: counts.reply + counts.failed };
 }
 export type ChatActivity = ReturnType<typeof chatActivity>;

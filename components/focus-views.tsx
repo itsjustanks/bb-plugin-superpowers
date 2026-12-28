@@ -1,10 +1,16 @@
-import { Fragment, type ReactNode } from "react";
-import { experimental_useSidebarNavigation, experimental_useSidebarThreadSplit } from "@get-bb/plugin-sdk/app";
-import { activityGroups, type ChatActivity, type Destination, type FocusView } from "@/lib/chat-activity";
+import { Fragment, useId, useMemo, type ReactNode } from "react";
+import { type PluginSidebarProject, experimental_useSidebarNavigation, experimental_useSidebarThreadSplit } from "@get-bb/plugin-sdk/app";
+import { activityGroups, attentionTime, type ChatActivity, type Destination, type FocusView } from "@/lib/chat-activity";
 import { shortChatTime } from "@/lib/time";
 import { useChat, useT } from "./chat-context";
 import { Avatar } from "./chat-row";
 import { Icon } from "./ui/icon";
+
+export function RequestIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+        <path d="M12 7v5m0 2.5v1M6 4h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
+      </svg>;
+}
 
 type Open = (id: string, split: boolean) => void;
 
@@ -22,6 +28,7 @@ export function FocusTabs({ view, choose, count, optional = 0, options, toggleOp
   const showSearch = !options && !has("search-threads") && search;
   const showCreate = !options && !has("new-thread") && create;
   const needs = t("status.waiting") + (count ? " " + count : "");
+  const optionalHint = optional ? t("focus.followUps") + " · " + optional : undefined;
   return <div className="sp-focus-tabs" role="group" aria-label={t("focus.views")}
     data-shortcuts={Number(!!showSearch) + Number(!!showCreate)}>
     {showSearch}
@@ -29,11 +36,11 @@ export function FocusTabs({ view, choose, count, optional = 0, options, toggleOp
       {t("folder.all")}
     </button>
     <button type="button" className="sp-needs-tab" aria-pressed={view === "needs"} onClick={() => choose("needs")}
-      aria-label={needs} title={needs} data-optional={optional > 0 && count === optional || undefined}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
-        <path d="M12 7v5m0 2.5v1M6 4h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H9l-5 3v-4a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
-      </svg>
+      aria-label={needs} aria-description={optionalHint} title={optionalHint ? needs + " · " + optionalHint : needs}
+      data-optional={optional > 0 && !count || undefined}>
+      <RequestIcon />
       <span>{t("status.waiting")}</span>{count > 0 && <b data-wide={count >= 10 || undefined}>{count > 99 ? "99+" : count}</b>}
+      {!count && optional > 0 && <i aria-hidden="true" />}
     </button>
     <button type="button" aria-pressed={view === "activity"} onClick={() => choose("activity")}
       title={t("focus.activity")} aria-label={t("focus.activity")} className="sp-activity-tab">
@@ -44,7 +51,7 @@ export function FocusTabs({ view, choose, count, optional = 0, options, toggleOp
     </button>
     {showCreate && <span className="sp-focus-create">{showCreate}</span>}
     {!options && top}
-    <button type="button" className="sp-focus-options" aria-expanded={options} data-folder={folder || undefined}
+    <button type="button" className="sp-focus-options" aria-expanded={options} data-folder={folder && options || undefined}
       title={t("focus.options")} aria-label={t("focus.options")} onClick={toggleOptions}>
       <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
         <path d="M3 7h8m4 0h6M3 17h3m4 0h11" /><circle cx="13" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
@@ -95,56 +102,102 @@ export function WaitingChild({ items, active, open, more }: {
 
 const labels = { working: "status.working", queued: "focus.queued", unread: "focus.unread" } as const;
 
-export function FocusList({ snapshot, view, active, open, more, limit, now }: {
+type FocusProps = {
   snapshot: ChatActivity; view: "needs" | "activity"; active: string | null; open: Open;
-  more: () => void; limit: number; now: number;
-}) {
+  more: () => void; limit: number; now: number; projects: readonly PluginSidebarProject[];
+  followUpsOpen: boolean; toggleFollowUps: () => void;
+};
+
+function NeedsList({ snapshot, active, open, more, limit, now, projects, followUpsOpen, toggleFollowUps }: FocusProps) {
   const { i18n } = useChat();
   const { t } = i18n;
-  const entries = snapshot[view].slice(0, limit);
-  const needs = view === "needs";
-  const summary = activityGroups.filter(key => snapshot.totals[key])
-    .map(key => t(`focus.${key}Count`, { count: snapshot.totals[key] })).join(" · ");
-  return <section className="sp-focus-list" aria-label={t(needs ? "status.waiting" : "focus.activity")}>
-    {!entries.length && <p role="status">{t(needs ? "focus.clear" : "focus.empty")}</p>}
+  const disclosure = useId();
+  const names = useMemo(() => new Map(projects.map(project => [project.id, project.name])), [projects]);
+  const { counts, required, needs, totals } = snapshot;
+  const optional = snapshot.followUps.size;
+  const summary = activityGroups.filter(key => totals[key])
+    .map(key => t(`focus.${key}Count`, { count: totals[key] })).join(" · ");
+  const detail = [
+    counts.draft && t("focus.draftCount", { count: counts.draft }),
+    counts.suggestion && t("focus.suggestionCount", { count: counts.suggestion }),
+  ].filter(Boolean).join(" · ");
+
+  function row(item: Destination) {
+    const { thread, reason, root } = item;
+    const parent = item.parent ?? (thread.id !== root.thread.id ? root.thread : null);
+    const project = names.get(thread.projectId) || t("folder.personal");
+    const failedSend = thread.queuedWork === "failed" || thread.indicator === "queued-failed";
+    const label = t(reason === "reply" ? "status.waitingReply" : reason === "failed"
+      ? failedSend ? "status.sendFailed" : "status.error"
+      : reason === "draft" ? "row.draft" : "focus.suggestion");
+    const time = reason === "reply" || reason === "failed" ? attentionTime(thread) : thread.updatedAt;
+    const context = parent ? project + " · " + parent.displayTitle : project;
+    return <Target key={thread.id} item={item} active={active} open={open}>
+      <span className="sp-need-icon" title={label} aria-hidden="true">
+        {reason === "reply" ? <RequestIcon /> : reason === "failed" ?
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5m0 3.5v.1" />
+          </svg> : <Icon name={reason === "draft" ? "Edit" : "Sparkles"} />}
+      </span>
+      <strong title={thread.displayTitle}>{thread.displayTitle}</strong>
+      <time title={new Date(time).toLocaleString()}>{shortChatTime(time, now, i18n)}</time>
+      <div title={label + " · " + context}>
+        {reason === "reply" ? <span className="sr-only">{label} </span> : <>{label} · </>}
+        {project}
+        {parent && <> <SubthreadArrow /> <span>{parent.displayTitle}</span></>}
+      </div>
+    </Target>;
+  }
+
+  return <section className="sp-focus-list sp-needs-list" aria-label={t("status.waiting")}>
+    {!required && <p role="status"><Icon name="Check" className="size-4" />{t("focus.clear")}</p>}
+    {counts.reply > 0 && <h3>{t("focus.waiting")} <span>{counts.reply}</span></h3>}
+    {needs.slice(0, Math.min(counts.reply, limit)).map(row)}
+    {counts.failed > 0 && limit > counts.reply && <h3>{t("focus.errors")} <span>{counts.failed}</span></h3>}
+    {needs.slice(counts.reply, Math.min(required, limit)).map(row)}
+    {optional > 0 && limit >= required && <>
+      <button type="button" className="sp-follow-toggle" aria-controls={disclosure}
+        aria-expanded={followUpsOpen} onClick={toggleFollowUps}>
+        <span><strong>{t("focus.followUps")}</strong><small>{detail}</small></span>
+        <Icon name={followUpsOpen ? "ChevronDown" : "ChevronRight"} className="size-4 shrink-0" />
+      </button>
+      <div id={disclosure} hidden={!followUpsOpen}>{followUpsOpen && needs.slice(required, limit).map(row)}</div>
+    </>}
+    {summary && limit >= (followUpsOpen ? needs.length : required) &&
+      <button type="button" onClick={more} className="sp-other-activity">
+        <i className={totals.working ? "chat-spinner" : "chat-lane-dot"} data-lane="working" />
+        <span><strong className="sr-only">{t("focus.other")} </strong><small>{summary}</small></span>
+        <Icon name="ChevronRight" className="size-3 shrink-0" />
+      </button>}
+  </section>;
+}
+
+export function FocusList(props: FocusProps) {
+  const { i18n } = useChat();
+  if (props.view === "needs") return <NeedsList {...props} />;
+  const { snapshot, active, open, limit, now } = props;
+  const { t } = i18n;
+  const entries = snapshot.activity.slice(0, limit);
+  return <section className="sp-focus-list" aria-label={t("focus.activity")}>
+    {!entries.length && <p role="status">{t("focus.empty")}</p>}
     {entries.map((item, i) => {
       const { thread, reason, root } = item;
-      const project = root.project?.name || t("folder.personal");
+      if (reason !== "working" && reason !== "queued" && reason !== "unread") return null;
       const parent = item.parent ?? (thread.id !== root.thread.id ? root.thread : null);
-      const optional = reason === "draft" || reason === "suggestion";
-      const previous = entries[i - 1];
-      const section = optional ? t("focus.followUps") : reason === "reply" || reason === "failed"
-        ? project : t(labels[reason]) + " · " + snapshot.totals[reason];
-      const heading = !previous || (optional
-        ? previous.reason !== "draft" && previous.reason !== "suggestion"
-        : needs ? previous.root.project?.id !== root.project?.id : previous.reason !== reason);
-      const failedSend = thread.queuedWork === "failed" || thread.indicator === "queued-failed";
       return <Fragment key={thread.id}>
-        {heading && <h3>{section}</h3>}
+        {entries[i - 1]?.reason !== reason && <h3>{t(labels[reason])} · {snapshot.totals[reason]}</h3>}
         <Target item={item} active={active} open={open}>
-          {!needs && <Avatar size="md" row={{ ...root, thread, lane: null }} />}
-          {optional ? <small>
-            <Icon name={reason === "draft" ? "Edit" : "Sparkles"} className="size-3" />
-            {t(reason === "draft" ? "row.draft" : "focus.suggestion")}
-          </small> : needs && <small><i />{t(reason === "reply" ? "status.waitingReply" : failedSend ? "status.sendFailed" : "status.error")}</small>}
+          <Avatar size="md" row={{ ...root, thread, lane: null }} />
           <strong title={thread.displayTitle}>{thread.displayTitle}</strong>
-          {needs ? <span aria-hidden>→</span> : <time title={new Date(thread.updatedAt).toLocaleString()}>
-            {shortChatTime(thread.updatedAt, now, i18n)}
-          </time>}
-          {(parent || !needs || optional) && <div>
+          <time title={new Date(thread.updatedAt).toLocaleString()}>{shortChatTime(thread.updatedAt, now, i18n)}</time>
+          <div>
             {reason === "working" && <span className="chat-lane-text" data-lane="working">
               <i aria-hidden className="chat-spinner" />{t("status.working")} · </span>}
             {reason === "unread" && thread.indicator === "unread-success" &&
               <span data-lane="done" className="chat-lane-text">{t("status.done")} · </span>}
-            {parent && needs && <><SubthreadArrow />{" "}</>}
-            {parent?.displayTitle ?? project}</div>}
+            {parent?.displayTitle ?? (root.project?.name || t("folder.personal"))}</div>
         </Target>
       </Fragment>;
     })}
-    {needs && summary && <button type="button" onClick={more} className="sp-other-activity">
-      <i className={snapshot.totals.working ? "chat-spinner" : "chat-lane-dot"} data-lane="working" />
-      <span><strong>{t("focus.other")}</strong><small>{summary}</small></span>
-      <Icon name="ChevronRight" className="size-3" />
-    </button>}
   </section>;
 }

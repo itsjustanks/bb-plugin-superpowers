@@ -23,6 +23,7 @@ import { isColorId } from "./lib/colors";
 import { MAX_FOLDER_IMAGES, isFolderImage, type FolderImageMap } from "./lib/folder-images";
 import { layoutWithSettings, settingsPatchFor, type LegacyFolderSettings } from "./lib/folder-settings";
 import { createFolderStore } from "./lib/folder-store";
+import { registerFolderBriefs } from "./lib/folder-brief-store";
 import {
   CHAT_ICONS_CHANNEL,
   COLORS_CHANNEL,
@@ -178,9 +179,11 @@ export default function plugin(bb: BbPluginApi) {
     }, "folder settings not synced");
 
   const folders = createFolderStore(bb.storage.kv, (state) => {
+    briefs.changed(state);
     bb.realtime.publish(FOLDERS_CHANNEL, state);
     syncSettings();
   });
+  const briefs = registerFolderBriefs(bb, folders.get);
 
   function inboxIds(value: string) {
     const ids = shortcutIds(value);
@@ -301,7 +304,11 @@ export default function plugin(bb: BbPluginApi) {
     switch_preview: switches.preview,
     switch_replace: switches.replace,
     folders_get: () => folders.get(),
-    folders_set: ({ layout, baseRevision }) => folders.save(layout, baseRevision),
+    folders_set: async ({ layout, baseRevision }) => {
+      const result = await folders.save(layout, baseRevision);
+      const sharing = briefs.sharing();
+      return result.ok && Object.keys(sharing).length ? {...result,sharing} : result;
+    },
     folders_history: () => folders.history(),
     folders_restore: ({ revision }) => folders.restore(revision),
     rowactions_get: async () => {
@@ -338,5 +345,6 @@ export default function plugin(bb: BbPluginApi) {
     suggestPlans ??= values.suggestTaskPlans === true;
     offerMediaStudio ??= values.mediaStudioSkill === true;
   }).catch(() => { suggestViews ??= false; suggestPlans ??= false; offerMediaStudio ??= false; });
-  return Promise.all([assistants.ready, callbacks.ready, preferences, registerThreadContext(bb)]).then(() => undefined);
+  return Promise.all([assistants.ready, callbacks.ready, preferences, briefs.ready,
+    registerThreadContext(bb, briefs.instructions)]).then(() => undefined);
 }

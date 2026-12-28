@@ -29,7 +29,9 @@ export function useSuggestedReplies(
   }, [enabled, chats, muted, drafts, active]);
   // Exclude streaming text, read markers and the draft body from the request key.
   const key = JSON.stringify(recent.map(t => [t.id, t.latestAttentionAt]));
-  const cached = useRef(new Map<string, number>());
+  // Reopening a tab should not repeat dozens of just-completed prediction
+  // lookups. Recheck the active composer and in-flight items immediately.
+  const cached = useRef(new Map<string, {stamp: number; checked: number}>());
   // Escape may land as soon as the prediction is painted. Bind to that commit.
   useLayoutEffect(() => {
     if (!enabled) return;
@@ -47,7 +49,7 @@ export function useSuggestedReplies(
 
   useEffect(() => {
     cached.current.clear();
-  }, [needs, connection, focus, enabled]);
+  }, [connection, focus, enabled]);
   useEffect(() => {
     const targets = new Map<string, number>(JSON.parse(key));
     for (const id of cached.current.keys()) if (!targets.has(id)) cached.current.delete(id);
@@ -77,7 +79,7 @@ export function useSuggestedReplies(
         const pending = new Set(data.generating);
         for (const id of batch) {
           if (pending.has(id) || (id === active && !found.has(id) && round === 0)) watch.push(id);
-          else cached.current.set(id, targets.get(id)!);
+          else cached.current.set(id, {stamp:targets.get(id)!, checked:Date.now()});
         }
         setReady(previous => {
           const next = new Map(previous);
@@ -95,8 +97,12 @@ export function useSuggestedReplies(
       try { return await rpc.current.call("reply_status", { ids }); }
       catch { return null; }
     }
+    const stale = Date.now() - 30_000;
     const ids = [...targets.keys()].slice(0, needs ? targets.size : REPLY_BATCH)
-      .filter(id => id === active || cached.current.get(id) !== targets.get(id));
+      .filter(id => {
+        const read = cached.current.get(id);
+        return id === active || !read || read.stamp !== targets.get(id) || read.checked <= stale;
+      });
     if (ids.length) timeout = setTimeout(() => void check(ids, 0), 180);
     return () => { stopped = true; clearTimeout(timeout); };
   }, [key, connection, active, focus, needs, enabled]);
