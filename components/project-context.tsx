@@ -8,6 +8,8 @@ import {
   type Checkout, type DocumentTarget, type ProjectDoc,
 } from "@/lib/project-context";
 import { ProjectNotes } from "./project-notes";
+import { ProjectRename } from "./project-rename";
+import { ProjectKnowledge } from "./project-knowledge";
 import { Input } from "./ui/input";
 import { Icon } from "./ui/icon";
 
@@ -45,6 +47,8 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
     if(t.projectId===project.id && env?.id && !sources.has(env.id))sources.set(env.id,t);
   }
   const [writing, keepNotes] = useState(false);
+  const [renaming,keepName]=useState(false);
+  const [adding,keepUpload]=useState(false);
   const [attempt,refresh]=useState(0);
   const sdk=useSdk();
   const choice=selected??current?.environment?.id??"";
@@ -60,7 +64,7 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
     return s;
   });
   const reading = !!doc && doc.tab===tab;
-  const inProgress = !!doc || writing;
+  const inProgress = !!doc || writing || renaming || adding;
   useLayoutEffect(()=>{onReading?.(inProgress);},[inProgress,onReading]);
   function back(saved:boolean){
     open(undefined);
@@ -79,8 +83,10 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
   }
   return <>
   {doc && <div hidden={!reading}><Reader source={doc.source} target={doc.target} close={back} origin={doc.tab}/></div>}
-  {(writing || tab==="context") && <div hidden={tab!=="context" || reading}>
+  {(writing || renaming || adding || tab==="context") && <div className="sp-pr-profile" hidden={tab!=="context" || reading}>
+    {!project.isPersonal && <ProjectRename projectId={project.id} name={project.name} onWriting={keepName}/>}
     <ProjectNotes projectId={project.id} threads={threads} current={current} inChat={inChat} onWriting={keepNotes}/>
+    <ProjectKnowledge projectId={project.id} current={current} inChat={inChat} onWriting={keepUpload}/>
   </div>}
   <div className="sp-pr-context" hidden={reading || !tab} ref={scroll} tabIndex={-1}>
     <div className="sp-pr-source">

@@ -16,6 +16,8 @@ import { createProjectLeadStore } from "./lib/project-lead-store";
 import { createPinPlaceStore } from "./lib/pin-place-store";
 import { registerProjectHome } from "./lib/project-access";
 import { registerProjectInfo } from "./lib/project-info-store";
+import { registerProjectRename } from "./lib/project-rename";
+import { registerProjectKnowledge } from "./lib/project-knowledge-store";
 import { registerProjectProgress } from "./lib/project-progress-store";
 import { registerProjectMemory } from "./lib/project-memory-store";
 import { registerProjectWork } from "./lib/project-dispatch";
@@ -59,6 +61,8 @@ export default function plugin(bb: BbPluginApi) {
   registerArtifactStorage(bb);
   registerProjectHome(bb);
   registerProjectInfo(bb);
+  registerProjectRename(bb);
+  registerProjectKnowledge(bb);
   registerProjectProgress(bb);
   const memory = registerProjectMemory(bb);
   registerProjectWork(bb);

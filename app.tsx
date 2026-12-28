@@ -42,6 +42,7 @@ import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
 import { MobileCallbacks } from "./components/phone-alerts";
+import { HandoffOverlay, continueAction } from "./components/project-handoff";
 import { ProjectDraftFocus } from "./components/project-check-in";
 import { TopicGuide } from "./components/topic-guide";
 import { BotComposer } from "./components/bot-composer";
@@ -92,6 +93,7 @@ export default definePluginApp((app) => {
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });
   app.slots.experimental_appOverlay({ id: "bot-callbacks", component: BotCallbacks });
+  app.slots.experimental_appOverlay({ id: "project-handoff", component: HandoffOverlay });
   app.slots.settingsSection({ id:"preferences", component:SettingsIndex });
   app.slots.settingsSection({
     id: "user-servers", title: "MCP connections",
@@ -181,6 +183,7 @@ export default definePluginApp((app) => {
   // Folder actions only operate when this list has mounted its bridge.
   app.slots.experimental_threadAction(addToFolderAction);
   app.slots.experimental_threadAction(moveToSectionAction);
+  app.slots.experimental_threadAction(continueAction);
   app.slots.experimental_threadList({
     id: "chats",
     title: "Superpowers",

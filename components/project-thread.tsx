@@ -99,10 +99,12 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
       <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={full}><Icon name="Folder"/></button>
       <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?"Main chat":"Chat"}>Chat</span>
+      <div className="sp-project-strip">
       {projectTabs.map(([id,label])=><button type="button" key={id} onClick={()=>open(id)}>
         {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>)}
       {toLead}
+      </div>
     </nav>
     <ProjectJump go={open}/>
     </div>

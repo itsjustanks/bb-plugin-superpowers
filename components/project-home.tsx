@@ -17,6 +17,7 @@ import { LeadPicker } from "./project-lead";
 import { ProjectCheckIn } from "./project-check-in";
 import { useProjectLeads } from "@/hooks/use-project-leads";
 import { ProjectConnections } from "./project-connections";
+import { MainContext, reviewHandoff } from "./project-handoff";
 import { ProjectContext } from "./project-context";
 import { ProjectSettings } from "./project-settings";
 import { ProjectDirectory } from "./project-directory";
@@ -99,15 +100,16 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
     if (!el || !strip) return;
     function reveal() {
       if (!strip || !el || !strip.clientWidth) return;
-      const padding=8;
-      if (el.offsetLeft < strip.scrollLeft+padding) strip.scrollLeft=Math.max(0,el.offsetLeft-padding);
-      else if(el.offsetLeft+el.offsetWidth > strip.scrollLeft+strip.clientWidth-padding)
-        strip.scrollLeft=el.offsetLeft+el.offsetWidth-strip.clientWidth+padding;
+      // Scroll only this strip, never the parent pane or the open chat.
+      const viewport=strip.getBoundingClientRect(), item=el.getBoundingClientRect();
+      if(item.left<viewport.left-.5)strip.scrollLeft+=item.left-viewport.left;
+      else if(item.right>viewport.right+.5)strip.scrollLeft+=item.right-viewport.right;
     }
     reveal();
     if (typeof ResizeObserver==="undefined") return;
     const observer=new ResizeObserver(reveal);
     observer.observe(strip);
+    observer.observe(el);
     return ()=>observer.disconnect();
   },[tab,status,compact]);
   const project=projects.find(item=>item.id===projectId);
@@ -153,7 +155,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
           if(side)side.close();
           else if(lead){beforeOpen(lead);nav.toThread(lead.id);}
         }}>Chat</button>}
-        <nav aria-label="Project views">
+        <nav className="sp-project-strip" aria-label="Project views">
         {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={selected===key?"page":undefined}
           ref={selected===key?current:undefined}
           onClick={()=>{if(key!==tab)go(key);}}>{label}</button>)}
@@ -174,7 +176,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
       <div className="sp-pr-inner">
         <div className="sp-pr-panels sp-pr-task-columns">
           <div className="sp-pr-task-main">
-            <ProjectTasks projectId={projectId} onWriting={keepTask} startNew={newTask.current}
+            <ProjectTasks projectId={projectId} onWriting={keepTask} startNew={newTask.current} active={tab==="tasks"}
               workspace={{name,parents:active.filter(canLead),initial:parent?.id}}/>
             {tab==="tasks" && !writingTask && <ProjectDelegations projectId={projectId} threads={active}
               parent={parent} close={side?.close}/>}
@@ -188,7 +190,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
     </div>}
     {draftParent && <div className="sp-pr-scroll" hidden={tab!=="overview"}>
       <div className="sp-pr-inner sp-pr-compose">
-        {creating ? <ProjectSubthread projectId={projectId} parent={creating} close={endDraft} opened={id=>{
+        {creating ? <ProjectSubthread projectId={projectId} active={tab==="overview"} parent={creating} close={endDraft} opened={id=>{
           draft(undefined);
           side?.close();
           nav.toThread(id);
@@ -227,6 +229,8 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
   const [term,search]=useState("");
   const [limit,more]=useState(36);
   const [archive,browseArchive]=useState(false);
+  const [choosing,pick]=useState(false);
+  const action=useRef<HTMLButtonElement>(null);
   const history=experimental_useSidebarThreads({experimental_lifecycles:["archived"],experimental_enabled:archive});
   const older=archive ? history.experimental_archived : null;
   const past=useMemo(()=>archive && history.status==="ready" ? history.threads
@@ -285,8 +289,14 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
             value={term} onChange={e=>{search(e.target.value);more(36);}}/></label>
           <button type="button" aria-label={archive?"Back to active chats":"Show archived chats"}
             title={archive?"Back to active chats":"Show archived chats"} aria-pressed={archive}
-            onClick={()=>{browseArchive(!archive);search("");more(36);}}><Icon name={archive?"ArrowLeft":"Archive"}/></button>
+            onClick={()=>{pick(false);browseArchive(!archive);search("");more(36);}}><Icon name={archive?"ArrowLeft":"Archive"}/></button>
         </div>
+        {choosing && <div className="sp-ho-pick" role="status">
+          <span>Choose a chat to hand off</span>
+          <button className="sp-pr-link" type="button" autoFocus onClick={()=>{
+            pick(false);requestAnimationFrame(()=>action.current?.focus());
+          }}>Cancel</button>
+        </div>}
         {grouped && <MainStatus directory={directory} project={project}/>}
         {loading ? <p role="status">Loading archived chats…</p> :
           unavailable ? <p role="alert">The archive is unavailable.</p> :
@@ -302,9 +312,12 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
           const here=side?.threadId===t.id;
           return <li key={t.id} data-lead={isLead||undefined} data-nested={!!depth || undefined} style={{"--depth":Math.min(depth,3)} as CSSProperties}>
             <button type="button" className="sp-pr-chat" aria-current={here?"page":undefined}
-              aria-label={isLead?(here?"Return to main chat · ":"Open main chat · ")+title:undefined}
+              aria-label={choosing?"Continue "+title:isLead?(here?"Return to main chat · ":"Open main chat · ")+title:undefined}
               aria-description={isLead?[providerLabel(t.providerId),flag && status[flag]].filter(Boolean).join(" · "):undefined}
-              onClick={()=>openChat(t)}>
+              onClick={e=>{
+                if(choosing){pick(false);reviewHandoff(t,e.currentTarget);}
+                else openChat(t);
+              }}>
               <span className="sp-pr-chat-icon" data-pinned={t.isPinned||undefined}>
                 <Icon name={archive?"Archive":t.isPinned?"Pin":depth?"CornerDownRight":"MessageSquare"}/>
               </span>
@@ -316,7 +329,7 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
                 {status[flag]}
               </span>}
             </button>
-            {isLead && <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
+            {isLead && !choosing && <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
             {!!count && <button type="button" className="sp-pr-children" aria-expanded={open}
               aria-label={(open?"Collapse ":"Expand ")+title+" subthreads"} onClick={()=>{
                 const ids=new Set(expanded);
@@ -336,6 +349,8 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
       </section>
     </div>
     <div className="sp-pr-title sp-pr-chat-actions">
+      {!archive && !!rows.length && !choosing && <button className="sp-pr-link" ref={action}
+        type="button" onClick={()=>pick(true)}><Icon name="ArrowUpRight"/>Continue chat</button>}
       <button className="sp-pr-link" type="button" onClick={()=>go("storage")}><Icon name="FolderOpen"/>Storage by chat <Icon name="ArrowRight"/></button>
     </div>
   </>;
@@ -401,6 +416,7 @@ function Overview({project,threads,go,side,directory,createTask,newChat,branch,t
           <Icon name="MessageSquare"/><span>{main.displayTitle}</span>
           <small>{providerLabel(main.providerId)}</small><Icon name={here?"ArrowLeft":"ArrowUpRight"}/>
         </button>
+        <MainContext key={main.id} chat={main}/>
       </div>}
       {!main && !directory.error && (directory.leads ?
         <button type="button" className="sp-pr-link" onClick={newChat}><Icon name="Plus"/>Start a main chat</button> :

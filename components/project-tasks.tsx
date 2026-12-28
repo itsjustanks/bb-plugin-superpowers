@@ -17,8 +17,8 @@ type Entry=TaskRow & {board:string};
 type Results={ rows:Entry[]; boards:ProjectTaskPage["boards"]; next:ProjectTaskPage["next"] };
 type Page=NonNullable<ProjectTaskPage["next"]>;
 
-export function ProjectTasks({projectId,more,workspace,onWriting,startNew=false,createTask}:{
-  startNew?:boolean;createTask?:()=>void;
+export function ProjectTasks({projectId,more,workspace,onWriting,startNew=false,createTask,active=true}:{
+  startNew?:boolean;createTask?:()=>void;active?:boolean;
   projectId:string;more?:()=>void;workspace?:TaskWorkspace;onWriting?:(open:boolean)=>void;
 }) {
   const [state,show]=useState<Results>();
@@ -102,7 +102,7 @@ export function ProjectTasks({projectId,more,workspace,onWriting,startNew=false,
         notify(task?task.key+" saved in BB Tasks.":"Board linked to this project.");
         onWriting?.(false);confirm(task);edit(undefined);load({});
       }}/>:
-      <TaskReview key={writing.id} workspace={workspace} projectId={projectId} task={writing} close={close}/>)}
+      <TaskReview active={active} key={writing.id} workspace={workspace} projectId={projectId} task={writing} close={close}/>)}
     {notice && <p role="status">{notice}</p>}
     {busy && !state && <p role="status">Checking linked boards…</p>}
     {failure==="off" && <p>Enable Tasks in BB’s plugin settings to see linked boards.{" "}

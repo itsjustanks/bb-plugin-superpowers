@@ -180,7 +180,7 @@
 }
 .sp-project .sp-pr-primary:hover { opacity:.88; }
 .sp-pr-head nav {
-  position:relative; gap:clamp(.5rem,2.4cqi,1.5rem);
+  position:relative;
   overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
 }
 .sp-pr-head nav::-webkit-scrollbar { display:none; }
@@ -314,7 +314,6 @@
   .sp-pr-head .sp-pr-actions { gap:.125rem; }
   .sp-pr-head .sp-pr-primary { padding-inline:.5rem; }
   .sp-pr-head .sp-pr-primary span { display:none; }
-  .sp-pr-head nav { justify-content:space-between; gap:.875rem; }
   .sp-pr-avatar { width:2.375rem; border-radius:.8125rem; }
   .sp-pr-name h2 { font-size:1.125rem; }
   .sp-pr-inner { padding-block-start:1rem; gap:1rem; }
@@ -335,7 +334,6 @@
   .sp-pr-chats .sp-pr-chat-icon { width:1.125rem; height:1.5rem; background:none; }
   .sp-pr-chats li[data-nested] { margin-inline-start:calc(var(--depth)*.5rem); }
   .sp-pr-chats li[data-nested]::before { inset-inline-start:-.25rem; }
-  .sp-pr-head nav { gap:.7rem; }
   .sp-pr-head nav button { font-size:.75rem; }
 }
 @media (pointer:coarse) {

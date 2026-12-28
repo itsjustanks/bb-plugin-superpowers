@@ -95,7 +95,8 @@ export function ProjectNotes({ projectId, threads, current, inChat, onWriting }:
         select(edit.kind === "note" ? next.notes[0]?.id : undefined);
       }
       end();
-      toast.success(edit.kind === "remove" ? "Context deleted" : edit.kind === "purpose" ? "Purpose saved" : "Context saved");
+      toast.success(edit.kind === "remove" ? "Context deleted" : edit.kind === "purpose"
+        ? (target ? "Chat purpose saved" : "Project description saved") : "Context saved");
     } catch (reason) {
       warn(reason instanceof Error && reason.message === "409"
         ? "Another edit was saved. Copy your changes, cancel and refresh to review the latest version."
@@ -177,22 +178,22 @@ export function ProjectNotes({ projectId, threads, current, inChat, onWriting }:
     </section>
     <section className="sp-pr-block">
       <div className="sp-pr-title">
-        <h3>{target ? "Chat purpose" : "Project purpose"}</h3>
+        <h3>{target ? "Chat purpose" : "Project description"}</h3>
         <button className="sp-pr-link" type="button" disabled={!!edit}
           onClick={e => begin(e.currentTarget, { kind: "purpose", value: purpose })}>
-          {purpose ? "Edit purpose" : "Add purpose"}
+          {purpose ? "Edit" : "Add"} {target ? "purpose" : "description"}
         </button>
       </div>
-      {!!threads.length && <select value={target ?? ""} disabled={!!edit} aria-label="Purpose for"
+      {!!threads.length && <select value={target ?? ""} disabled={!!edit} aria-label="Describe project or chat"
         onChange={e => choose(e.target.value || null)}>
         <ProjectChatOptions threads={threads} empty="This project" current={current?.id}/>
       </select>}
       {edit?.kind === "purpose" ? <div className="sp-note-editor">
-        <label>Purpose<textarea autoFocus rows={3} maxLength={MAX_PURPOSE} placeholder="What work belongs here?"
+        <label>{target ? "Purpose" : "Description"}<textarea autoFocus rows={3} maxLength={MAX_PURPOSE} placeholder="What work belongs here?"
           disabled={busy} value={edit.value} onChange={e => change({ ...edit, value: e.target.value.replace(/[\r\n]+/g, " ") })}/></label>
         <small>Bots with directory access can read this label. Keep private details in saved context.</small>
         {unsafe && <p role="alert">{unsafe}</p>}
-        {actions(edit.value.trim() ? "Save purpose" : "Clear purpose", !!unsafe || edit.value.trim() === purpose)}
+        {actions((edit.value.trim() ? "Save " : "Clear ")+(target ? "purpose" : "description"), !!unsafe || edit.value.trim() === purpose)}
       </div> : <>
         {purpose && <p className="sp-note-purpose">{purpose}</p>}
         <small>Helps pinned bots with directory access find the right {target ? "chat" : "project"}.</small>

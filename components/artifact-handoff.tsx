@@ -13,11 +13,45 @@ export function Handoff({chat}:{chat:CatalogueChat}) {
 
 function Snapshot({chat}:{chat:CatalogueChat}) {
   const navigate=useBbNavigate();
+  const brief=useHandoff(chat);
+  const [manual,show]=useState(false);
+  if (!brief) return brief===null
+    ? <p role="alert">Couldn’t read this chat. Refresh to try again.</p>
+    : <p role="status">Preparing a short handoff…</p>;
+
+  const copy=async()=>{
+    try { await navigator.clipboard.writeText(brief.text); toast.success("Handoff copied."); }
+    catch { show(true); }
+  };
+  return <div className="sp-art-brief">
+    <div>
+      <h3>Handoff</h3>
+      <p>From {brief.bounded ? "the latest messages" : "this chat"}. Check the text before sharing.</p>
+    </div>
+    <div className="sp-art-notes">
+      {brief.points.map((row,i)=><div key={i}>
+        <div><small>{row.label}</small>{row.seq && <button type="button" className="sp-art-link"
+          aria-label={"Open message "+row.seq} title="Open message"
+          onClick={()=>navigate.toThread(chat.id,{messageSeq:row.seq})}>
+          #{row.seq}<Icon name="ArrowUpRight"/></button>}</div>
+        <p>{row.text}</p>
+      </div>)}
+      {!brief.points.length && <p>No text summary available. You can still copy a reference to this chat.</p>}
+    </div>
+    <button type="button" className="sp-art-button" onClick={copy}><Icon name="Copy"/>Copy handoff</button>
+    {manual && <textarea readOnly aria-label="Copy this handoff manually" rows={8} value={brief.text}
+      onFocus={event=>event.target.select()}/>}
+    <p>Copies text and chat references only. Your files, conversation and draft stay where they are.</p>
+  </div>;
+}
+
+// Both the storage review and Continue chat use the same bounded source.
+// The parent keys the reader to a single chat and keeps the snapshot local.
+export function useHandoff(chat:CatalogueChat) {
   const sdk=useSdk();
   const rpc=useRpc<typeof rpcContract>();
   const source=useRef({sdk,rpc,chat});
   const [brief,set]=useState<Brief|null>();
-  const [manual,show]=useState(false);
   useEffect(()=>{
     const ctl=new AbortController();
     const {signal}=ctl;
@@ -48,32 +82,5 @@ function Snapshot({chat}:{chat:CatalogueChat}) {
     })();
     return ()=>{ ctl.abort(); clearTimeout(timer); };
   },[]);
-  if (!brief) return brief===null
-    ? <p role="alert">Couldn’t read this chat. Refresh to try again.</p>
-    : <p role="status">Preparing a short handoff…</p>;
-
-  const copy=async()=>{
-    try { await navigator.clipboard.writeText(brief.text); toast.success("Handoff copied."); }
-    catch { show(true); }
-  };
-  return <div className="sp-art-brief">
-    <div>
-      <h3>Handoff</h3>
-      <p>From {brief.bounded ? "the latest messages" : "this chat"}. Check the text before sharing.</p>
-    </div>
-    <div className="sp-art-notes">
-      {brief.points.map((row,i)=><div key={i}>
-        <div><small>{row.label}</small>{row.seq && <button type="button" className="sp-art-link"
-          aria-label={"Open message "+row.seq} title="Open message"
-          onClick={()=>navigate.toThread(chat.id,{messageSeq:row.seq})}>
-          #{row.seq}<Icon name="ArrowUpRight"/></button>}</div>
-        <p>{row.text}</p>
-      </div>)}
-      {!brief.points.length && <p>No text summary available. You can still copy a reference to this chat.</p>}
-    </div>
-    <button type="button" className="sp-art-button" onClick={copy}><Icon name="Copy"/>Copy handoff</button>
-    {manual && <textarea readOnly aria-label="Copy this handoff manually" rows={8} value={brief.text}
-      onFocus={event=>event.target.select()}/>}
-    <p>Copies text and chat references only. Your files, conversation and draft stay where they are.</p>
-  </div>;
+  return brief;
 }
