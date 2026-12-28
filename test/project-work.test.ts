@@ -1,0 +1,201 @@
+import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
+import { afterEach, expect, it, vi } from "vitest";
+import { registerProjectWork } from "../lib/project-dispatch";
+import { PROJECT_WORK } from "../lib/project-work";
+
+const clean:Array<()=>unknown>=[];
+afterEach(async()=>{
+  vi.useRealTimers();
+  for(const dispose of clean.splice(0))await dispose();
+});
+const projectId="proj_launch",environmentId="env_editor",parentId="thr_lead";
+const board="tasks_board",taskId="task_one";
+const create={action:"create",projectId,board,title:"Review checkout",description:"Private notes",
+  priority:"high",nonce:"1".repeat(32)};
+const review={action:"review",projectId,board,taskId,parentId};
+const selection={providerId:"worker",model:"draft",reasoningLevel:"medium"};
+const launch=(token:string)=>({...review,action:"launch",selection,token,workspace:"worktree"});
+
+function setup(){
+  const parent={id:parentId,projectId,visibility:"visible",environmentId,displayTitle:"Release plan",
+    title:"Release plan",providerId:"parent",canSpawnChild:true};
+  const project={id:projectId,sources:[{projectId,path:"/project",id:"source",isDefault:true,hostId:"host_one"}]};
+  const env={id:environmentId,hostId:"host_one",projectId,status:"ready",lifecycle:{phase:"active"},
+    hostLifecycle:"active",path:"/project",isGitRepo:true,branchName:"release"};
+  const boards=[{id:board,name:"Checkout",linkedBbProjectId:projectId,prefix:"PAY"}];
+  const task={...create,id:taskId,key:"PAY-3",projectId:board,updatedAt:"yesterday",status:"todo"};
+  const links:{taskId:string;threadId:string;liveStatus:string}[]=[];
+  const attach=vi.fn(async (input:{threadId:string;taskId:string})=>{
+    links.push({...input,liveStatus:"working"});
+    return {threadId:input.threadId};
+  });
+  const rpc=vi.fn(async({pluginId,method,input,outputSchema}:{
+    pluginId:string;method:string;input:Record<string,string>;outputSchema:{parse:(data:unknown)=>unknown}
+  })=>{
+    expect(pluginId).toBe("tasks");
+    const parse=(d:unknown)=>outputSchema.parse(d);
+    switch(method){
+      case "listProjects":return parse({projects:boards});
+      case "createProject":{
+        const result={id:"second",name:input.name!,prefix:input.prefix!,linkedBbProjectId:input.linkedBbProjectId!};
+        boards.push(result);
+        return parse({project:result});
+      }
+      case "createTask":return parse({ok:true,task});
+      case "getTask":return parse({task});
+      case "listTaskThreads":return parse({taskThreads:links});
+      case "taskThreadsAttach":return parse(await attach({threadId:input.threadId!,taskId:input.taskId!}));
+      default:throw Error("Unrequested Tasks operation");
+    }
+  });
+  const child={id:"thr_worker",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new"};
+  const spawn=vi.fn(async()=>child);
+  const provider={id:"worker",available:true,capabilities:{permissionModes:["accept-edits","full"]},placement:"host"};
+  const models=vi.fn(async()=>({providers:[provider],models:[{model:"draft",id:"draft",defaultReasoningEffort:"medium",
+    supportedReasoningEfforts:[],supportedServiceTiers:[]}]}));
+  const defaults=vi.fn(async()=>({model:"lead",reasoningLevel:"high"}));
+  const {bb,harness:h}=createFakePluginHost({pluginId:"superpowers",sdk:{
+    projects:{get:async()=>project},plugins:{callRpc:rpc},environments:{get:async()=>env},
+    threads:{get:async()=>parent,spawn,defaultExecutionOptions:defaults},providers:{models},
+  } as never});
+  clean.push(()=>h.dispose());
+  registerProjectWork(bb);
+  const post=(body:unknown,owner=true)=>h.fetchHttp("POST",PROJECT_WORK,{
+    experimental_caller:owner?{kind:"owner",serverHostId:null}:{kind:"other"},
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
+  });
+  async function prepare(){
+    const response=await post(review);
+    expect(response.status).toBe(200);
+    return launch((await response.json()).token);
+  }
+  return {post,prepare,rpc,boards,task,env,project,parent,models,provider,spawn,links,attach,child,defaults};
+}
+
+it("allows only a reviewed owner command with the expected fields",async()=>{
+  const {post,rpc,spawn}=setup();
+  for(const cmd of [create,review,launch(create.nonce)]){
+    expect((await post(cmd,false)).status).toBe(403);
+    expect((await post({...cmd,permissionMode:"full"})).status).toBe(400);
+    expect((await post({...cmd,projectId:"other"})).status).toBe(400);
+  }
+  expect((await post({...create,title:"\n"})).status).toBe(400);
+  expect((await post({...create,description:"x".repeat(6001)})).status).toBe(400);
+  expect(rpc).not.toHaveBeenCalled();
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("provisions one explicitly requested, project-linked board only when necessary",async()=>{
+  const {post,rpc,boards,spawn}=setup();
+  const command={action:"board",projectId,name:"Design",prefix:"DES",nonce:create.nonce};
+  expect((await post(command)).status).toBe(409);
+  boards.length=0;
+  const created=await post({...command,nonce:"a".repeat(32)});
+  expect(await created.json()).toEqual({action:"board",projectId,board:"second"});
+  expect(boards).toEqual([{id:"second",name:"Design",prefix:"DES",linkedBbProjectId:projectId}]);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createProject")).toHaveLength(1);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("creates a native To do once, with no worker or task body in the response",async()=>{
+  const {post,rpc,spawn,boards}=setup();
+  const result=await Promise.all([post(create),post(create)]);
+  expect(result.map(r=>r.status).sort()).toEqual([200,409]);
+  const success=result.find(r=>r.ok)!;
+  expect(success.headers.get("Cache-Control")).toBe("no-store");
+  expect(await success.json()).toEqual({action:"create",projectId,board,
+    task:{id:taskId,key:"PAY-3",title:create.title,status:"todo"}});
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createTask").map(([a])=>a.input)).toEqual([
+    {projectId:board,title:create.title,description:create.description,priority:"high",status:"todo"},
+  ]);
+  expect((await post(create)).status).toBe(409);
+  boards[0]!.linkedBbProjectId="proj_other";
+  expect((await post({...create,nonce:"c".repeat(32)})).status).toBe(409);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("requires explicit dispatch, starts a nested worker in a managed worktree and verifies the BB Tasks link",async()=>{
+  const {post,spawn,links,models,rpc}=setup();
+  const receipt=await (await post(review)).json();
+  expect(receipt.selection).toEqual({providerId:"parent",model:"lead",reasoningLevel:"high"});
+  expect(receipt.prompt).toContain("Private notes");
+  expect(receipt.base).toBe("release");
+  expect(spawn).not.toHaveBeenCalled();
+  expect(models).not.toHaveBeenCalled();
+  const cmd=launch(receipt.token);
+  const result=await post(cmd);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({action:"launch",projectId,board,taskId,parentId,childId:"thr_worker",linked:true});
+  expect(models).toHaveBeenCalledWith(expect.objectContaining({environmentId,providerId:"worker"}));
+  expect(spawn).toHaveBeenCalledWith(expect.objectContaining({
+    ...selection,projectId,parentThreadId:parentId,parentNotifications:"auto",visibility:"visible",
+    permissionMode:"accept-edits",prompt:receipt.prompt,
+    environment:{type:"host",hostId:"host_one",workspace:{type:"managed-worktree",baseBranch:{kind:"named",name:"release"}}},
+  }));
+  expect(links).toEqual([{threadId:"thr_worker",taskId,liveStatus:"working"}]);
+  expect((await post(cmd)).status).toBe(409);
+  expect((await post(review)).status).toBe(409);
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(rpc.mock.calls.some(([a])=>a.method==="updateTask")).toBe(false);
+});
+
+it("supports shared checkouts and server providers without a local environment",async()=>{
+  const {post,prepare,child,provider,spawn}=setup();
+  provider.placement="server";
+  Object.assign(child,{environmentId:null});
+  const response=await post({...await prepare(),workspace:"reuse"});
+  expect((await response.json()).linked).toBe(true);
+  expect(spawn).toHaveBeenCalledWith(expect.objectContaining({environment:{type:"reuse",environmentId}}));
+});
+
+it.each(["chat","project","branch","machine","description","status","board","parent defaults","worker","expiry"])(
+  "rejects changes to %s between review and launch",async field=>{
+    const {post,prepare,task,parent,env,spawn,boards,defaults,links}=setup();
+    const cmd=await prepare();
+    switch(field){
+      case "chat":parent.canSpawnChild=false;break;
+      case "project":parent.projectId="proj_wrong";break;
+      case "branch":env.branchName="main";break;
+      case "machine":env.hostLifecycle="removed";break;
+      case "description":task.description="New instructions";break;
+      case "status":task.status="done";break;
+      case "board":boards[0]!.linkedBbProjectId="proj_other";break;
+      case "parent defaults":defaults.mockResolvedValue({model:"another",reasoningLevel:"high"});break;
+      case "worker":links.push({taskId,threadId:"thr_other",liveStatus:"starting"});break;
+      case "expiry":vi.useFakeTimers({toFake:["Date"]});vi.advanceTimersByTime(300_001);break;
+    }
+    expect((await post(cmd)).status).toBe(409);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+it.each(["unavailable","missing model","full only","server worktree","invalid effort","invalid tier"])(
+  "blocks %s before BB can create a pending child",async field=>{
+    const {post,prepare,spawn,provider}=setup();
+    const cmd=await prepare();
+    const selected={...selection,serviceTier:""};
+    if(field==="unavailable")provider.available=false;
+    if(field==="missing model")selected.model="old";
+    if(field==="full only")provider.capabilities.permissionModes=["full"];
+    if(field==="server worktree")provider.placement="server";
+    if(field==="invalid effort")selected.reasoningLevel="maximum";
+    if(field==="invalid tier")selected.serviceTier="fast";
+    expect((await post({...cmd,selection:selected})).status).toBe(422);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+it("invalidates other panes even if BB loses the launch receipt",async()=>{
+  const {post,prepare,spawn}=setup();
+  const first=await prepare(),second=await prepare();
+  spawn.mockRejectedValueOnce(Error("lost response"));
+  expect((await post(first)).status).toBe(503);
+  expect((await post(second)).status).toBe(409);
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the child link available after an unconfirmed task attachment",async()=>{
+  const {post,prepare,attach,spawn}=setup();
+  attach.mockRejectedValueOnce(Error());
+  const response=await post(await prepare());
+  expect(await response.json()).toMatchObject({childId:"thr_worker",linked:false});
+  expect(spawn).toHaveBeenCalledTimes(1);
+});

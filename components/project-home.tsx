@@ -7,6 +7,7 @@ import { isDecision, reasonFor, type Reason } from "@/lib/chat-activity";
 import { swatch } from "@/lib/colors";
 import { buildChats, childTree } from "@/lib/model";
 import { projectKey } from "@/lib/project-home";
+import { canLead } from "@/lib/project-leads";
 import { earlier, projectSessions, providerLabel } from "@/lib/provider-sessions";
 import { parseSettings } from "@/lib/settings";
 import { useChannelColor } from "./project-colors";
@@ -16,14 +17,16 @@ import { LeadPicker } from "./project-lead";
 import { ProjectCheckIn } from "./project-check-in";
 import { useProjectLeads } from "@/hooks/use-project-leads";
 import { ProjectConnections } from "./project-connections";
+import { ProjectContext } from "./project-context";
+import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { ProjectChecklist, ProjectTasks } from "./project-tasks";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 
-const tabs = [
-  ["overview","Overview"],["tasks","Tasks"],["artifacts","Artifacts"],["storage","Storage"],["connections","MCPs"],
+export const projectTabs = [
+  ["overview","Overview"],["tasks","Tasks"],["context","Context"],["artifacts","Artifacts"],["storage","Storage"],["connections","MCPs"],
 ] as const;
-export type ProjectSection = typeof tabs[number][0];
+export type ProjectSection = typeof projectTabs[number][0];
 type Tab=ProjectSection;
 type Side={threadId:string;select:(tab:Tab)=>void;close:()=>void};
 const filters = [
@@ -37,7 +40,7 @@ function route(subPath:string) {
   if(parts.length>2)return;
   try {
     const projectId=projectKey.parse(decodeURIComponent(parts[0]??""));
-    const tab=tabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
+    const tab=projectTabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
     if (tab) return {projectId,tab};
   } catch { /* Unrecognised, stale or malformed deep link. */ }
 }
@@ -53,19 +56,29 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
     experimental_lifecycles:["active"],
   });
   const accent=useChannelColor(projectId,threads);
+  const compact=useIsCompactViewport();
   const current=useRef<HTMLButtonElement>(null);
+  // Keep unfinished edits in this pane only. Ordinary tab visits should not
+  // leave background inventories, checklists or connection queries running.
+  const [editingGuide,keepGuide]=useState(false);
+  const [writingTask,keepTask]=useState(false);
   useLayoutEffect(()=>{
     const el=current.current;
     const strip=el?.parentElement;
     if (!el || !strip) return;
-    if (el.offsetLeft<strip.scrollLeft) strip.scrollLeft=el.offsetLeft;
+    const edge=strip.querySelector<HTMLElement>(".sp-pr-back-chat")?.offsetWidth??0;
+    if (el.offsetLeft<strip.scrollLeft+edge) strip.scrollLeft=Math.max(0,el.offsetLeft-edge);
     else if(el.offsetLeft+el.offsetWidth>strip.scrollLeft+strip.clientWidth)
       strip.scrollLeft=el.offsetLeft+el.offsetWidth-strip.clientWidth;
-  },[tab,status]);
+  },[tab,status,compact]);
   const project=projects.find(item=>item.id===projectId);
   const active=useMemo(()=>threads.filter(t=>t.projectId===projectId && !t.isHidden && !t.isArchived &&
       t.archivedAt==null).sort((a,b)=>b.updatedAt-a.updatedAt||a.id.localeCompare(b.id)),[threads,projectId]);
   const nav=useBbNavigate();
+  const settings=parseSettings(useSettings().values);
+  const directory=useProjectLeads(active,settings.assistantThreadId,!!project && status==="ready");
+  const lead=directory.error?undefined:directory.leads?.get(projectId)?.thread;
+  const parent=side?active.find(t=>t.id===side.threadId):lead;
   if (status==="loading") return <p role="status" className="p-4">Opening project…</p>;
   if (!project || status!=="ready") return <p role="alert" className="p-4">This project is unavailable. Reopen it from the sidebar.</p>;
   const name=project.isPersonal?"Personal":project.name;
@@ -87,23 +100,42 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
         </div>
       </header>
       <nav aria-label="Project views">
-        {tabs.map(([key,label])=><button type="button" key={key} aria-current={tab===key?"page":undefined}
+        {compact && (side || lead) && <button type="button" className="sp-pr-back-chat" onClick={()=>{
+          if(side)side.close();
+          else if(lead){beforeOpen(lead);nav.toThread(lead.id);}
+        }}>Chat</button>}
+        {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={tab===key?"page":undefined}
           ref={tab===key?current:undefined}
           onClick={()=>{if(key!==tab)go(key);}}>{label}</button>)}
       </nav>
     </div>
+    {(tab==="context" || editingGuide) && <div className="sp-pr-scroll" hidden={tab!=="context"}>
+      <div className="sp-pr-inner">
+        <ProjectContext project={project} threads={active} current={parent} onReading={keepGuide}/>
+      </div>
+    </div>}
+    {(tab==="tasks" || writingTask) && <div className="sp-pr-scroll" hidden={tab!=="tasks"}>
+      <div className="sp-pr-inner">
+        <div className="sp-pr-panels"><ProjectTasks projectId={projectId} onWriting={keepTask}
+          workspace={{name,parents:active.filter(canLead),initial:parent?.id}}/>
+          {tab==="tasks" && <ProjectChecklist threads={active} initial={side?.threadId}/>}</div>
+      </div>
+    </div>}
     {tab==="artifacts" || tab==="storage" ? <ProjectLibrary projectId={projectId} section={tab}/> :
+      (tab==="connections" || tab==="overview") &&
       <div className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
-            tab==="tasks" ? <div className="sp-pr-panels"><ProjectTasks projectId={projectId}/><ProjectChecklist threads={active} initial={side?.threadId}/></div> :
-            <Overview project={project} threads={active} go={go} side={side}/>}
+            <Overview project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
         </div>
       </div>}
   </section>;
 }
 
-function Overview({project,threads,go,side}:{project:Project;threads:Thread[];go:(view:Tab)=>void;side?:Side}) {
+function Overview({project,threads,go,side,settings,directory}:{
+  project:Project;threads:Thread[];go:(view:Tab)=>void;side?:Side;
+  settings:ReturnType<typeof parseSettings>;directory:ReturnType<typeof useProjectLeads>;
+}) {
   const [selected,select]=useState<Filter>("all");
   const [term,search]=useState("");
   const [limit,more]=useState(36);
@@ -115,9 +147,6 @@ function Overview({project,threads,go,side}:{project:Project;threads:Thread[];go
     .sort((a,b)=>(b.archivedAt??0)-(a.archivedAt??0)) : [],[archive,history.status,history.threads,project.id]);
   const loading=archive && (history.status==="loading" || older?.status==="loading");
   const unavailable=archive && (history.status==="error" || older?.status==="error");
-  const {values}=useSettings();
-  const settings=parseSettings(values);
-  const directory=useProjectLeads(threads,settings.assistantThreadId);
   const fold=settings.groupProviderSwitches && settings.foldChildren;
   const lead=directory.error?undefined:directory.leads?.get(project.id);
   const [expanded,expand]=useState(()=>{
@@ -231,7 +260,7 @@ function Overview({project,threads,go,side}:{project:Project;threads:Thread[];go
         <section className="sp-pr-block">
           <h3>Project tools</h3>
           <div className="sp-pr-shortcuts">
-            {([["artifacts","Layers","Pages and pinned work"],["storage","FolderOpen","Storage by chat"],
+            {([["context","Folder","AGENTS.md, README, skills and files"],["artifacts","Layers","Pages and pinned work"],["storage","FolderOpen","Storage by chat"],
               ["connections","Plug02","MCP connections"]] as const).map(([key,icon,label])=>
               <button type="button" key={key} onClick={()=>go(key)}><Icon name={icon}/>{label}<Icon name="ChevronRight"/></button>)}
           </div>

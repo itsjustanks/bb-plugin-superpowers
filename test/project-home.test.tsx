@@ -35,6 +35,49 @@ function respond(handler:(args:Record<string,unknown>)=>Response=()=>Response.js
   vi.stubGlobal("fetch",calls);
   return calls;
 }
+it("saves a project task without starting an agent and keeps its detail link across pagination",async()=>{
+  const saved={id:"launch12",key:"SHIP-12",title:"Review on phone",status:"todo"};
+  const calls=respond(({action})=>Response.json(action==="create"?
+    {action,projectId,board:"launch",task:saved}:tasks));
+  open("proj_a/tasks");
+  fireEvent.click(await screen.findByRole("button",{name:"New task"}));
+  select("Task title",saved.title);
+  select("Description","Check the compact header.");
+  select("Priority","high");
+  expect(calls).toHaveBeenCalledTimes(1);
+  fireEvent.click(button("Save task"));
+  const link=await screen.findByText(saved.title);
+  expect(link.closest("a")?.getAttribute("href")).toBe("/plugins/tasks/tasks/task/SHIP-12");
+  expect(calls.mock.calls.map(([,req])=>JSON.parse(String(req.body)))).toEqual([
+    {action:"tasks",projectId},
+    {action:"create",projectId,board:"launch",title:saved.title,description:"Check the compact header.",
+      priority:"high",nonce:expect.stringMatching(/^[a-f0-9]{32}$/)},
+    {action:"tasks",projectId},
+  ]);
+  expect(button("Review subthread for SHIP-12")).toBeTruthy();
+  select("Task filter","all");
+  expect(screen.queryByRole("button",{name:"Review subthread for SHIP-8"})).toBeNull();
+});
+it("retains an uncertain creation without offering a second submit",async()=>{
+  const calls=respond(({action})=>action==="create"?new Response(null,{status:503}):Response.json(tasks));
+  open("proj_a/tasks");
+  fireEvent.click(await screen.findByRole("button",{name:"New task"}));
+  select("Task title","Check before retry");
+  fireEvent.click(button("Save task"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Check BB Tasks");
+  expect((button("Save task") as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByLabelText("Task title") as HTMLInputElement).value).toBe("Check before retry");
+  expect(calls).toHaveBeenCalledTimes(2);
+});
+it("leaves decision and chat selection to the owner when a task has no board",async()=>{
+  const calls=respond(()=>Response.json({...tasks,boards:[],board:null,rows:[]}));
+  open("proj_a/tasks");
+  fireEvent.click(await screen.findByRole("button",{name:"Create linked board"}));
+  expect(screen.getByLabelText(/Task prefix/)).toBeTruthy();
+  fireEvent.click(button("Cancel"));
+  await waitFor(()=>expect(document.activeElement).toBe(button("Create linked board")));
+  expect(calls).toHaveBeenCalledTimes(1);
+});
 it("opens a hidden native project route, with no empty or invalid fallbacks to other projects",async()=>{
   const calls=respond();
   const loaded=await loadPluginApp(app);

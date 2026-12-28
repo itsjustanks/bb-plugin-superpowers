@@ -1,0 +1,147 @@
+import type { useSdk } from "@get-bb/plugin-sdk/app";
+import { relativeFile } from "./output-pins";
+
+type Sdk = ReturnType<typeof useSdk>;
+export type Checkout = {
+  projectId:string; environmentId:string|null; hostId:string; root:string; branch:string|null;
+};
+export type ProjectSkill = Awaited<ReturnType<Sdk["skills"]["list"]>>["skills"][number];
+export type DocumentTarget = {file:"AGENTS.md"|"README.md"} | {skill:ProjectSkill};
+export type ProjectDoc = {text:string;revision:string;editable:boolean};
+export const maxContent = 128 * 1024;
+const digest = /^[a-f0-9]{64}$/;
+const normalize=(path:string)=>path.replaceAll("\\","/").replace(/\/+$/,"");
+const invalid=/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
+const systemFolders=new Set([".git",".svn","node_modules",".env",".ssh",".gnupg",".aws"]);
+function safe(path:string) {
+  return path.length<=1200 && relativeFile(path) && !invalid.test(path) &&
+    !path.split("/").some(name=>systemFolders.has(name.toLowerCase()) || /^\.env\./i.test(name));
+}
+
+export async function checkout(sdk:Sdk,projectId:string,environmentId:string|null,signal?:AbortSignal):Promise<Checkout>{
+  let hostId:string,root:string,branch:string|null=null;
+  if(environmentId){
+    const env=await sdk.environments.get({environmentId,signal});
+    if(env.id!==environmentId || env.projectId!==projectId || env.status!=="ready" || !env.path ||
+      env.hostLifecycle!=="active" || env.lifecycle.phase!=="active")throw Error();
+    hostId=env.hostId;root=env.path;branch=env.branchName;
+  }else{
+    const project=await sdk.projects.get({projectId,signal});
+    if(project.id!==projectId || project.kind==="personal")throw Error();
+    const sources=project.sources.filter(s=>s.projectId===projectId && (s.isDefault || project.sources.length===1));
+    if(sources.length!==1)throw Error();
+    hostId=sources[0]!.hostId;root=sources[0]!.path;
+  }
+  const folder=normalize(root);
+  if(!hostId || !/^(?:[a-z]:)?\/[^/]/i.test(folder) || folder.split("/").some(p=>p==="." || p==="..") ||
+      invalid.test(root))throw Error();
+  return {projectId,environmentId,hostId,root,branch};
+}
+
+async function recheck(sdk:Sdk,source:Checkout,signal?:AbortSignal){
+  const fresh=await checkout(sdk,source.projectId,source.environmentId,signal);
+  if(fresh.root!==source.root || fresh.hostId!==source.hostId || fresh.branch!==source.branch)throw Error();
+  signal?.throwIfAborted();
+}
+
+type PathRow={kind:"directory"|"file";path:string;name:string;folderPath?:string|null};
+export function folderEntries(rows:PathRow[],folder:string,search=false) {
+  const result=new Map<string,PathRow>();
+  const prefix=folder?folder+"/":"";
+  for(const {path,kind,folderPath} of rows) {
+    if(folderPath!=null || !safe(path) || !path.startsWith(prefix))continue;
+    const rest=path.slice(prefix.length);
+    if(!rest)continue;
+    const name=search?rest:rest.split("/")[0]!;
+    const key=prefix+name;
+    const type=rest===name?kind:"directory";
+    if(!result.has(key) || type==="directory")result.set(key,{name,path:key,kind:type});
+  }
+  return [...result.values()].sort((a,b)=>a.kind===b.kind?a.name.localeCompare(b.name):a.kind==="directory"?-1:1);
+}
+
+export async function projectFiles(sdk:Sdk,source:Checkout,folder:string,query:string,signal:AbortSignal) {
+  if(folder && !safe(folder))throw Error();
+  const {environmentId,hostId,projectId}=source;
+  const term=((folder?folder+"/":"")+query).slice(0,256);
+  const result=await sdk.projects.paths({projectId,...(environmentId?{environmentId}:{hostId}),signal,
+    folders:"main",...(term?{query:term}:{}),includeFiles:true,includeDirectories:true,limit:500});
+  signal.throwIfAborted();
+  return {rows:folderEntries(result.paths,folder,!!query),truncated:result.truncated};
+}
+
+export function projectSkillPath(source:Checkout,item:ProjectSkill){
+  const root=normalize(source.root)+"/";
+  const file=normalize(item.filePath);
+  if(item.pluginId!==null || !["bb-project","shared-project","provider-project"].includes(item.scope) ||
+    !file.startsWith(root) || !file.endsWith("/SKILL.md"))return;
+  const path=file.slice(root.length);
+  return safe(path)?path:undefined;
+}
+
+function location(s:Checkout) {
+  return {projectId:s.projectId,environmentId:s.environmentId};
+}
+export async function projectSkills(sdk:Sdk,source:Checkout,signal?:AbortSignal) {
+  // The skill SDK accepts an environment, but no explicit host. Never look up
+  // a second machine's default catalog on behalf of a project source.
+  if(!source.environmentId && (await sdk.system.config({signal})).primaryHostId!==source.hostId)throw Error();
+  const {skills}=await sdk.skills.list({...location(source),signal});
+  signal?.throwIfAborted();
+  return skills.filter(item=>projectSkillPath(source,item)).sort((a,b)=>a.name.localeCompare(b.name));
+}
+
+function pathOf(s:Checkout,name:string){
+  if(name!=="AGENTS.md" && name!=="README.md")throw Error();
+  return s.root.replace(/[/\\]+$/,"")+(s.root.includes("\\")?"\\":"/")+name;
+}
+
+async function skillIn(sdk:Sdk,source:Checkout,item:ProjectSkill,signal?:AbortSignal){
+  const found=(await projectSkills(sdk,source,signal)).filter(t=>t.id===item.id);
+  if(found.length!==1 || found[0]!.filePath!==item.filePath || found[0]!.scope!==item.scope)throw Error();
+  return found[0]!;
+}
+
+export function editableText(text:string) {
+  return !text.includes("\0") && new TextEncoder().encode(text).length<=maxContent;
+}
+
+export async function readProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,signal:AbortSignal):Promise<ProjectDoc>{
+  await recheck(sdk,s,signal);
+  let text:string,revision:string,editable=true;
+  if("skill" in target){
+    const item=await skillIn(sdk,s,target.skill,signal);
+    const doc=await sdk.skills.getContent({...location(s),skillId:item.id,path:"SKILL.md",signal});
+    text=doc.content;revision=doc.revision;editable=item.manageable;
+  }else{
+    const path=pathOf(s,target.file);
+    const doc=await sdk.files.read({rootPath:s.root,path,hostId:s.hostId,signal});
+    if(doc.contentEncoding!=="utf8" || normalize(doc.path)!==normalize(path))throw Error();
+    text=doc.content;revision=doc.sha256;
+  }
+  if(!digest.test(revision) || !editableText(text))throw Error();
+  await recheck(sdk,s,signal);
+  return {text,revision,editable};
+}
+
+// Writes are explicit, scoped to the same origin and revision as the open
+// document. No path from the tree, chat text or URL is writable.
+export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,doc:ProjectDoc,content:string){
+  if(!doc.editable || !digest.test(doc.revision) || !content.trim() || !editableText(content))throw Error();
+  await recheck(sdk,s);
+  let revision:string;
+  if("skill" in target){
+    const item=await skillIn(sdk,s,target.skill);
+    if(!item.manageable)throw Error();
+    const result=await sdk.skills.update({...location(s),skillId:item.id,revision:doc.revision,content});
+    if(normalize(result.filePath)!==normalize(item.filePath))throw Error();
+    revision=result.revision;
+  }else{
+    const result=await sdk.files.write({rootPath:s.root,path:pathOf(s,target.file),hostId:s.hostId,
+      content,contentEncoding:"utf8",expectedSha256:doc.revision,createParents:false});
+    if(result.outcome!=="written")throw Error();
+    revision=result.sha256;
+  }
+  if(!digest.test(revision))throw Error();
+  return {text:content,revision,editable:true};
+}

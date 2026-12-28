@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import {
   experimental_useAppPanel, experimental_useSidebarThreads, experimental_useTabVisible, useBbNavigate, useSettings,
   type ExperimentalThreadHeaderRowProps, type ExperimentalThreadTabProps,
@@ -8,7 +8,8 @@ import { isDecision, reasonFor } from "@/lib/chat-activity";
 import { canLead } from "@/lib/project-leads";
 import { parseSettings } from "@/lib/settings";
 import { beforeOpen } from "@/lib/visits";
-import { ProjectPage, type ProjectSection } from "./project-home";
+import { ProjectPage, projectTabs, type ProjectSection } from "./project-home";
+import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { Icon } from "./ui/icon";
 
 export const projectTab = {
@@ -17,6 +18,11 @@ export const projectTab = {
 } as const;
 
 const active = {experimental_lifecycles:["active"]} as const;
+
+// BB identifies action tabs by their params. A one-shot navigation request
+// keeps a single Project tab across sections, including a closed drawer.
+let request:{threadId:string;projectId:string;section:ProjectSection;until:number}|undefined;
+const views=new Set<()=>void>();
 
 // Use the pane's own thread id. Never trust a persisted project id from a tab
 // or use the route's selected chat to infer the scope of a second pane.
@@ -33,6 +39,16 @@ function ThreadProject({threadId}:ExperimentalThreadTabProps) {
 function ProjectSide({threadId,projectId}:{threadId:string;projectId:string}) {
   const [tab,select]=useState<ProjectSection>("overview");
   const panel=experimental_useAppPanel();
+  useLayoutEffect(()=>{
+    function visit(){
+      if(request?.threadId!==threadId || request.projectId!==projectId)return;
+      if(request.until>Date.now())select(request.section);
+      request=undefined;
+    }
+    visit();
+    views.add(visit);
+    return ()=>{views.delete(visit);};
+  },[threadId,projectId]);
   return <ProjectPage projectId={projectId} tab={tab} side={{threadId,select,close:()=>panel.close()}}/>;
 }
 
@@ -48,6 +64,7 @@ export function ProjectRibbon(props:ExperimentalThreadHeaderRowProps) {
 function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProps & {bots:string}) {
   const nav=useBbNavigate();
   const panel=experimental_useAppPanel();
+  const compact=useIsCompactViewport();
   const {status,projects,threads}=experimental_useSidebarThreads(active);
   const project=projects.find(p=>p.id===projectId);
   const rows=useMemo(()=>threads.filter(t=>t.projectId===projectId && !t.isHidden && !t.isArchived && t.archivedAt==null),[threads,projectId]);
@@ -55,30 +72,47 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   const eligible=status==="ready" && !!project && !!current && canLead(current);
   const {leads,error}=useProjectLeads(rows,bots,eligible);
   if (!eligible || !project) return null;
-  const lead=!error && leads?.get(projectId)?.thread;
+  const lead=error?undefined:leads?.get(projectId)?.thread;
   const name=project.isPersonal?"Personal":project.name;
   const waiting=rows.filter(t=>isDecision(reasonFor(t))).length;
   const working=rows.filter(t=>["queued","working"].includes(reasonFor(t)??"")).length;
-  function open() {
-    // One params-free tab per chat. BB reuses it, including in the phone drawer.
-    if (!panel.openTab({tab:projectTab})) nav.toPluginPanel("project",{subPath:projectId});
+  function open(section?:ProjectSection) {
+    request=section?{threadId,projectId,section,until:Date.now()+5000}:undefined;
+    if (panel.openTab({tab:projectTab})) {
+      if(section)views.forEach(visit=>visit());
+    } else {
+      request=undefined;
+      nav.toPluginPanel("project",{subPath:section && section!=="overview"?projectId+"/"+section:projectId});
+    }
   }
+  const full=()=>nav.toPluginPanel("project",{subPath:projectId});
+  const toLead=lead && lead.id!==threadId && <button className="sp-pr-to-lead" type="button" title={lead.displayTitle}
+    aria-label={"Go to project lead · "+lead.displayTitle}
+    onClick={()=>{beforeOpen(lead);nav.toThread(lead.id);}}>Lead chat <Icon name="ArrowUpRight"/></button>;
+  if(compact)return <div className="sp-pr-ribbon">
+    <nav className="sp-pr-mobile" aria-label={name+" project views"}>
+      <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
+        aria-label={"Open full "+name+" project"} onClick={full}><Icon name="Folder"/></button>
+      <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?"Lead chat":"Chat"}>Chat</span>
+      {projectTabs.map(([id,label])=><button type="button" key={id} onClick={()=>open(id)}>
+        {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}
+      </button>)}
+      {toLead}
+    </nav>
+  </div>;
   return <div className="sp-pr-ribbon">
     <div role="group" aria-label="Project context">
       <button type="button" className="sp-pr-breadcrumb" title={"Open full "+name+" project"}
-        aria-label={"Open full "+name+" project"} onClick={()=>nav.toPluginPanel("project",{subPath:projectId})}>
+        aria-label={"Open full "+name+" project"} onClick={full}>
         <Icon name="Folder"/><span>{name}</span><Icon name="ChevronRight"/>
       </button>
-      {lead && (lead.id===threadId ? <span className="sp-pr-role">Lead chat</span> :
-        <button className="sp-pr-to-lead" type="button" title={lead.displayTitle}
-          aria-label={"Go to project lead · "+lead.displayTitle}
-          onClick={()=>{beforeOpen(lead);nav.toThread(lead.id);}}>Lead chat <Icon name="ArrowUpRight"/></button>)}
+      {lead?.id===threadId ? <span className="sp-pr-role">Lead chat</span> : toLead}
       <div className="sp-pr-live" aria-hidden="true">
         {!!waiting && <span data-needs="">{waiting} needs you</span>}
         {!!working && <span>{working} working</span>}
       </div>
       <button type="button" className="sp-pr-tools" aria-label="Open project tools"
-        title="Project chats, tasks, artifacts, storage and MCPs" onClick={open}>
+        title="Project chats, tasks, context, artifacts, storage and MCPs" onClick={()=>open()}>
         <Icon name="Layers"/><span>Project tools</span>
         {waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>

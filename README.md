@@ -84,11 +84,17 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 Click a project name to open its **lead chat**. For example, keep a launch plan in one chat while the checkout review and release notes run in their own threads. The arrow beside the project lets you browse the tree without switching chats. Pins stay inside their projects by default.
 
-Open **Project tools** in a parent chat to bring up the project beside your conversation or in the phone drawer. Use the **Lead** menu to choose a different parent. **Replace** carries that choice across a provider switch. Your other chats, their children and your unsent draft stay where you left them.
+On desktop, **Project tools** opens beside the conversation. On a phone, the project opens in **Chat**. Swipe the tabs above the messages for **Overview**, **Tasks**, **Context**, **Artifacts**, **Storage** and **MCPs**. Tap **Chat** to return to your draft.
+
+Use the **Lead** menu to choose a different parent. **Replace** carries that role across a provider switch. Your other chats and their children stay where you left them.
 
 [![The conversation and its unsent draft stay open while you check Northstar’s chat tree, tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
 Choose **Draft a project check-in** to mention up to five related chats in the current draft. Review and send it yourself. Opening a project never runs an agent or loads other conversations into the prompt.
+
+**Turn a task into a subthread.** Open **Tasks → New task** to write a title, description and priority. Save it to BB Tasks for later, or choose **Delegate**. Review the parent chat, model, workspace and instructions before you select **Start subthread**. The worker reports back to the parent.
+
+**See what guides the agent.** Open **Context** to browse the selected checkout’s folders, read its README and review its `AGENTS.md` and project skills. You can edit the two guides and the skills BB lets you manage. Saving changes the selected checkout without committing it.
 
 Open **Needs you** to find the exact chat waiting for a decision. Check a linked task, find a saved page or inspect recorded storage by chat. In **MCPs**, review a connection change for just this project, or check access in one chat.
 

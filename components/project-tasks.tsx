@@ -5,6 +5,7 @@ import type { TaskRow } from "@/lib/task-contract";
 import { TaskBody } from "./chat-tasks";
 import { TaskLink } from "./task-link";
 import { ProjectChatOptions } from "./project-chat-options";
+import { TaskForm, TaskReview, type ProjectTask, type TaskWorkspace } from "./project-work";
 import { projectFetch } from "./project-requests";
 import { Icon } from "./ui/icon";
 
@@ -16,8 +17,25 @@ type Entry=TaskRow & {board:string};
 type Results={ rows:Entry[]; boards:ProjectTaskPage["boards"]; next:ProjectTaskPage["next"] };
 type Page=NonNullable<ProjectTaskPage["next"]>;
 
-export function ProjectTasks({projectId,more}:{projectId:string;more?:()=>void}) {
+export function ProjectTasks({projectId,more,workspace,onWriting}:{
+  projectId:string;more?:()=>void;workspace?:TaskWorkspace;onWriting?:(open:boolean)=>void;
+}) {
   const [state,show]=useState<Results>();
+  const [form,edit]=useState<"new"|ProjectTask>();
+  const [saved,confirm]=useState<Entry>();
+  const [notice,notify]=useState("");
+  const opener=useRef<HTMLButtonElement|null>(null);
+  function begin(button:HTMLButtonElement,next:"new"|ProjectTask) {
+    opener.current=button;
+    notify("");
+    onWriting?.(next==="new");
+    edit(next);
+  }
+  function close(){
+    onWriting?.(false);
+    edit(undefined);
+    requestAnimationFrame(()=>opener.current?.focus());
+  }
   const [query,load]=useState<{page?:Page}>({});
   const [failure,fail]=useState<"off" | "unavailable">();
   const nav=useBbNavigate();
@@ -48,31 +66,47 @@ export function ProjectTasks({projectId,more}:{projectId:string;more?:()=>void})
     return ()=>ctl.abort();
   },[query,projectId]);
   const tasks=state?.rows.filter(t=>filter==="all" || (t.status!=="done" && t.status!=="canceled"))??[];
+  if(saved && state?.boards.some(b=>b.id===saved.board) && !state.rows.some(t=>t.id===saved.id))tasks.unshift(saved);
+  const writing=workspace && state && form;
   return <section className="sp-pr-block" aria-label="Project tasks">
-    <div className="sp-pr-title"><h3>{more?"Open tasks":"Linked boards"}</h3>
+    {!writing && <div className="sp-pr-title"><h3>{more?"Open tasks":"Linked boards"}</h3>
       {more ? <button className="sp-pr-link" type="button" onClick={more}>All tasks <Icon name="ArrowRight"/></button> :
         <div className="sp-pr-actions">
-          <select aria-label="Task filter" value={filter} onChange={e=>select(e.target.value)}>
+          <select aria-label="Task filter" value={filter} disabled={!!form} onChange={e=>select(e.target.value)}>
             <option value="open">Open tasks</option><option value="all">All tasks</option></select>
-          <button type="button" disabled={busy} aria-label="Refresh tasks" onClick={()=>load({})}><Icon name="ArrowReloadHorizontal"/></button>
+          <button type="button" disabled={busy || !!form} aria-label="Refresh tasks" onClick={()=>{confirm(undefined);notify("");load({});}}><Icon name="ArrowReloadHorizontal"/></button>
         </div>}
-    </div>
+    </div>}
+    {workspace && state && <button type="button" className="sp-work-add" disabled={busy} hidden={!!form}
+      onClick={e=>begin(e.currentTarget,"new")}><Icon name="Plus"/>{state.boards.length?"New task":"Create linked board"}</button>}
+    {writing && state && workspace && (writing==="new"?
+      <TaskForm workspace={workspace} projectId={projectId} boards={state.boards} close={close} created={task=>{
+        notify(task?task.key+" saved in BB Tasks.":"Board linked to this project.");
+        onWriting?.(false);confirm(task);edit(undefined);load({});
+      }}/>:
+      <TaskReview key={writing.id} workspace={workspace} projectId={projectId} task={writing} close={close}/>)}
+    {notice && <p role="status">{notice}</p>}
     {busy && !state && <p role="status">Checking linked boards…</p>}
     {failure==="off" && <p>Enable Tasks in BB’s plugin settings to see linked boards.{" "}
       <button type="button" className="sp-pr-link" onClick={()=>nav.experimental_toSettings({section:"plugins"})}>Open Plugins</button></p>}
     {failure==="unavailable" && <p role="alert">Couldn’t read the linked boards. <button type="button" className="sp-pr-link"
       onClick={()=>load({})}>Try again</button></p>}
-    {state && !state.boards.length && <p>Link a board to this project in BB Tasks to see its tasks here.</p>}
-    {state && state.boards.length>0 && !tasks.length && <p>{state.next ? "No matching tasks in these results yet." :
+    {state && !state.boards.length && !writing && <p>Link a board to this project in BB Tasks to see its tasks here.</p>}
+    {state && state.boards.length>0 && !writing && !tasks.length && <p>{state.next ? "No matching tasks in these results yet." :
       filter==="open" ? "No open tasks on the linked boards." : "No tasks on the linked boards yet."}</p>}
-    {!!tasks.length && <ul className="sp-pr-tasks">{(more ? tasks.slice(0,4) : tasks).map(task=>
+    {!!tasks.length && <ul className="sp-pr-tasks" hidden={!!writing}>{(more ? tasks.slice(0,4) : tasks).map(task=>
       <li key={task.id}><TaskLink task={task}>
         <span className="sp-pr-mark" data-state={task.status} aria-hidden="true"/>
         <span><strong>{task.title || task.key}</strong>
           <small>{task.key} · {states[task.status]}{state && state.boards.length>1 &&
             " · "+state.boards.find(b=>b.id===task.board)?.name}</small></span><Icon name="ArrowUpRight"/>
-      </TaskLink></li>)}</ul>}
-    {state?.next && (!more || tasks.length<4) && <button type="button" className="sp-pr-link" disabled={busy}
+      </TaskLink>
+        {workspace && task.status!=="done" && task.status!=="canceled" &&
+          <button type="button" className="sp-pr-icon" title="Review in a new subthread"
+            aria-label={"Review subthread for "+task.key} disabled={busy} onClick={e=>begin(e.currentTarget,task)}>
+            <Icon name="GitBranch"/><span>Delegate</span>
+          </button>}</li>)}</ul>}
+    {state?.next && !form && (!more || tasks.length<4) && <button type="button" className="sp-pr-link" disabled={busy}
       onClick={()=>load({page:state.next!})}>{busy?"Loading…":"Load more tasks"}</button>}
     {state?.next && more && tasks.length>=4 && <small>Showing a preview of linked tasks.</small>}
     {state && (!more || !state.boards.length) ? <TaskLink>Open BB Tasks <Icon name="ArrowUpRight"/></TaskLink> : null}

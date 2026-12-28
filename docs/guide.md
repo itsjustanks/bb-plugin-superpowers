@@ -174,15 +174,36 @@ Select the project name to open its **lead chat**. The lead is an existing paren
 - **Start an empty project.** Open **All → Projects without chats** and choose a project. BB opens a project draft. The first normal parent becomes the lead when you send the first message. If only child chats remain, **Start a lead chat** opens the same draft and leaves them in place. Use the adjacent overview icon to browse archived work without starting a chat.
 - **Ask for a check-in.** In the project panel inside a chat, choose **Draft a project check-in**. Review the prompt and choose up to five active chats to reference. **Add to draft** appends BB mentions to the current composer. It leaves existing text and attachments in place. Only sending the draft asks your agent to consult other threads.
 
-Use **Project tools** to open project context alongside any parent chat, or in the phone drawer. From another parent, **Lead chat** returns to the project’s coordinator. Select the project name above the conversation or choose **Project overview** from the sidebar context menu to open the full page. Both views cover the whole BB project even when you opened it from a custom folder. Use the gear for project settings or **New chat** to start a draft.
+On desktop, use **Project tools** beside a parent chat. On a phone, the conversation opens first. Swipe the top row of project tabs to reach more sections. Choose **Chat** to close the drawer and return to the same draft. From another parent, **Lead chat** takes you to the project’s coordinator.
+
+Select the project name above the conversation, the phone’s folder icon or **Project overview** from the sidebar context menu to open the full page. Both views cover the whole BB project even when you opened it from a custom folder. Use the gear for project settings or **New chat** to start a draft.
 
 - **Overview** shows active chats, including bots and subthreads. Select a count to filter the list. **Needs you** includes decisions and errors. **Working** includes queued work. Expand a parent, or search by chat title to find a child directly. The archive button beside search opens older chats in pages.
-- **Tasks** shows tasks on BB Tasks boards linked to this BB project. Select a task to open it in BB Tasks. Choose a chat to inspect its own checklist. To create or edit tasks, use **Open BB Tasks**. Enable the Tasks plugin if the board is unavailable.
+- **Tasks** shows linked BB Tasks boards. Select a task title to open its detail in BB Tasks or choose a chat to inspect its own checklist. The BB owner can create tasks and start workers here. Enable the Tasks plugin if the board is unavailable.
+- **Context** shows the selected workspace’s guides, skills and folder tree. The pane starts with the current parent’s checkout and the full page prefers the lead’s checkout. Check the selector before editing a different branch.
 - **Artifacts** brings together saved pages and pinned outputs from the project. Search the loaded chats, load more or include archived work using the filters. Opening a result takes you to its original source.
 - **Storage** shows the known subtotal and how many chats have a measurement. BB’s Storage & Retention report covers up to 20 of the largest chats per machine. Missing sizes stay unmeasured. The panel reads cached reports and leaves files in place. [Storage details](#storage-and-handoffs)
 - **MCPs** shows BB Gateway connections available to this project. Choose **On**, **Off** or **Use default**, check the named project and connection, then select **Apply to project**. Chats with an explicit override keep it. Global defaults and other projects stay as they were. For a particular chat, use **Check a chat**. Provider settings can be incomplete and a configured server may still need sign-in.
 
 Project access changes require the BB owner and MCP Gateway. If it’s disabled, open **Settings → Experiments**. BB’s Personal project has per-chat inspection only. Use BB to manage credentials. Superpowers keeps credentials out of the panel.
+
+#### Write a task and delegate it
+
+1. In **Tasks**, choose **New task**. If the project has no board, use **Create linked board** first or link one in BB Tasks.
+2. Choose a board, enter a title and optionally add a description and priority. **Save task** creates a To do. You can stop here without using a model.
+3. Choose **Delegate** on an open task. Check the parent and model. For Git checkouts, a new BB worktree starts at the committed branch when available. **Share parent checkout** lets the worker see local edits and change the same files.
+4. Open **Instructions for the agent** to inspect what the worker receives. The list shows titles. Review loads the chosen description and includes it in the prompt up to 8,000 characters. Longer descriptions stay in BB Tasks for the agent to consult.
+5. Select **Start subthread** once. The worker uses **Accept edits** and your provider allowance. BB reports back to the parent. Superpowers attaches the new child to the task and leaves status changes to BB Tasks.
+
+The review expires after five minutes. Changes to the task, linked board or parent can require a fresh review. A running worker blocks a new launch. If BB can’t confirm a launch or link, check the parent’s children and the task before trying again.
+
+#### Check project instructions
+
+Choose a checkout in **Context**. Open **AGENTS.md** or **README.md** to read the existing root document. **Show skills** lists project definitions BB reports in that checkout. It excludes global and plugin skills. Open one to load its text. **Edit** appears for skill definitions BB marks manageable.
+
+**Save changes** writes to that checkout. It checks the revision and leaves Git commits to you. Text must be UTF-8 and fit in 128 KiB. If the file changed while you were editing, copy your draft and reopen the document before applying it. Task forms and open documents stay in this pane when switching project tabs. Save them before closing the pane or leaving the project.
+
+**Files** uses BB’s main folder index. Open a folder, follow the breadcrumbs or search within it. Large results may be partial. Choose a file to preview it in BB. Browsing a checkout adds nothing to a conversation or its instructions.
 
 ### Folder homes
 

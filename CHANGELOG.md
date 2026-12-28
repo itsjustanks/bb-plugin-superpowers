@@ -3,7 +3,9 @@
 ## 0.28.0
 
 - A project name opens its lead chat. Choose a parent in the sidebar or project overview. Confirmed provider replacements pass the role on. Projects without an active chat open an unsent draft.
-- Open **Project tools** beside a parent chat or in BB’s phone drawer. The full project page remains available.
+- Open **Project tools** beside a parent chat. Phones open in **Chat** with a scrollable strip of project tabs. Return to the conversation with your draft intact.
+- Write a task on a linked BB Tasks board, or create a board for the project. **Delegate** lets you choose a parent, model and workspace. Only **Start subthread** runs an agent.
+- Browse folders and project skills under **Context**. Read and edit the selected checkout’s existing `AGENTS.md`, `README.md` and manageable skills. Saves check the file revision.
 - **Draft a project check-in** previews a short request and appends up to five selected chat mentions. You decide when to send it.
 
 ## 0.27.0

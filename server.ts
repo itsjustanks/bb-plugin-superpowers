@@ -15,6 +15,7 @@ import { replyStatus } from "./lib/reply-status";
 import { createProjectLeadStore } from "./lib/project-lead-store";
 import { createPinPlaceStore } from "./lib/pin-place-store";
 import { registerProjectHome } from "./lib/project-access";
+import { registerProjectWork } from "./lib/project-dispatch";
 import { registerArtifactStorage } from "./lib/artifact-storage";
 import { createAssistantStore } from "./lib/assistant-store";
 import { userMcpServers } from "./lib/user-mcp";
@@ -54,6 +55,7 @@ export default function plugin(bb: BbPluginApi) {
   registerApps(bb);
   registerArtifactStorage(bb);
   registerProjectHome(bb);
+  registerProjectWork(bb);
   const settings = bb.settings.define(SETTINGS);
 
   const readColors = async (key: string): Promise<ProjectColorMap> => {
