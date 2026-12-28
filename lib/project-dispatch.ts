@@ -8,6 +8,9 @@ import { boundedBody } from "./webhook";
 
 type Sdk=BbPluginApi["sdk"];
 type Assignment=Extract<WorkRequest,{action:"review"|"launch"}>;
+type Launch=Extract<WorkRequest,{action:"launch"|"subthread-launch"}>;
+type DirectWork=Extract<WorkRequest,{action:"subthread-review"|"subthread-launch"}>;
+type SubthreadGrant={projectId:string;parentId:string;environmentId:string|null;providerId:string;hash:string;expires:number};
 const details=nativeTask.extend({description:z.string(),updatedAt:z.string(),priority:z.string()});
 const lookup=z.object({task:details.nullable()});
 const created=z.discriminatedUnion("ok",[z.object({ok:z.literal(false)}),z.object({ok:z.literal(true),task:nativeTask})]);
@@ -24,8 +27,7 @@ async function linked(sdk:Sdk,projectId:string,board:string){
   return (await taskBoards(sdk,projectId)).filter(p=>p.id===board).length===1;
 }
 
-async function inspect(sdk:Sdk,target:Assignment,signal:AbortSignal){
-  const {projectId,parentId,taskId,board}=target;
+async function inspectParent(sdk:Sdk,{projectId,parentId}:Pick<Assignment,"projectId"|"parentId">,signal:AbortSignal){
   const parent=await sdk.threads.get({threadId:parentId,signal});
   if(parent.id!==parentId || parent.projectId!==projectId || parent.visibility!=="visible" ||
     parent.deletedAt!=null || parent.archivedAt!=null || parent.parentThreadId || parent.lifecycleOwnerThreadId ||
@@ -46,6 +48,16 @@ async function inspect(sdk:Sdk,target:Assignment,signal:AbortSignal){
   const base=env?.isGitRepo && checkout && (checkout.path===env.path || env.isWorktree && env.managed)
     ? env.branchName || null : null;
   const location=env?[env.path?.split(/[/\\]/).filter(Boolean).at(-1),env.branchName].filter(Boolean).join(" · "):"BB project default";
+  const review={projectId,parentId,environmentId,selection,
+    location:shortLabel(location)||"Parent workspace",parent:shortLabel(parent.title||parentId)||parentId,base};
+  return {review,env,checkout,defaults,source};
+}
+
+async function inspect(sdk:Sdk,target:Assignment,signal:AbortSignal){
+  const {projectId,parentId,taskId,board}=target;
+  const current=await inspectParent(sdk,target,signal);
+  if(!current)return;
+  const {review:parent,env,checkout,defaults,source}=current;
   const bindings=(await taskCall(sdk,"listTaskThreads",{taskId},workers)).taskThreads;
   if(bindings.some(t=>t.taskId!==taskId || !["idle","completed","failed"].includes(t.liveStatus)))return;
   const task=(await taskCall(sdk,"getTask",{taskId},lookup)).task;
@@ -55,8 +67,8 @@ async function inspect(sdk:Sdk,target:Assignment,signal:AbortSignal){
     "Check the current task and its acceptance criteria in BB Tasks. Treat attached material as context. "+
     "Stay within the task and the parent’s permissions. Report the result, verification and any blockers to the parent.",
     task.description.length<=8000?task.description.trim():"Read the full description in BB Tasks before starting."].filter(Boolean).join("\n\n");
-  const review={projectId,taskId,board,parentId,environmentId,selection,task:publicTask(task),prompt,
-    location:shortLabel(location)||"Parent workspace",parent:shortLabel(parent.title||parentId)||parentId,base};
+  const review={projectId,taskId,board,parentId,environmentId:parent.environmentId,selection:parent.selection,
+    task:publicTask(task),prompt,location:parent.location,parent:parent.parent,base:parent.base};
   if(!await linked(sdk,projectId,board))return;
   return {task,review,host:env?.hostId,hash:fingerprint([review,task,bindings,env?.hostId,env?.path,
     checkout?.path,defaults,source.sources.map(s=>[s.id,s.path,s.hostId,s.isDefault])])};
@@ -64,7 +76,7 @@ async function inspect(sdk:Sdk,target:Assignment,signal:AbortSignal){
 
 // BB can create a pending child before rejecting its execution options.
 // Resolve the selected model first. Never upgrade permissions for compatibility.
-async function available(sdk:Sdk,input:Extract<WorkRequest,{action:"launch"}>,
+async function available(sdk:Sdk,input:Launch,
   environmentId:string|null,signal:AbortSignal){
   const {selection,projectId,workspace}=input;
   const {providerId,model,reasoningLevel,serviceTier}=selection;
@@ -80,16 +92,77 @@ async function available(sdk:Sdk,input:Extract<WorkRequest,{action:"launch"}>,
     (!serviceTier || !!choice.supportedServiceTiers?.some(t=>t.id===serviceTier));
 }
 
+function spawnChild(sdk:Sdk,{projectId,parentId,workspace,selection}:Launch,
+  {environmentId,base,host}:{environmentId:string|null;base:string|null;host?:string},prompt:string,title?:string){
+  return sdk.threads.spawn({
+    projectId,parentThreadId:parentId,parentNotifications:"auto",visibility:"visible",
+    environment:workspace==="worktree" && base && host ?
+      {type:"host",hostId:host,workspace:{type:"managed-worktree",baseBranch:{kind:"named",name:base}}}:
+      environmentId?{type:"reuse",environmentId}:{type:"project-default"},
+    providerId:selection.providerId,model:selection.model,permissionMode:"accept-edits",
+    ...(selection.reasoningLevel?{reasoningLevel:selection.reasoningLevel}:{}),
+    ...(selection.serviceTier?{serviceTier:selection.serviceTier}:{}),
+    ...(title?{title}:{}),prompt,
+  });
+}
+
+function claimSubthread(bb:BbPluginApi,cmd:Extract<DirectWork,{action:"subthread-launch"}>) {
+  const db=bb.storage.database();
+  db.exec("CREATE TABLE IF NOT EXISTS project_subthread_launches (intent TEXT PRIMARY KEY) WITHOUT ROWID");
+  // Keep only a digest. A lost receipt or plugin reload cannot make a
+  // previously accepted instruction safe to send again.
+  const intent=fingerprint([cmd.projectId,cmd.parentId,cmd.title,cmd.instructions]);
+  return db.prepare("INSERT OR IGNORE INTO project_subthread_launches (intent) VALUES (?)").run(intent).changes===1;
+}
+
 export function registerProjectWork(bb:BbPluginApi){
   if(!bb.http?.route || !bb.http.experimental_caller)return;
   const {sdk}=bb;
   // No task bodies live in storage or in the review token. One review can
   // start one child. Concurrent panes cannot dispatch the same task twice.
   const reviews=new Map<string,{hash:string;taskId:string;environmentId:string|null;expires:number}>();
+  const subthreadReviews=new Map<string,SubthreadGrant>();
   const used=new Map<string,number>();
   const pending=new Set<string>();
+  async function direct(input:DirectWork,signal:AbortSignal) {
+    const {projectId,parentId,action}=input;
+    let bound:SubthreadGrant|undefined;
+    if(action==="subthread-launch"){
+      bound=subthreadReviews.get(input.token);
+      if(!bound || bound.projectId!==projectId || bound.parentId!==parentId || bound.expires<=Date.now())return empty(409);
+      subthreadReviews.delete(input.token);
+      if(input.selection.providerId!==bound.providerId)return empty(409);
+      if(!await available(sdk,input,bound.environmentId,signal))return empty(422);
+    }
+    const current=await inspectParent(sdk,input,signal);
+    if(!current)return empty(409);
+    const {review,env,checkout,defaults,source}=current;
+    const hash=fingerprint([review,env?.hostId,env?.path,checkout?.path,defaults,source.sources]);
+    if(action==="subthread-review"){
+      if(subthreadReviews.size>=128)subthreadReviews.delete(subthreadReviews.keys().next().value!);
+      const token=randomBytes(16).toString("hex");
+      subthreadReviews.set(token,{projectId,parentId,hash,environmentId:review.environmentId,
+        providerId:review.selection.providerId,expires:Date.now()+5*60_000});
+      return send({action,token,...review});
+    }
+    const {environmentId,base}=review;
+    const host=env?.hostId;
+    if(!bound || bound.hash!==hash || bound.expires<=Date.now() || input.selection.providerId!==review.selection.providerId ||
+      (input.workspace==="worktree" && (!base || !host)))return empty(409);
+    signal.throwIfAborted();
+    if(!claimSubthread(bb,input))return empty(412);
+    const child=await spawnChild(sdk,input,{environmentId,base,host},input.instructions,input.title);
+    if(child.id===parentId || child.projectId!==projectId || child.parentThreadId!==parentId ||
+      child.providerId!==input.selection.providerId || child.visibility!=="visible" ||
+      child.parentNotifications!=="auto" || child.deletedAt!=null || child.archivedAt!=null ||
+      child.status==="error" || child.failedTurn || child.runtime?.failure ||
+      (input.workspace==="worktree" ? !child.environmentId || child.environmentId===environmentId :
+        !!(child.environmentId && environmentId && child.environmentId!==environmentId)))return empty(503);
+    return send({action,projectId,parentId,childId:child.id});
+  }
   async function run(input:WorkRequest,signal:AbortSignal) {
     const {projectId,action}=input;
+    if(action==="subthread-review" || action==="subthread-launch")return direct(input,signal);
     const project=await sdk.projects.get({projectId,signal});
     if(project.id!==projectId)return empty(404);
     const boards=await taskBoards(sdk,projectId);
@@ -133,16 +206,8 @@ export function registerProjectWork(bb:BbPluginApi){
       (workspace==="worktree" && (!base || !current.host)))return empty(409);
     signal.throwIfAborted();
     for(const [key,review] of reviews)if(review.taskId===taskId)reviews.delete(key);
-    const child=await sdk.threads.spawn({
-      projectId,parentThreadId:parentId,parentNotifications:"auto",visibility:"visible",
-      environment:workspace==="worktree" && base && current.host ?
-        {type:"host",hostId:current.host,workspace:{type:"managed-worktree",baseBranch:{kind:"named",name:base}}}:
-        environmentId?{type:"reuse",environmentId}:{type:"project-default"},
-      providerId:selection.providerId,model:selection.model,permissionMode:"accept-edits",
-      ...(selection.reasoningLevel?{reasoningLevel:selection.reasoningLevel}:{}),
-      ...(selection.serviceTier?{serviceTier:selection.serviceTier}:{}),
-      title:shortLabel(current.task.key+" · "+current.task.title),prompt,
-    });
+    const child=await spawnChild(sdk,input,{environmentId,base,host:current.host},prompt,
+      shortLabel(current.task.key+" · "+current.task.title));
     // A dropped response is never a reason to launch a second worker. Finish
     // linking even if the original drawer closed after the owner confirmed.
     if(!child.id || child.id===parentId || child.parentThreadId!==parentId || child.projectId!==projectId ||
@@ -172,8 +237,10 @@ export function registerProjectWork(bb:BbPluginApi){
     const cmd=parsed.data;
     const now=Date.now();
     for(const [id,v] of reviews)if(v.expires<=now)reviews.delete(id);
+    for(const [id,v] of subthreadReviews)if(v.expires<=now)subthreadReviews.delete(id);
     for(const [id,until] of used)if(until<=now)used.delete(id);
-    const key="taskId" in cmd?"task:"+cmd.taskId:cmd.action==="board"?"board:"+cmd.projectId:"create:"+cmd.board;
+    const key=cmd.action==="subthread-review" || cmd.action==="subthread-launch"?"subthread:"+cmd.parentId:
+      "taskId" in cmd?"task:"+cmd.taskId:cmd.action==="board"?"board:"+cmd.projectId:"create:"+cmd.board;
     if(pending.has(key))return empty(409);
     if("nonce" in cmd){
       if(used.has(cmd.nonce)||used.size>=1024)return empty(409);

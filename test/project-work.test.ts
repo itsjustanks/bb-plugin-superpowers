@@ -48,7 +48,8 @@ function setup(){
       default:throw Error("Unrequested Tasks operation");
     }
   });
-  const child={id:"thr_worker",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new"};
+  const child={id:"thr_worker",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new",
+    visibility:"visible",parentNotifications:"auto"};
   const spawn=vi.fn(async()=>child);
   const provider={id:"worker",available:true,capabilities:{permissionModes:["accept-edits","full"]},placement:"host"};
   const models=vi.fn(async()=>({providers:[provider],models:[{model:"draft",id:"draft",defaultReasoningEffort:"medium",
@@ -198,4 +199,101 @@ it("keeps the child link available after an unconfirmed task attachment",async()
   const response=await post(await prepare());
   expect(await response.json()).toMatchObject({childId:"thr_worker",linked:false});
   expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+const directReview={action:"subthread-review",projectId,parentId};
+function directSetup(){
+  const fixture=setup();
+  fixture.boards.length=0;
+  fixture.provider.id=fixture.child.providerId=fixture.parent.providerId;
+  const prepare=async()=>{
+    const response=await fixture.post(directReview);
+    expect(response.status).toBe(200);
+    const receipt=await response.json();
+    const command={...directReview,action:"subthread-launch",token:receipt.token,
+      title:"",instructions:"Outline the handoff",workspace:"worktree",
+      selection:{...selection,providerId:fixture.parent.providerId}};
+    return {receipt,command};
+  };
+  return {...fixture,prepare};
+}
+
+it("reviews and starts a fresh visible child in a worktree without consulting BB Tasks",async()=>{
+  const {post,prepare,rpc,spawn,models}=directSetup();
+  const {receipt,command}=await prepare();
+  expect(receipt).toMatchObject({parent:"Release plan",environmentId,base:"release",
+    selection:{providerId:"parent",model:"lead"}});
+  expect(spawn).not.toHaveBeenCalled();
+  expect(models).not.toHaveBeenCalled();
+  expect((await post(command,false)).status).toBe(403);
+  expect((await post({...command,instructions:"   "})).status).toBe(400);
+  expect((await post({...command,sourceSeqEnd:1})).status).toBe(400);
+  expect((await post({...command,permissionMode:"full"})).status).toBe(400);
+  expect((await post({...command,parentId:"thr_wrong"})).status).toBe(409);
+  const response=await post(command);
+  expect(await response.json()).toEqual({...directReview,action:"subthread-launch",childId:"thr_worker"});
+  expect(spawn).toHaveBeenCalledExactlyOnceWith({
+    projectId,parentThreadId:parentId,parentNotifications:"auto",visibility:"visible",origin:"plugin",originPluginId:"superpowers",
+    environment:{type:"host",hostId:"host_one",workspace:{type:"managed-worktree",baseBranch:{kind:"named",name:"release"}}},
+    providerId:"parent",model:"draft",reasoningLevel:"medium",permissionMode:"accept-edits",prompt:command.instructions,
+  });
+  expect((await post(command)).status).toBe(409);
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it.each(["branch","provider","model availability","defaults","permission","visibility"])(
+  "revalidates %s before creating a direct subthread",async field=>{
+    const {post,prepare,spawn,parent,env,provider,defaults,rpc}=directSetup();
+    const {command}=await prepare();
+    if(field==="branch")env.branchName="other";
+    if(field==="provider")parent.providerId="different";
+    if(field==="model availability")provider.available=false;
+    if(field==="defaults")defaults.mockResolvedValue({model:"another",reasoningLevel:"medium"});
+    if(field==="permission")provider.capabilities.permissionModes=["full"];
+    if(field==="visibility")parent.visibility="hidden";
+    const result=await post(command);
+    expect(result.status).toBe(["model availability","permission"].includes(field)?422:409);
+    expect(spawn).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps direct submission single-use through lost replies and newly opened forms",async()=>{
+  const {post,prepare,spawn,rpc}=directSetup();
+  const {command}=await prepare();
+  spawn.mockRejectedValueOnce(Error("Synthetic lost reply"));
+  const concurrent=await Promise.all([post(command),post(command)]);
+  expect(concurrent.map(result=>result.status).sort()).toEqual([409,503]);
+  const fresh=await prepare();
+  expect((await post({...fresh.command,instructions:"  "+command.instructions+"  "})).status).toBe(412);
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("checks the direct launch receipt and supports a named child in the parent checkout",async()=>{
+  const {post,prepare,spawn,child,rpc}=directSetup();
+  const {command}=await prepare();
+  Object.assign(child,{environmentId,visibility:"hidden"});
+  const first=await post({...command,workspace:"reuse",title:"Draft handoff"});
+  expect(first.status).toBe(503);
+  child.visibility="visible";
+  const second=await prepare();
+  const result=await post({...second.command,workspace:"reuse",title:"Draft update",instructions:"Summarize milestones"});
+  expect(result.status).toBe(200);
+  expect(spawn).toHaveBeenLastCalledWith(expect.objectContaining({
+    title:"Draft update",prompt:"Summarize milestones",environment:{type:"reuse",environmentId},
+  }));
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it("uses the project default for a parent without a checkout",async()=>{
+  const {post,prepare,spawn,parent,child,provider}=directSetup();
+  Object.assign(parent,{environmentId:null});
+  Object.assign(child,{environmentId:null});
+  provider.placement="server";
+  const {receipt,command}=await prepare();
+  expect(receipt).toMatchObject({base:null,environmentId:null});
+  const result=await post({...command,workspace:"reuse"});
+  expect(result.status).toBe(200);
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({environment:{type:"project-default"}}));
 });

@@ -114,3 +114,20 @@
     background:color-mix(in srgb,var(--pr-accent) 12%,var(--background)); color:var(--foreground);
   }
 }
+
+.sp-work-subthread {
+  border:1px solid var(--pr-line);
+  border-radius:.75rem;
+  padding:.875rem;
+  background:var(--background);
+}
+.sp-work-subthread header { display:grid; gap:.25rem; }
+.sp-work-subthread :is(p,small,strong) { min-width:0; overflow-wrap:anywhere; }
+.sp-work-subthread small strong { display:inline; }
+.sp-work-subthread :is(input,textarea,select) { width:100%; min-height:44px; }
+.sp-work-subthread .sp-pr-actions > button { min-height:44px; }
+@container sp-project (max-width:21rem) {
+  .sp-work-subthread { padding:.625rem; }
+  .sp-work-subthread .sp-pr-actions { gap:.375rem; }
+  .sp-work-subthread .sp-pr-actions > .sp-pr-primary { flex:1 0 100%; justify-content:center; }
+}
