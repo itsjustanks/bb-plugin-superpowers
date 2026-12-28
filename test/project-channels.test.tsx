@@ -43,19 +43,25 @@ it.each([false,true])("keeps pins in their projects, opens the active branch and
   const {view,onNavigate}=await setup(touch);
   const groups=view.container.querySelectorAll("[data-sp-channel]");
   expect([...groups].map(g=>g.getAttribute("data-sp-channel"))).toEqual(["proj_a","proj_b"]);
-  expect(ids(groups[0]!)).toEqual(["thr_pin","thr_new"]);
-  expect(ids(groups[1]!)).toEqual([]);
-  expect([...groups[0]!.querySelectorAll(".sp-project-lead")].map(b=>b.closest("[data-chat-row]")?.getAttribute("data-chat-row"))).toEqual(["thr_pin"]);
+  const root = button("Open Launch project");
+  expect(root.dataset.chatId).toBe("thr_pin");
+  expect(root.querySelector(".sp-channel-count")?.textContent).toBe("2");
+  expect(ids(groups[0]!)).toEqual(["thr_new"]);
+  expect(groups[0]!.querySelector('[data-chat-id="thr_leaf"]')).toBeTruthy();
+  expect(groups[0]!.querySelectorAll('[data-chat-id="thr_pin"]')).toHaveLength(1);
   expect(screen.queryByRole("button",{name:"Collapse Pinned"})).toBeNull();
-  fireEvent.click(button("Expand Studio"));
-  expect(ids(groups[1]!)).toEqual(["thr_beta"]);
+  expect(screen.queryByRole("button",{name:"Expand Studio"})).toBeNull();
+  expect(groups[1]!.querySelector(".sp-channel-count,.sp-channel-caret")).toBeNull();
+  expect(ids(groups[1]!)).toEqual([]);
   expect(view.inspection.navigateCalls).toEqual([]);
   expect(onNavigate).not.toHaveBeenCalled();
   fireEvent.click(button("Collapse Launch"));
   expect(ids(groups[0]!)).toEqual([]);
-  expect(screen.getByText("Lead · Rollout")).toBeTruthy();
-  fireEvent.click(button("Open Launch project"));
-  expect(ids(groups[0]!)).toEqual(["thr_pin","thr_new"]);
+  expect(root.getAttribute("aria-current")).toBe("page");
+  expect(root.textContent).not.toContain("Lead ·");
+  expect(groups[0]!.querySelector('[data-chat-id="thr_leaf"]')).toBeNull();
+  fireEvent.click(root);
+  expect(ids(groups[0]!)).toEqual(["thr_new"]);
   expect(onNavigate).toHaveBeenCalledOnce();
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_pin"}]);
 });
@@ -75,15 +81,18 @@ it("moves by keyboard between channel names and their chats, remembering explici
   fireEvent.keyDown(launch,{key:"ArrowDown"});
   expect(document.activeElement).toBe(studio);
   fireEvent.keyDown(studio,{key:"ArrowRight"});
-  fireEvent.keyDown(studio,{key:"ArrowRight"});
-  const link=within(view.container.querySelector<HTMLElement>('[data-sp-channel="proj_b"]')!).getByRole("link",{name:/Prototype/});
+  expect(document.activeElement).toBe(studio);
+  fireEvent.keyDown(studio,{key:"ArrowUp"});
+  fireEvent.keyDown(launch,{key:"ArrowRight"});
+  fireEvent.keyDown(launch,{key:"ArrowRight"});
+  const link=within(view.container.querySelector<HTMLElement>('[data-sp-channel="proj_a"]')!).getByRole("link",{name:/Test build/});
   expect(document.activeElement).toBe(link);
   fireEvent.keyDown(link,{key:"ArrowLeft"});
-  expect(document.activeElement).toBe(studio);
+  expect(document.activeElement).toBe(launch);
   view.unmount();
   await setup(false,{},null);
-  expect(button("Collapse Studio")).toBeTruthy();
-  expect(button("Expand Launch")).toBeTruthy();
+  expect(button("Collapse Launch")).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Expand Studio"})).toBeNull();
 });
 it("keeps a project home reachable when its only chat is already in the bot strip",async()=>{
   const {view,onNavigate}=await setup(false,{assistantThreadId:"thr_beta"});
@@ -125,7 +134,7 @@ it("keeps a surviving child browsable and offers an unsent lead draft if its par
       projects:[project("proj_a","Launch")],sections:[]},
     rpc:{folders_get:()=>({layout:null,revision:0}),project_leads_get:()=>({revision:0,picks:[],replacements:[]})},
   });
-  await screen.findByText("Start a lead chat");
+  await screen.findByText("Start a chat");
   expect(view.inspection.navigateCalls).toEqual([]);
   // A single project is expanded automatically.
   fireEvent.click(button("Collapse Launch"));
@@ -136,4 +145,23 @@ it("keeps a surviving child browsable and offers an unsent lead draft if its par
   fireEvent.click(button("Open Launch project"));
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toCompose",options:{projectId:"proj_a",focusPrompt:true}}]);
   expect(ids(view.container)).toEqual(["thr_leaf"]);
+});
+
+it("opens a single chat directly without a disclosure or duplicating it as a child", async()=>{
+  const {view}=await setup(false,{},"thr_beta");
+  const studio=button("Open Studio project");
+  expect(studio.getAttribute("aria-current")).toBe("page");
+  expect(studio.getAttribute("title")).toContain("Prototype");
+  expect(studio.closest("[data-sp-channel]")?.querySelector("ul, .sp-channel-toggle, .sp-channel-count")).toBeNull();
+  fireEvent.click(studio);
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_beta"}]);
+});
+it("keeps sibling parents and their own branches separate after a main chat change",async()=>{
+  const {view}=await setup(false,{},"thr_new","thr_new");
+  const group=view.container.querySelector('[data-sp-channel="proj_a"]')!;
+  expect(button("Open Launch project").getAttribute("data-chat-id")).toBe("thr_new");
+  expect(ids(group)).toEqual(["thr_pin"]);
+  expect(group.querySelector('[data-chat-id="thr_leaf"]')).toBeNull();
+  fireEvent.click(group.querySelector<HTMLButtonElement>("[data-chat-row] .sp-disclosure")!);
+  expect(group.querySelector('[data-chat-id="thr_leaf"]')?.getAttribute("data-chat-parent")).toBe("thr_pin");
 });

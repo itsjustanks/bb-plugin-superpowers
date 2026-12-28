@@ -170,3 +170,63 @@
 .superpowers .sp-view-projects svg { width:.9375rem; height:.9375rem; }
 .superpowers .sp-view-projects svg:last-child { margin-inline-start:auto; color:var(--muted-foreground); }
 .superpowers[data-phone] .sp-view-projects { min-height:44px; }
+
+/* Main chat is a single destination. Keep summaries and open work near it,
+   with the complete conversation tree one tab away. */
+.sp-pr-today { display:grid; align-content:start; grid-template-columns:minmax(0,1fr); gap:1rem; min-width:0; }
+.sp-pr-today h3 { font-size:.9375rem; font-weight:605; letter-spacing:-.015em; }
+.sp-pr-today :is(p,[role=status]) { font-size:.8125rem; color:var(--muted-foreground); }
+.sp-pr-home-chat { display:grid; grid-template-columns:minmax(0,1fr); gap:.275rem; }
+.sp-pr-home-chat .sp-pr-title,.sp-pr-activity .sp-pr-title { min-height:var(--pr-hit); }
+.sp-pr-home-chat .sp-pr-pick { color:var(--muted-foreground); background:transparent; }
+.sp-pr-activity .sp-pr-link { font-size:.8125rem; font-weight:520; min-height:var(--pr-hit); color:var(--pr-ink); padding-inline:.375rem; }
+.sp-pr-activity .sp-pr-link svg { width:.875rem; }
+.sp-pr-activity li button,.sp-pr-resume,.sp-pr-branch {
+  display:flex; align-items:center; gap:.625rem; text-align:start;
+  min-width:0; width:100%; min-height:var(--pr-hit); border-radius:.6875rem;
+}
+.sp-pr-resume {
+  padding:.825rem .875rem; font-weight:545; font-size:.9375rem; letter-spacing:-.01em;
+  background:var(--pr-surface); box-shadow:inset 0 0 0 1px var(--pr-line);
+}
+.sp-pr-activity li button { padding:.5rem .25rem; font-size:.84375rem; }
+.sp-pr-activity li + li { border-top:1px solid var(--pr-line); }
+.sp-pr-activity li svg,.sp-pr-resume svg { color:var(--muted-foreground); }
+.sp-pr-resume > span,.sp-pr-activity li button > span:first-of-type,.sp-pr-in-chat {
+  min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.sp-pr-resume small,.sp-pr-in-chat {
+  color:var(--muted-foreground); font-size:.75rem; font-weight:455; letter-spacing:0;
+}
+.sp-pr-resume small { max-width:31%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-pr-compose-actions { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.sp-pr-branch,.sp-pr-compose-actions .sp-check-in > button {
+  display:flex; align-items:center; border:1px solid var(--pr-line); color:var(--foreground);
+  background:var(--background); font-size:.8125rem; font-weight:515; min-height:var(--pr-hit);
+  gap:.475rem; padding:.475rem .7rem; justify-content:center; white-space:nowrap;
+}
+.sp-pr-branch { flex:1 1 max-content; width:auto; }
+.sp-pr-compose-actions .sp-check-in { flex:1 1 max-content; }
+.sp-pr-compose-actions .sp-check-in > button span { flex:none; }
+.sp-pr-compose-actions .sp-check-in:has([aria-expanded=true]),.sp-pr-in-chat + .sp-check-in { flex-basis:100%; }
+.sp-pr-compose-actions .sp-check-in:has([aria-expanded=true]) { max-width:100%; }
+.sp-pr-in-chat { flex:1 0 35%; }
+.sp-pr-today .sp-pr-progress { padding-block:0; }
+.sp-pr-today .sp-pr-progress h3 button { padding-inline:.125rem; }
+.sp-pr-activity p { margin-block:.2rem; }
+.sp-pr-overview aside .sp-pr-docs { gap:.5rem; }
+.sp-pr-compose { max-width:38rem; }
+@media (hover:hover) {
+  .sp-pr-resume:hover,.sp-pr-branch:hover,.sp-pr-home-chat .sp-pr-pick:hover,
+  .sp-pr-activity li button:hover,.sp-pr-compose-actions .sp-check-in > button:hover { background:var(--pr-soft); }
+}
+@container sp-project (max-width:47rem) {
+  .sp-pr-today { gap:.75rem; }
+  .sp-pr-compose-actions .sp-check-in > button,.sp-pr-branch { min-height:44px; }
+  .sp-pr-resume { padding:.75rem .625rem; }
+}
+@container sp-project (max-width:23rem) {
+  .sp-pr-resume small { display:none; }
+  .sp-pr-compose-actions .sp-check-in { flex-basis:100%; }
+  .sp-pr-activity li button { font-size:.8125rem; gap:.45rem; }
+}

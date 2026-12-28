@@ -1,6 +1,8 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Icon } from "@/components/ui/icon";
+import { ChatMenu } from "./chat-menu";
+import { providerLabel } from "@/lib/provider-sessions";
 import { swatch } from "@/lib/colors";
 import { mostUrgentLane, type ProjectGroup } from "@/lib/model";
 import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
@@ -12,6 +14,8 @@ type ChannelProps = {
   group: ProjectGroup;
   collapsed: boolean;
   sticky: boolean;
+  activeThreadId: string | null;
+  onOpen: (id: string, split: boolean) => void;
   open: () => void;
   overview: () => void;
   toggle: () => void;
@@ -19,11 +23,11 @@ type ChannelProps = {
 };
 
 // These rows belong to the sidebar, never to BB's chat or drag registries.
-export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,children}: ChannelProps) {
+export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children}: ChannelProps) {
   const t = useT();
   const tree = useId();
   const summary = useId();
-  const { project, chats, key } = group;
+  const { project, chats, key, main } = group;
   const directory=useSidebarLeads();
   const lead=directory?.error ? undefined : directory?.leads?.get(key);
   const pins = key === "pinned";
@@ -32,16 +36,21 @@ export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,chil
     : project.isPersonal ? t("folder.personal") : project.name;
   const start=project && directory?.leads && !directory.error && !lead;
   const destination=lead ? t("project.lead",{title:lead.thread.displayTitle}) : start ? t("project.start",{name}) : null;
-  const members = group.shortcuts ? chats.concat(group.shortcuts) : chats;
+  const members = [...(main ? [main] : []), ...chats, ...group.shortcuts ?? []];
+  const active = main && (main.thread.id === activeThreadId ||
+    (collapsed && main.children.some(t => t.id === activeThreadId)));
   const unread = members.reduce((total,c) => total + c.unreadIds.length,0);
   const lane = mostUrgentLane(members);
   const total = members.reduce((total,c) => total + 1 + c.children.length,0);
-  const expands = chats.length > 0;
+  // The name already opens the main chat. Only count conversations revealed by the arrow.
+  const extra = chats.reduce((n, row) => n + 1 + row.children.length, main?.children.length ?? 0);
+  const expands = extra > 0;
   const busy = lane === "attention" || lane === "working";
   const label = t(collapsed ? "folder.expand" : "folder.collapse", { name });
   const count = total ? t("project.chats", {count:total}) : t("project.outside");
   const button = (
-    <button type="button" data-channel-name="" aria-label={project ? t("project.open",{name}) : label}
+    <button type="button" data-channel-name="" data-chat-id={main?.thread.id} aria-current={active ? "page" : undefined}
+      aria-label={project ? t("project.open",{name}) : label}
       aria-expanded={project ? undefined : !collapsed} aria-describedby={summary}
       disabled={!!project && directory?.isLoading} aria-busy={!!project && directory?.isLoading || undefined}
       title={[destination || (project ? t("project.open",{name}) : label), count, unread && t("project.unread",{count:unread})].filter(Boolean).join(" · ")} onClick={project ? open : toggle}>
@@ -51,14 +60,16 @@ export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,chil
       </span>
       <span className="sp-channel-label">{name}
         {start && <span aria-hidden="true">{t("project.startLead")}</span>}
-        {lead && lead.candidates.length>1 && collapsed && lead.thread.displayTitle!==name &&
-          <span aria-hidden="true">{t("project.role")} · {lead.thread.displayTitle}</span>}
+        {lead && <span aria-hidden="true" className="sp-channel-meta">
+          {busy && <>{t(lane==="attention" ? "status.waiting" : "status.working")} · </>}
+          {providerLabel(lead.thread.providerId)}
+        </span>}
       </span>
-      <span className="sp-channel-count" data-unread={!!unread || undefined} aria-hidden="true">
-        {total ? total : <Icon name="Pin"/>}
-      </span>
-      {(!project || !expands) && <span className="sp-channel-caret" aria-hidden="true">
-          <Icon name={project || collapsed ? "ChevronRight" : "ChevronDown"}/>
+      {main?.thread.isPinned && <span className="sp-channel-pin" aria-hidden="true"><Icon name="Pin"/></span>}
+      {expands ? <span className="sp-channel-count" data-unread={!!unread || undefined} aria-hidden="true">{extra}</span> :
+        !!unread && <span className="sp-channel-unread" aria-hidden="true"/>}
+      {!project && <span className="sp-channel-caret" aria-hidden="true">
+          <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>
         </span>}
       <span id={summary} className="sr-only">{[destination, count, unread && t("project.unread",{count:unread}),
         busy && (lane === "working" ? t("status.working") : t("folder.hasWaiting"))].filter(Boolean).join(", ")}</span>
@@ -67,8 +78,8 @@ export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,chil
   return (
     <section data-sp-channel={key} data-expanded={!collapsed && expands || undefined}
       style={{"--sp-channel-accent":accent} as CSSProperties}>
-      <div className="sp-channel-row" data-sticky={sticky || undefined}>
-        {project ? <ContextMenu>
+      <div className="sp-channel-row" data-current={active || undefined} data-sticky={sticky || undefined}>
+        {main ? <ChatMenu row={main} onOpen={onOpen} onProject={overview}>{button}</ChatMenu> : project ? <ContextMenu>
           <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
           <ContextMenuContent className="min-w-52">
             <ContextMenuItem onSelect={overview}><Icon name="Folder"/>{t("project.overview")}</ContextMenuItem>
@@ -80,7 +91,7 @@ export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,chil
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>
         </button> : null}
       </div>
-      {!collapsed && expands && <ul id={tree} className="sp-channel-rows space-y-px">{children}</ul>}
+      {!collapsed && expands && <ul id={tree} className="sp-channel-rows space-y-px" data-branch={!!main?.children.length || undefined}>{children}</ul>}
     </section>
   );
 }

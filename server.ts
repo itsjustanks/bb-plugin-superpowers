@@ -60,7 +60,7 @@ export default function plugin(bb: BbPluginApi) {
   registerProjectHome(bb);
   registerProjectInfo(bb);
   registerProjectProgress(bb);
-  registerProjectMemory(bb);
+  const memory = registerProjectMemory(bb);
   registerProjectWork(bb);
   const settings = bb.settings.define(SETTINGS);
 
@@ -362,6 +362,6 @@ export default function plugin(bb: BbPluginApi) {
     suggestPlans ??= values.suggestTaskPlans === true;
     offerMediaStudio ??= values.mediaStudioSkill === true;
   }).catch(() => { suggestViews ??= false; suggestPlans ??= false; offerMediaStudio ??= false; });
-  return Promise.all([assistants.ready, callbacks.ready, preferences, briefs.ready,
-    registerThreadContext(bb, briefs.instructions)]).then(() => undefined);
+  return Promise.all([assistants.ready, callbacks.ready, preferences, briefs.ready, memory.ready,
+    registerThreadContext(bb, chat => [memory.instructions(chat.projectId), briefs.instructions(chat)].filter(Boolean).join("\n") || null)]).then(() => undefined);
 }

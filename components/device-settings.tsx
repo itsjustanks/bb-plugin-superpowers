@@ -47,8 +47,8 @@ function LayoutSample({ layout, focus, projects }: { layout: DeviceLayout; focus
       <><span>Attention</span><span>Archive</span></>}<Icon name="Settings" className="size-4" /></div>
     {projects && <div className="sp-sample-group"><Icon name="Folder"/><b>Northstar</b><Icon name="ChevronDown"/></div>}
     <div><span className="sp-sample-avatar">N</span>
-      <span><b>Checkout review</b><small>{projects?"Lead chat":"Northstar"}</small></span><span>3 ›</span></div>
-    {focus && <div className="sp-sample-wait"><span>↳</span><b>Receipt copy</b><span>Needs you</span></div>}
+      <span><b>{projects?"Release notes":"Checkout review"}</b><small>{projects?"Codex":"Northstar"}</small></span><span>3 ›</span></div>
+    {focus && <div className="sp-sample-wait"><Icon name="CornerDownRight" className="size-3.5"/><b>Receipt copy</b><span>Needs you</span></div>}
     {projects ? <div className="sp-sample-group"><Icon name="Folder"/><b>Studio</b><Icon name="ChevronRight"/></div> :
       <div><span className="sp-sample-avatar">S</span>
         <span><b>Accessibility pass</b><small>Studio</small></span><span>3m</span></div>}

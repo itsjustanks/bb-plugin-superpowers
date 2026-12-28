@@ -448,6 +448,8 @@ export interface ProjectGroup {
   key: string;
   project: PluginSidebarProject | null;
   chats: Chat[];
+  /** This conversation is the project button. Never move it across pin, bot or filter boundaries. */
+  main?: Chat;
   /** Visible in the bot strip. Count them without rendering a second chat. */
   shortcuts?: Chat[];
 }
@@ -486,6 +488,7 @@ export function groupByProject(rows: readonly Chat[], projects: readonly PluginS
 export function projectChannels(
   rows: readonly Chat[], projects: readonly PluginSidebarProject[], separate: boolean, locale: string,
   shortcuts: readonly Chat[] = [],
+  mains?: ReadonlyMap<string, { thread: { id: string } }>,
 ): ProjectGroup[] {
   const known = new Map(projects.map(p => [p.id, p]));
   const pins: Chat[] = [];
@@ -502,7 +505,10 @@ export function projectChannels(
       group = { key, project: project ?? null, chats: [] };
       groups.set(key, group);
     }
-    if (!separate || !row.thread.isPinned) group.chats.push(row);
+    if (!separate || !row.thread.isPinned) {
+      if (project && mains?.get(key)?.thread.id === row.thread.id) group.main = row;
+      else group.chats.push(row);
+    }
   }
   for (const shortcut of shortcuts) {
     const project = known.get(shortcut.thread.projectId);

@@ -272,7 +272,6 @@ export function ChatRow({
   role,
   onRules,
   onResetPin,
-  projectLead,
   subThreads = null,
   onOpen,
 }: {
@@ -299,7 +298,6 @@ export function ChatRow({
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
   onResetPin?: () => void;
-  projectLead?: boolean;
   subThreads?: { count: number; bots: number; activity: boolean; expanded: boolean; onToggle: () => void } | null;
   onOpen: (threadId: string, split: boolean) => void;
 }) {
@@ -460,7 +458,6 @@ export function ChatRow({
                   {sessions && <span title={providerName} className="sp-provider">
                     <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
                   </span>}
-                  {projectLead && <span className="sr-only">{t("project.role")}</span>}
                   <StatusBadge followUp={followUp} row={display} active={active} short />
                   {muted}
                   {thread.isPinned ? (
@@ -485,7 +482,6 @@ export function ChatRow({
                 </span>
                 <span className="sp-location flex items-center">
                   <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
-                  {projectLead && <span className="sp-main-label sp-project-lead">{t("project.role")}</span>}
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
                   {details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?

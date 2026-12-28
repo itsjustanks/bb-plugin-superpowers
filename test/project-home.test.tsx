@@ -91,12 +91,31 @@ it("shows the Projects destination and refuses invalid project routes",async()=>
   }
   expect(calls).not.toHaveBeenCalled();
 });
-it("opens exact chats and decisions under collapsed parents even with identical titles in another project",async()=>{
+it("uses Overview for the main chat, live activity and open work without duplicating the chat browser",async()=>{
   const calls=respond();
   const view=open();
   expect(await screen.findByText("Confirm dates")).toBeTruthy();
   expect(calls).toHaveBeenCalledOnce();
   expect(JSON.parse(String(calls.mock.calls[0]![1].body))).toEqual({action:"tasks",projectId});
+  expect(screen.queryByLabelText("Find a project chat")).toBeNull();
+  expect(screen.queryByText("Design review")).toBeNull();
+  expect(screen.getAllByText("Review")).toHaveLength(1);
+  expect(button("New subthread").getAttribute("title")).toContain("Rollout");
+  fireEvent.click(button("Open main chat · Rollout"));
+  fireEvent.click(button("All chats · 3"));
+  fireEvent.click(button("All tasks"));
+  expect(view.inspection.navigateCalls).toMatchObject([
+    {method:"toThread",threadId:"thr_rollout"},
+    {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/chats"}},
+    {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/tasks"}},
+  ]);
+});
+it("opens exact chats and decisions under collapsed parents even with identical titles in another project",async()=>{
+  const calls=respond();
+  const view=open("proj_a/chats");
+  await waitFor(()=>expect(button("Collapse Rollout subthreads")).toBeTruthy());
+  expect(calls).not.toHaveBeenCalled();
+  fireEvent.click(button("Collapse Rollout subthreads"));
   expect(screen.queryByText("Review")).toBeNull();
   expect(screen.queryByText("Hidden")).toBeNull();
   expect(screen.queryByText("Previous")).toBeNull();
@@ -116,11 +135,9 @@ it("opens exact chats and decisions under collapsed parents even with identical 
   fireEvent.change(screen.getByLabelText("Find a project chat"),{target:{value:"rev"}});
   expect(screen.getAllByText("Review")).toHaveLength(1);
   fireEvent.click(button("New chat"));
-  fireEvent.click(button("All tasks"));
   expect(view.inspection.navigateCalls).toMatchObject([
     {method:"toThread",threadId:"thr_leaf"},
     {method:"toCompose",options:{projectId,focusPrompt:true}},
-    {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/tasks"}},
   ]);
 });
 it("paginates and filters linked boards and refuses foreign responses", async()=>{
@@ -198,12 +215,12 @@ it("scopes cached disk measurements to the selected project, including active an
 it("loads the archive on demand and never crosses project or lifecycle boundaries",async()=>{
   respond();
   const fetchNextPage=vi.fn(async()=>{});
-  const view=open(projectId,{
+  const view=open(projectId+"/chats",{
     sidebarThreads:{status:"ready",threads,projects,sections:[],experimental_archived:{
       status:"ready",hasNextPage:true,isFetchNextPageError:false,isFetchingNextPage:false,fetchNextPage,
     }},
   });
-  expect(await screen.findByText("Confirm dates")).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Open main chat · Rollout"})).toBeTruthy();
   expect(screen.queryByText("Previous")).toBeNull();
   fireEvent.click(button("Show archived chats"));
   expect(screen.queryByText("Rollout")).toBeNull();

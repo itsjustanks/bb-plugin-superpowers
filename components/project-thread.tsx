@@ -72,7 +72,9 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   const current=rows.find(t=>t.id===threadId);
   const eligible=status==="ready" && !!project && !!current && canLead(current);
   const {leads,error}=useProjectLeads(rows,bots,eligible);
-  useProjectOpen(threadId,projectId,eligible,()=>open("overview"));
+  // A drawer would cover the chat on a phone. Land on the conversation
+  // with a visible tab strip, even if BB restored an unrelated file.
+  useProjectOpen(threadId,projectId,eligible,()=>compact ? panel.close() : open("overview"));
   if (!eligible || !project) return null;
   const lead=error?undefined:leads?.get(projectId)?.thread;
   const name=project.isPersonal?"Personal":project.name;
@@ -89,14 +91,14 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   }
   const full=()=>nav.toPluginPanel("project",{subPath:projectId});
   const toLead=lead && lead.id!==threadId && <button className="sp-pr-to-lead" type="button" title={lead.displayTitle}
-    aria-label={"Go to project lead · "+lead.displayTitle}
-    onClick={()=>{beforeOpen(lead);nav.toThread(lead.id);}}>Lead chat <Icon name="ArrowUpRight"/></button>;
+    aria-label={"Go to main chat · "+lead.displayTitle}
+    onClick={()=>{beforeOpen(lead);nav.toThread(lead.id);}}>Main chat <Icon name="ArrowUpRight"/></button>;
   if(compact)return <div className="sp-pr-ribbon">
     <div className="sp-pr-mobile-bar">
     <nav className="sp-pr-mobile" aria-label={name+" project views"}>
       <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={full}><Icon name="Folder"/></button>
-      <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?"Lead chat":"Chat"}>Chat</span>
+      <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?"Main chat":"Chat"}>Chat</span>
       {projectTabs.map(([id,label])=><button type="button" key={id} onClick={()=>open(id)}>
         {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>)}
@@ -111,7 +113,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
         aria-label={"Open full "+name+" project"} onClick={full}>
         <Icon name="Folder"/><span>{name}</span><Icon name="ChevronRight"/>
       </button>
-      {lead?.id===threadId ? <span className="sp-pr-role">Lead chat</span> : toLead}
+      {lead?.id===threadId ? <span className="sp-pr-role">Main chat</span> : toLead}
       <div className="sp-pr-live" aria-hidden="true">
         {!!waiting && <span data-needs="">{waiting} needs you</span>}
         {!!working && <span>{working} working</span>}

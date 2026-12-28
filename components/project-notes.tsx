@@ -6,6 +6,7 @@ import { appendToDraft } from "@/lib/composer-action";
 import { MAX_CONTEXTS, MAX_NOTE, MAX_PURPOSE, type Details, type Notebook } from "@/lib/project-info";
 import { infoFetch } from "./project-info-request";
 import { Input } from "./ui/input";
+import { ProjectChatOptions } from "./project-chat-options";
 import { Icon } from "./ui/icon";
 
 type Note = Notebook["notes"][number];
@@ -184,8 +185,7 @@ export function ProjectNotes({ projectId, threads, current, inChat, onWriting }:
       </div>
       {!!threads.length && <select value={target ?? ""} disabled={!!edit} aria-label="Purpose for"
         onChange={e => choose(e.target.value || null)}>
-        <option value="">This project</option>
-        {threads.map(t => <option key={t.id} value={t.id}>{t.displayTitle}{current?.id === t.id ? " · Current chat" : ""}</option>)}
+        <ProjectChatOptions threads={threads} empty="This project" current={current?.id}/>
       </select>}
       {edit?.kind === "purpose" ? <div className="sp-note-editor">
         <label>Purpose<textarea autoFocus rows={3} maxLength={MAX_PURPOSE} placeholder="What work belongs here?"

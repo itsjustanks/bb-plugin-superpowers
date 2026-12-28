@@ -11,8 +11,9 @@ const initial = () => new Set(readStored(key, parseStringArray, ["pinned"]));
 export function useProjectChannels(groups: ProjectGroup[], threadId: string | null, projectId: string | null) {
   const [open, setOpen] = useState(initial);
   const [dismissed, dismiss] = useState<string>();
-  const current = threadId ? groups.find(group => group.chats.some(row =>
-    row.thread.id === threadId || row.children.some(child => child.id === threadId)))?.key : projectId;
+  const current = threadId ? groups.find(group =>
+    group.main?.thread.id === threadId || group.main?.children.some(t => t.id === threadId) ||
+    group.chats.some(row => row.thread.id === threadId || row.children.some(child => child.id === threadId)))?.key : projectId;
   const reveal = current ?? (groups.length === 1 ? groups[0]?.key : undefined);
   const selected = JSON.stringify([threadId, projectId, reveal]);
   useLayoutEffect(() => { dismiss(undefined); }, [threadId,projectId]);

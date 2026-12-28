@@ -387,11 +387,12 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const { grouping } = useSidebarView(settings.projects);
   const channels = grouping === "channels";
   const grouped = (channels || grouping === "headers") && !subView && !archiveMode && needle === "";
+  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels);
   const groups = !grouped ? [] : channels
     ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
-        [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)))
+        [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)),
+        projectDirectory.error ? undefined : projectDirectory.leads ?? undefined)
     : groupByProject(shown, projects);
-  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels);
   const startLead=(projectId:string)=>{
     navigate.toCompose({projectId,focusPrompt:true});
     onNavigate();
@@ -447,6 +448,26 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       if (!expanded.has(id)) toggleChat(id);
     },
   });
+  const renderBranch = (chat: Chat, nested = false) => (
+    <SubThreadRows
+      followUps={focused ? activity.followUps : undefined}
+      nested={nested}
+      row={chat}
+      protection={protection}
+      folded={folded}
+      toggleBranch={toggleBranch}
+      onArchive={(parent, childId, button) => {
+        const fallback = button.closest("li")?.previousElementSibling?.querySelector<HTMLElement>("[data-chat-anchor]")
+          ?? button.closest("[data-sp-channel]")?.querySelector<HTMLElement>("[data-channel-name]") ?? null;
+        setArchive({ parent, childId, button, fallback });
+      }}
+      providers={settings.childProviders ? providerById : undefined}
+      activeThreadId={activeThreadId}
+      now={now}
+      compact={settings.density === "compact"}
+      onOpen={open}
+    />
+  );
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
     const shortcut = assistants.get(id);
@@ -472,11 +493,8 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       ? activity.previews.get(id) : undefined;
     const preview = isAssistant && !nested && !subView && profile.detail !== "minimal" &&
       workFor?.(id, muted);
-    const projectLead=channels && grouped && !isAssistant && !projectDirectory.error
-      ? projectDirectory.leads?.get(chat.thread.projectId) : undefined;
     const props = {
       row: chat,
-      projectLead: projectLead?.thread.id===id && projectLead.candidates.length>1,
       focused,
       waiting: !!waiting?.length,
       followUp: focused ? activity.followUps.get(id) : undefined,
@@ -516,23 +534,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
             show={(trigger, section) => setWorkView({ id, shortcut: shortcut.shortcut, trigger, section })} /> :
           waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
         {isOpen && hasChildren ? (
-          <SubThreadRows
-            followUps={focused ? activity.followUps : undefined}
-            nested={nested}
-            row={chat}
-            protection={protection}
-            folded={folded}
-            toggleBranch={toggleBranch}
-            onArchive={(parent, childId, button) => {
-              const fallback = button.closest("li")?.previousElementSibling?.querySelector<HTMLElement>("[data-chat-anchor]") ?? null;
-              setArchive({ parent, childId, button, fallback });
-            }}
-            providers={settings.childProviders ? providerById : undefined}
-            activeThreadId={activeThreadId}
-            now={now}
-            compact={settings.density === "compact"}
-            onOpen={open}
-          />
+          renderBranch(chat, nested)
         ) : null}
       </Fragment>
     );
@@ -701,7 +703,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                   ) : page ? (
                     page.groups.map((group, index) => channels ? (
                       <ProjectChannel key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
-                        sticky={settings.stickyHeadings}
+                        sticky={settings.stickyHeadings} activeThreadId={activeThreadId} onOpen={open}
                         toggle={() => channel.change(group.key, channel.closed.has(group.key))}
                         overview={()=>group.project && overview(group.project.id)}
                         open={() => {
@@ -714,7 +716,10 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                           // the child intact and offer a fresh project draft.
                           else startLead(group.project.id);
                         }}>
-                        {!channel.closed.has(group.key) && group.chats.map(renderRow)}
+                        {!channel.closed.has(group.key) && <>
+                          {group.main && group.main.children.length > 0 && renderBranch(group.main)}
+                          {group.chats.map(renderRow)}
+                        </>}
                       </ProjectChannel>
                     ) : (
                       <section key={group.key} className="mb-1">

@@ -16,12 +16,12 @@ export function useProjectLeads(threads:readonly Thread[], bots:unknown, enabled
     saving.current=true;
     try {
       const result=await rpc.call("project_lead_set",{projectId,threadId,revision:data.revision});
-      if (!result.ok) toast.error("The project lead changed on another device. Check the new choice.");
-      else toast.success(threadId?"Project lead saved":"Using the automatic project lead");
-    } catch { toast.error("Couldn’t confirm the project lead. Check the active parent chats."); }
+      if (!result.ok) toast.error("The main chat changed on another device. Check the new choice.");
+      else toast.success(threadId?"Main chat saved":"Using the automatic main chat");
+    } catch { toast.error("Couldn’t confirm the main chat. Check the active parent chats."); }
     finally {
       try { await refetch(); }
-      catch { toast.error("Reopen this project to refresh the lead chat."); }
+      catch { toast.error("Reopen this project to refresh the main chat."); }
       finally { saving.current=false; }
     }
   }

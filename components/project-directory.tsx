@@ -3,6 +3,7 @@ import { experimental_useSidebarThreads, useBbNavigate, useSettings, type Plugin
 import { requestProjectOpen } from "@/hooks/use-project-open";
 import { useProjectLeads } from "@/hooks/use-project-leads";
 import { isDecision, reasonFor } from "@/lib/chat-activity";
+import { providerLabel } from "@/lib/provider-sessions";
 import { beforeOpen } from "@/lib/visits";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
@@ -61,7 +62,7 @@ export function ProjectDirectory() {
           {(Object.keys(filters) as Filter[]).map(key=><button type="button" key={key} aria-pressed={key===filter}
             onClick={()=>{choose(key);more(36);}}>{filters[key]} <span>{key==="all"?all.length:all.filter(p=>p.summary?.[key]).length}</span></button>)}
         </div>
-        <label><Icon name="Search"/><Input type="search" aria-label="Find a project" placeholder="Project or lead chat"
+        <label><Icon name="Search"/><Input type="search" aria-label="Find a project" placeholder="Project or main chat"
           value={term} maxLength={160} onChange={e=>{search(e.target.value);more(36);}}/></label>
       </div>
       {status==="loading"?<p role="status">Loading projects…</p>:status!=="ready"?<p role="alert">Projects are unavailable.</p>:
@@ -69,9 +70,9 @@ export function ProjectDirectory() {
         <ul className="sp-dir-list">{rows.slice(0,limit).map(({name,id,lead,summary})=>
           <li key={id}>
             <button type="button" className="sp-dir-open" onClick={()=>visit(id,lead)}
-              aria-label={lead?"Open "+name+" with lead chat · "+lead.displayTitle:"Open "+name+" overview"}>
+              aria-label={lead?"Open "+name+" with main chat · "+lead.displayTitle:"Open "+name+" overview"}>
               <span><Icon name="Folder"/><strong>{name}</strong><Icon name="ChevronRight"/></span>
-              <small>{lead?"Lead · "+lead.displayTitle:summary?"Project overview":"Start the first chat"}</small>
+              <small>{lead?[providerLabel(lead.providerId),lead.displayTitle!==name && lead.displayTitle].filter(Boolean).join(" · "):summary?"Project overview":"No chats yet"}</small>
             </button>
             <div>
               <button type="button" className="sp-pr-link" aria-label={"View "+name+" chats"}

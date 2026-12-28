@@ -44,13 +44,15 @@ export function ChatMenu({
   onRename,
   onRules,
   onResetPin,
+  onProject,
 }: {
   row: Chat;
   children: ReactNode;
   /** While the row edits its title. */
   disabled?: boolean;
   onOpen: (threadId: string, split: boolean) => void;
-  onRename: () => void;
+  onRename?: () => void;
+  onProject?: () => void;
   onRules?: () => void;
   onResetPin?: () => void;
 }) {
@@ -69,6 +71,10 @@ export function ChatMenu({
   const candidates = changeMain ? mainCandidates(row) : [];
 
   const inline: PluginThreadActionsInlineItem[] = [];
+  if (onProject) inline.push({
+    key: "project-overview", group: GROUPS.open,
+    action: { label: t("project.overview"), icon: "Folder", run: onProject },
+  });
   if (onResetPin) inline.push({
     key: "reset-pin", group: GROUPS.organize,
     action: { label: t("order.restore"), icon: "RotateCcw", run: onResetPin },
@@ -105,7 +111,8 @@ export function ChatMenu({
       action: { label: "Archive child threads", icon: "Archive", run: () => setReviewing(true) },
     });
   }
-  if (directory && lead?.candidates.some(t=>t.id===thread.id) && !earlier(thread)) {
+  if (directory && lead?.candidates.some(t=>t.id===thread.id) && !earlier(thread) &&
+      (thread.id !== lead.thread.id || (lead.saved && !lead.unavailable))) {
     const reset=!!lead.saved && lead.thread.id===thread.id && !lead.unavailable;
     inline.push({
       key:"project-lead", group:GROUPS.organize,

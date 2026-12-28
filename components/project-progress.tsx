@@ -6,18 +6,18 @@ import { beforeOpen } from "@/lib/visits";
 import { Icon } from "./ui/icon";
 import "./project-progress.css";
 
-type Props={projectId:string;threads:Thread[];leadId?:string};
+type Props={projectId:string;threads:Thread[];leadId?:string;close?:()=>void};
 
-export function ProjectProgress({projectId,threads,leadId}:Props) {
+export function ProjectProgress({projectId,threads,leadId,close}:Props) {
   const recent=useMemo(()=>progressChats(projectId,threads,leadId),[projectId,threads,leadId]);
   if (!recent.length) return null;
   // A new scope gets a closed reader immediately, even if an old fetch
   // resolves late or the user switches back to the previous project.
   const scope=JSON.stringify([projectId,leadId,recent.map(t=>[t.id,attentionTime(t),t.status,t.queuedWork,t.hasPendingInteraction])]);
-  return <Reader key={scope} projectId={projectId} threads={recent} leadId={leadId}/>;
+  return <Reader key={scope} projectId={projectId} threads={recent} leadId={leadId} close={close}/>;
 }
 
-function Reader({projectId,threads,leadId}:Props) {
+function Reader({projectId,threads,leadId,close}:Props) {
   const nav=useBbNavigate();
   const id=useId();
   const [state,set]=useState<"closed"|"loading"|"error"|ProgressRow[]>("closed");
@@ -59,10 +59,10 @@ function Reader({projectId,threads,leadId}:Props) {
         <ul>{state.map(row=>{
           const chat=threads.find(t=>t.id===row.id)!;
           return <li key={row.id}>
-            <button type="button" onClick={()=>{beforeOpen(chat);nav.toThread(chat.id);}}>
+            <button type="button" onClick={()=>{close?.();beforeOpen(chat);nav.toThread(chat.id);}}>
               <span>{row.text}</span>
               <small><bdi>{chat.displayTitle}</bdi>
-                {chat.id===leadId && <span>· Lead</span>}
+                {chat.id===leadId && <span>· Main chat</span>}
                 <span>· {row.source==="recap"?"Saved recap":"Last reply"}</span>
                 <Icon name="ArrowUpRight"/>
               </small>

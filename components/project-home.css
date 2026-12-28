@@ -64,10 +64,13 @@
   display:block; overflow:hidden; text-overflow:ellipsis; margin-block-start:.1rem;
   font-size:var(--sp-stamp,.75rem); font-weight:450; color:var(--muted-foreground);
 }
-.sp-location .sp-project-lead {
-  color:color-mix(in srgb, var(--sp-channel-accent,currentColor) 32%, var(--sidebar-foreground));
-  background:color-mix(in srgb, var(--sp-channel-accent,currentColor) 10%, transparent);
-  font-weight:550; padding:0 .33rem; line-height:inherit;
+.sp-channel-row[data-current]::before { background:var(--sidebar-accent); }
+.sp-channel-row [data-channel-name]:last-child { padding-inline-end: var(--sp-row-inset); }
+.sp-channel-pin,.sp-channel-unread { flex:none; color:var(--sp-channel-ink); }
+.sp-channel-pin svg { width:.8125rem; height:.8125rem; }
+.sp-channel-unread { width:.5rem; height:.5rem; border-radius:50%; background:var(--primary); }
+.sp-channel-rows[data-branch] > li:first-child > div {
+  margin-inline-start:0; border-inline-start:0; margin-block-end:0;
 }
 .sp-channel-icon {
   display: grid;
@@ -379,18 +382,18 @@
   padding-inline-end:.25rem;
 }
 .sp-pr-chats li[data-lead] .sp-pr-chat { background:none; }
-.sp-pr-chats li .sp-pr-role,.sp-pr-chats li .sp-pr-pick {
+.sp-pr-chats li .sp-pr-role,.sp-pr-pick {
   align-self:center; flex-shrink:0; margin-inline:0 .12rem;
   color:var(--pr-ink); font-size:.75rem; background:color-mix(in srgb,var(--pr-accent) 10%,var(--background));
 }
-.sp-pr-chats li .sp-pr-pick {
+.sp-pr-pick {
   position:relative; display:flex; align-items:center; justify-content:center; gap:.22rem; flex:0 0 auto;
   padding-inline:.5rem; border-radius:.5rem; overflow:hidden;
 }
-.sp-pr-chats li .sp-pr-pick :is(span,svg) { pointer-events:none; }
-.sp-pr-chats li .sp-pr-pick span { line-height:var(--pr-hit); font-weight:550; }
-.sp-pr-chats li .sp-pr-pick svg { position:static; width:.75rem; height:.75rem; color:inherit; }
-.sp-pr-chats li .sp-pr-pick select {
+.sp-pr-pick :is(span,svg) { pointer-events:none; }
+.sp-pr-pick span { line-height:var(--pr-hit); font-weight:550; }
+.sp-pr-pick svg { position:static; width:.75rem; height:.75rem; color:inherit; }
+.sp-pr-pick select {
   position:absolute; width:100%; height:100%; inset:0; min-width:0; opacity:0; cursor:pointer; font-size:max(16px,1rem);
 }
 .sp-pr-chat[aria-current] { background:var(--pr-soft); }
@@ -402,7 +405,7 @@
 .sp-unused-projects > div button:first-child,.sp-unused-projects summary span { flex:1; }
 .sp-unused-projects > div button:last-child { flex:none; min-width:2.25rem; justify-content:center; }
 @media (hover:hover) {
-  .sp-pr-ribbon button:hover,.sp-unused-projects :is(button,summary):hover,.sp-pr-chats li .sp-pr-pick:hover,.sp-pr-chats li[data-lead] .sp-pr-chat:hover {
+  .sp-pr-ribbon button:hover,.sp-unused-projects :is(button,summary):hover,.sp-pr-pick:hover,.sp-pr-chats li[data-lead] .sp-pr-chat:hover {
     background:color-mix(in srgb,var(--foreground) 6%,transparent); color:var(--foreground);
   }
 }
@@ -413,7 +416,7 @@
   .sp-project[data-side] .sp-pr-inner { padding-block-start:.75rem; gap:.875rem; }
 }
 @container sp-project (max-width:21rem) {
-  .sp-pr-chats li .sp-pr-pick { padding-inline:.375rem; }
+  .sp-pr-pick { padding-inline:.375rem; }
 }
 @container sp-context (max-width:37rem) {
   .sp-pr-live span { display:none; }
