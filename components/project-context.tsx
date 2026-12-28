@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  useBbNavigate, useSdk, type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
+  experimental_FilePreview as FilePreview, useBbNavigate, useSdk, type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import {
-  checkout, createProjectGuide, editableText, projectFiles, projectSkillPath, projectSkills, readProjectDoc, saveProjectDoc,
+  checkout, editableText, projectSkillPath, projectSkills, readProjectDoc, saveProjectDoc,
   type Checkout, type DocumentTarget, type ProjectDoc,
 } from "@/lib/project-context";
+import { folderResult, previewTarget, requestGuide } from "@/lib/project-guides";
+import { ProjectGuide } from "./project-guide";
 import { ProjectNotes } from "./project-notes";
 import { ProjectRename } from "./project-rename";
 import { ProjectKnowledge } from "./project-knowledge";
@@ -40,7 +42,11 @@ type GuideProps = {
   tab: GuideTab | null; selected?: string; select: (id: string) => void; inChat: boolean;
 };
 
-export function ProjectContext({project,threads,current,onReading,tab,selected,select,inChat}:GuideProps) {
+export function ProjectContext(props:GuideProps) {
+  return <Context key={props.project.id} {...props}/>;
+}
+
+function Context({project,threads,current,onReading,tab,selected,select,inChat}:GuideProps) {
   const sources=new Map<string,Thread>();
   for(const t of current?[current,...threads]:threads){
     const env=t.environment;
@@ -61,9 +67,12 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
     if(!choice && project.isPersonal || (choice && !row))throw Error();
     const s=await checkout(sdk,project.id,choice||null,signal);
     if(row?.environment?.path && row.environment.path!==s.root)throw Error();
+    if(row?.environment?.branchName && row.environment.branchName!==s.branch)throw Error();
     return s;
   });
   const reading = !!doc && doc.tab===tab;
+  const sameCheckout=!!source && !!doc && source.hostId===doc.source.hostId && source.root===doc.source.root &&
+    source.environmentId===doc.source.environmentId && source.branch===doc.source.branch;
   const inProgress = !!doc || writing || renaming || adding;
   useLayoutEffect(()=>{onReading?.(inProgress);},[inProgress,onReading]);
   function back(saved:boolean){
@@ -82,7 +91,11 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
     if (source && tab) open({source,target,tab});
   }
   return <>
-  {doc && <div hidden={!reading}><Reader source={doc.source} target={doc.target} close={back} origin={doc.tab}/></div>}
+  {doc && <div hidden={!reading}>
+    {"file" in doc.target?<ProjectGuide source={doc.source} file={doc.target.file} active={reading}
+      current={sameCheckout} close={back} back={doc.tab==="files"?"Files":"Context"}/>:
+      <Reader source={doc.source} target={doc.target} close={back} origin={doc.tab}/>}
+  </div>}
   {(writing || renaming || adding || tab==="context") && <div className="sp-pr-profile" hidden={tab!=="context" || reading}>
     {!project.isPersonal && <ProjectRename projectId={project.id} name={project.name} onWriting={keepName}/>}
     <ProjectNotes projectId={project.id} threads={threads} current={current} inChat={inChat} onWriting={keepNotes}/>
@@ -126,7 +139,7 @@ export function ProjectContext({project,threads,current,onReading,tab,selected,s
         <h3>Project skills</h3>
         <SkillList source={source} open={inspect}/>
       </section>}
-      {tab==="files" && <Folder source={source} open={inspect}/>}
+      {tab==="files" && !reading && <Folder source={source} open={inspect}/>}
     </div>}
   </div></>;
 }
@@ -160,26 +173,49 @@ function SkillList({source,open}:{source:Checkout;open:Open}){
 }
 
 function Folder({source:s,open}:{source:Checkout;open:Open}) {
-  const sdk=useSdk(),nav=useBbNavigate();
+  const nav=useBbNavigate();
   const [folder,browse]=useState("");
   const [term,search]=useState("");
   const [limit,extend]=useState(45);
   const query=term.trim();
-  const data=useRead(JSON.stringify([folder,query]),signal=>projectFiles(sdk,s,folder,query,signal),query?230:0);
+  const data=useRead(JSON.stringify([folder,query]),async signal=>
+    folderResult.parse(await requestGuide({action:"list",source:s,folder,query},signal)),query?230:0);
+  const [preview,show]=useState<string>();
+  const request=useRef<AbortController>(undefined);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const lastPath=useRef<string>(undefined);
   const top=useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(()=>()=>request.current?.abort(),[folder,term]);
+  useLayoutEffect(()=>{
+    if(preview)top.current?.focus();
+    else trigger.current?.focus();
+  },[preview]);
   function go(path:string){
     browse(path);search("");extend(45);
     top.current?.focus();
   }
-  function view(path:string){
+  async function view(path:string){
+    request.current?.abort();
     if(path==="README.md" || path==="AGENTS.md"){open({file:path});return;}
+    const {signal}=request.current=new AbortController();
     try {
-      const target=s.environmentId?{kind:"workspace" as const,environmentId:s.environmentId,path}:
-        {kind:"host" as const,hostId:s.hostId,path:s.root.replace(/[/\\]+$/,"")+"/"+path};
-      if(nav.experimental_openFilePreview({target,location:null}))return;
-    } catch { /* The host can decline a preview. */ }
-    toast.error("BB couldn’t open this file.");
+      await requestGuide({action:"preview",source:s,path},signal);
+      if(signal.aborted)return;
+      const target=previewTarget(s,path);
+      // A plugin page or compact surface may decline a separate side panel.
+      try {if(nav.experimental_openFilePreview({target,location:null}))return;}
+      catch { /* Unavailable side panel. Fall through to BB's embedded preview. */ }
+      lastPath.current=path;
+      show(path);
+    }catch{
+      if(!signal.aborted)toast.error("Couldn’t open this file. Refresh the checkout and try again.");
+    }
   }
+  if(preview)return <section className="sp-pr-block sp-guide-preview">
+    <button type="button" className="sp-pr-link" onClick={()=>show(undefined)}><Icon name="ArrowLeft"/>Files</button>
+    <h3 ref={top} tabIndex={-1}>{preview}</h3>
+    <div><FilePreview target={previewTarget(s,preview)} renderPreview={({content})=><pre>{content}</pre>}/></div>
+  </section>;
   const parts=folder?folder.split("/"):[];
   return <section className="sp-pr-block sp-pr-folder">
     <div className="sp-pr-title"><h3 ref={top} tabIndex={-1}>Files</h3>
@@ -192,7 +228,8 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
     {data===undefined?<p role="status">Reading folder…</p>:!data?<p role="alert">Couldn’t read this folder.</p>:<>
       {!data.rows.length && <p>{query?"No matches here.":"No files listed in this folder."}</p>}
       <ul>{data.rows.slice(0,limit).map(item=><li key={item.path}>
-        <button type="button" onClick={()=>item.kind==="directory"?go(item.path):view(item.path)}>
+        <button type="button" ref={item.path===lastPath.current?trigger:undefined}
+          onClick={()=>item.kind==="directory"?go(item.path):void view(item.path)}>
           <Icon name={item.kind==="directory"?"Folder":"FileText"}/><span>{item.name}</span>
           <Icon name={item.kind==="directory"?"ChevronRight":"ArrowUpRight"}/>
         </button></li>)}</ul>
@@ -202,7 +239,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   </section>;
 }
 
-function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;target:DocumentTarget;close:(changed:boolean)=>void}){
+function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;target:Extract<DocumentTarget,{skill:unknown}>;close:(changed:boolean)=>void}){
   const sdk=useSdk();
   const result=useRead("document",signal=>readProjectDoc(sdk,source,target,signal));
   const [saved,update]=useState<ProjectDoc>();
@@ -211,18 +248,17 @@ function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;ta
   const [failed,fail]=useState(false);
   const lock=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null);
-  const path="file" in target?target.file:projectSkillPath(source,target.skill);
+  const path=projectSkillPath(source,target.skill);
   const doc=saved??result;
   const content=edit!==undefined && doc?.text.includes("\r\n")?edit.replace(/\r?\n/g,"\r\n"):edit;
   const changed=content!==undefined && content!==doc?.text;
   useLayoutEffect(()=>{heading.current?.focus();},[]);
   async function save(){
-    if(!changed || lock.current || !content?.trim() || failed || (!doc && !("file" in target)))return;
+    if(!changed || lock.current || !content?.trim() || failed || !doc)return;
     lock.current=true;
     wait(true);
     try {
-      if(doc)update(await saveProjectDoc(sdk,source,target,doc,content));
-      else if("file" in target)update(await createProjectGuide(sdk,source,target.file,content));
+      update(await saveProjectDoc(sdk,source,target,doc,content));
       change(undefined);
       heading.current?.focus();
     } catch {fail(true);}
@@ -237,21 +273,17 @@ function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;ta
       <h3 ref={heading} tabIndex={-1}>{path}</h3>
       <small title={source.root}>{label(source)}</small>
       {doc===undefined?<p role="status">Opening document…</p>:doc===null && edit===undefined?
-        <><p role="alert">Couldn’t open this document. Check that it exists here, is UTF-8 text and fits within 128 KiB.</p>
-          {"file" in target && <button className="sp-pr-link" type="button" onClick={()=>change("")}>
-            <Icon name="Plus"/>Create {target.file} if missing
-          </button>}
-        </>:
+        <p role="alert">Couldn’t open this document. Check that it exists here, is UTF-8 text and fits within 128 KiB.</p>:
         edit===undefined && doc?<>{saved && <p role="status">Saved to this checkout.</p>}
           <pre>{doc.text || "Empty file"}</pre></>:
         <><textarea autoFocus aria-label="Edit document" spellCheck={false} value={edit??""} disabled={busy} onChange={e=>change(e.target.value)}/>
-          <p>{doc?"Saving changes this file for everyone using this checkout.":"Create only if no file exists in this checkout."} Nothing is committed.</p>
+          <p>Saving changes this file for everyone using this checkout. Nothing is committed.</p>
           {!editableText(content??"") && <p role="alert">Use a text file up to 128 KiB.</p>}
           {failed && <p role="alert">Couldn’t confirm the save. Copy your edits and reopen the file to check for changes.</p>}
           <div className="sp-pr-actions">
             <button type="button" disabled={busy} onClick={()=>{change(undefined);fail(false);}}>{changed?"Discard edits":"Cancel"}</button>
             <button type="button" className="sp-pr-primary" disabled={busy || failed || !changed || !content?.trim() || !editableText(content)}
-              onClick={()=>void save()}>{busy?"Saving…":doc?"Save changes":"Create file"}</button>
+              onClick={()=>void save()}>{busy?"Saving…":"Save changes"}</button>
           </div>
         </>}
     </section>

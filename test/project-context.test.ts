@@ -64,7 +64,7 @@ it("bounds folder queries, omits an empty filter, respects abort, and never read
   expect(result.truncated).toBe(true);
   expect(paths).toHaveBeenCalledWith({projectId,environmentId,signal,folders:"main",
     includeFiles:true,includeDirectories:true,limit:500});
-  await projectFiles(sdk,{...source,environmentId:null},"docs","label",signal);
+  await projectFiles(sdk,{...source,environmentId:null,branch:null},"docs","label",signal);
   expect(paths).toHaveBeenCalledWith(expect.objectContaining({hostId,projectId,query:"docs/label"}));
   await expect(projectFiles(sdk,source,"../other","",signal)).rejects.toThrow();
   await expect(projectFiles(sdk,source,"","",AbortSignal.abort())).rejects.toThrow();
@@ -158,5 +158,30 @@ it("fetches a skill by exact identity and only saves manageable, still-local def
   rows[0]=item("catalog",{filePath:root+"/.agents/skills/other/SKILL.md"});
   await expect(saveProjectDoc(sdk,source,target,current,"No")).rejects.toThrow();
   expect(update).toHaveBeenCalledTimes(1);
+  expect(write).not.toHaveBeenCalled();
+});
+
+it("rejects late folder and guide responses after an environment move",async()=>{
+  const {sdk,env,paths,read}=setup();
+  paths.mockImplementationOnce(async()=>{
+    env.path="/workspace/new";
+    return {paths:[],truncated:false};
+  });
+  await expect(projectFiles(sdk,source,"","",signal)).rejects.toThrow();
+  env.path=root;
+  read.mockImplementationOnce(async()=>{
+    env.branchName="different";
+    return {path:root+"/AGENTS.md",content:"late",contentEncoding:"utf8",sha256:revision};
+  });
+  await expect(readProjectDoc(sdk,source,file,signal)).rejects.toThrow();
+});
+
+it("does not submit writes after abort or with malformed UTF-16",async()=>{
+  const {sdk,write}=setup();
+  const controller=new AbortController();
+  const saving=saveProjectDoc(sdk,source,file,current,"Updated",controller.signal);
+  controller.abort();
+  await expect(saving).rejects.toThrow();
+  await expect(createProjectGuide(sdk,source,"README.md","\ud800")).rejects.toThrow();
   expect(write).not.toHaveBeenCalled();
 });

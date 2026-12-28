@@ -1,7 +1,10 @@
 import type { useSdk } from "@get-bb/plugin-sdk/app";
 import { relativeFile } from "./output-pins";
 
-type Sdk = ReturnType<typeof useSdk>;
+type BrowserSdk = ReturnType<typeof useSdk>;
+type Sdk = Pick<BrowserSdk, "projects" | "files" | "skills" | "system"> & {
+  environments: Pick<BrowserSdk["environments"], "get">;
+};
 export type Checkout = {
   projectId:string; environmentId:string|null; hostId:string; root:string; branch:string|null;
 };
@@ -13,8 +16,8 @@ const digest = /^[a-f0-9]{64}$/;
 const normalize=(path:string)=>path.replaceAll("\\","/").replace(/\/+$/,"");
 const invalid=/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/;
 const systemFolders=new Set([".git",".svn","node_modules",".env",".ssh",".gnupg",".aws"]);
-function safe(path:string) {
-  return path.length<=1200 && relativeFile(path) && !invalid.test(path) &&
+export function safeProjectPath(path:string) {
+  return path.length<=1200 && relativeFile(path) && !invalid.test(path) && !/:|[. ](?:\/|$)/.test(path) &&
     !path.split("/").some(name=>systemFolders.has(name.toLowerCase()) || /^\.env\./i.test(name));
 }
 
@@ -38,7 +41,8 @@ export async function checkout(sdk:Sdk,projectId:string,environmentId:string|nul
   return {projectId,environmentId,hostId,root,branch};
 }
 
-async function recheck(sdk:Sdk,source:Checkout,signal?:AbortSignal){
+export async function recheckCheckout(sdk:Sdk,source:Checkout,signal?:AbortSignal){
+  signal?.throwIfAborted();
   const fresh=await checkout(sdk,source.projectId,source.environmentId,signal);
   if(fresh.root!==source.root || fresh.hostId!==source.hostId || fresh.branch!==source.branch)throw Error();
   signal?.throwIfAborted();
@@ -49,7 +53,7 @@ export function folderEntries(rows:PathRow[],folder:string,search=false) {
   const result=new Map<string,PathRow>();
   const prefix=folder?folder+"/":"";
   for(const {path,kind,folderPath} of rows) {
-    if(folderPath!=null || !safe(path) || !path.startsWith(prefix))continue;
+    if(folderPath!=null || !safeProjectPath(path) || !path.startsWith(prefix))continue;
     const rest=path.slice(prefix.length);
     if(!rest)continue;
     const name=search?rest:rest.split("/")[0]!;
@@ -61,12 +65,13 @@ export function folderEntries(rows:PathRow[],folder:string,search=false) {
 }
 
 export async function projectFiles(sdk:Sdk,source:Checkout,folder:string,query:string,signal:AbortSignal) {
-  if(folder && !safe(folder))throw Error();
+  if(folder && !safeProjectPath(folder))throw Error();
+  await recheckCheckout(sdk,source,signal);
   const {environmentId,hostId,projectId}=source;
   const term=((folder?folder+"/":"")+query).slice(0,256);
   const result=await sdk.projects.paths({projectId,...(environmentId?{environmentId}:{hostId}),signal,
     folders:"main",...(term?{query:term}:{}),includeFiles:true,includeDirectories:true,limit:500});
-  signal.throwIfAborted();
+  await recheckCheckout(sdk,source,signal);
   return {rows:folderEntries(result.paths,folder,!!query),truncated:result.truncated};
 }
 
@@ -76,7 +81,7 @@ export function projectSkillPath(source:Checkout,item:ProjectSkill){
   if(item.pluginId!==null || !["bb-project","shared-project","provider-project"].includes(item.scope) ||
     !file.startsWith(root) || !file.endsWith("/SKILL.md"))return;
   const path=file.slice(root.length);
-  return safe(path)?path:undefined;
+  return safeProjectPath(path)?path:undefined;
 }
 
 function location(s:Checkout) {
@@ -103,11 +108,11 @@ async function skillIn(sdk:Sdk,source:Checkout,item:ProjectSkill,signal?:AbortSi
 }
 
 export function editableText(text:string) {
-  return !text.includes("\0") && new TextEncoder().encode(text).length<=maxContent;
+  return !/[\0\ud800-\udfff]/u.test(text) && new TextEncoder().encode(text).length<=maxContent;
 }
 
 export async function readProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,signal:AbortSignal):Promise<ProjectDoc>{
-  await recheck(sdk,s,signal);
+  await recheckCheckout(sdk,s,signal);
   let text:string,revision:string,editable=true;
   if("skill" in target){
     const item=await skillIn(sdk,s,target.skill,signal);
@@ -116,19 +121,20 @@ export async function readProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,si
   }else{
     const path=pathOf(s,target.file);
     const doc=await sdk.files.read({rootPath:s.root,path,hostId:s.hostId,signal});
-    if(doc.contentEncoding!=="utf8" || normalize(doc.path)!==normalize(path))throw Error();
+    if(doc.contentEncoding!=="utf8" || doc.path!==path ||
+      (doc.sizeBytes!==undefined && new TextEncoder().encode(doc.content).length!==doc.sizeBytes))throw Error();
     text=doc.content;revision=doc.sha256;
   }
   if(!digest.test(revision) || !editableText(text))throw Error();
-  await recheck(sdk,s,signal);
+  await recheckCheckout(sdk,s,signal);
   return {text,revision,editable};
 }
 
 // Writes are explicit, scoped to the same origin and revision as the open
 // document. No path from the tree, chat text or URL is writable.
-export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,doc:ProjectDoc,content:string){
+export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,doc:ProjectDoc,content:string,signal?:AbortSignal){
   if(!doc.editable || !digest.test(doc.revision) || !content.trim() || !editableText(content))throw Error();
-  await recheck(sdk,s);
+  await recheckCheckout(sdk,s,signal);
   let revision:string;
   if("skill" in target){
     const item=await skillIn(sdk,s,target.skill);
@@ -149,11 +155,11 @@ export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,do
 // Null is BB's create-only precondition. A failed read (including a missing
 // file, a decode error or an offline machine) never authorizes replacement.
 export async function createProjectGuide(
-  sdk: Sdk, source: Checkout, file: "AGENTS.md" | "README.md", content: string,
+  sdk: Sdk, source: Checkout, file: "AGENTS.md" | "README.md", content: string, signal?: AbortSignal,
 ): Promise<ProjectDoc> {
   if (!content.trim() || !editableText(content)) throw Error();
   const path = pathOf(source, file);
-  await recheck(sdk, source);
+  await recheckCheckout(sdk, source, signal);
   const result = await sdk.files.write({
     rootPath: source.root, path, hostId: source.hostId, content, contentEncoding: "utf8",
     expectedSha256: null, createParents: false,
