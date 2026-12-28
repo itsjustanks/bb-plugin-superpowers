@@ -40,6 +40,7 @@ import {
   buildChats,
   buildFolders,
   groupByProject,
+  projectPages,
   isQuiet,
   projectsByUse,
   type Chat,
@@ -374,19 +375,21 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const shownIds = new Set(shown.map((chat) => chat.thread.id));
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
-  const pageKey = subView ? "focus/" + subView : activeFolder;
+  const grouped = settings.projects === "headers" && !subView && !archiveMode && needle === "";
+  const pages = grouped ? projectPages(groupByProject(shown, projects), collapsed) : null;
+  const pageKey = subView ? "focus/" + subView : (grouped ? "grouped/" : "") + activeFolder;
   const listSize = subView === "needs" && !followUpsOpen ? activity.required
-    : subView ? activity[subView].length : shown.length;
+    : subView ? activity[subView].length : pages?.size ?? shown.length;
   const paging = usePaging(listSize,
     PAGE_SIZE, `${pageKey}\n${needle}`, scroller,
     touch && !needle && !archiveMode ? pageKey : null, status === "ready");
-  const visible = subView ? [] : shown.slice(0, paging.limit);
+  const page = pages?.page(paging.limit);
+  const visible = subView ? [] : page?.rows ?? shown.slice(0, paging.limit);
 
   const providerById = useMemo(
     () => new Map<string, ProviderSummary>(providers.map((provider) => [provider.id, provider])),
     [providers],
   );
-  const grouped = settings.projects === "headers" && !archiveMode && needle === "";
   const showProject = needle !== "" || !activeFolder.startsWith("project:") && !grouped;
   const showHost = (hosts?.length ?? 0) > 1;
   // Nesting changes the native tree. A presentation preference only changes
@@ -451,7 +454,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       } : null,
       now,
       provider: providerById.get(chat.thread.providerId) ?? null,
-      showProject,
+      showProject: showProject || (grouped && chat.thread.isPinned),
       showHost,
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
@@ -653,8 +656,8 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                       more={() => selectView("activity")} now={now} limit={paging.limit} />
                   ) : shown.length === 0 ? (
                     note(emptyText)
-                  ) : grouped ? (
-                    groupByProject(visible, projects).map((group) => (
+                  ) : page ? (
+                    page.groups.map((group) => (
                       <section key={group.key} className="mb-1">
                         <GroupHeader
                           group={group}

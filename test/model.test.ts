@@ -5,6 +5,7 @@ import {
   buildFolders,
   childTree,
   groupByProject,
+  projectPages,
   isQuiet,
   matchesQuery,
   matchesRule,
@@ -296,6 +297,24 @@ describe("groupByProject", () => {
       ["proj_a", ["a"]],
       ["", ["x"]],
     ]);
+  });
+});
+
+describe("project pages", () => {
+  it("loads an ordered prefix and leaves collapsed chats out of drag destinations", () => {
+    const rows = buildChats([
+      thread("one", { projectId:"proj_a", updatedAt:NOW }),
+      thread("two", { projectId:"proj_b", updatedAt:NOW-50 }),
+      thread("three", { projectId:"proj_a", updatedAt:NOW-100, isUnread:true }),
+    ],projects);
+    const groups = groupByProject(rows, projects);
+    const expanded = projectPages(groups, new Set());
+    expect(ids(expanded.page(2).rows)).toEqual(["one", "three"]);
+    expect(ids(expanded.page(3).rows)).toEqual(["one", "three", "two"]);
+    const collapsed = projectPages(groups, new Set(["proj_a"]));
+    expect(collapsed.size).toBe(2);
+    expect(collapsed.page(1).groups[0]?.chats).toHaveLength(2);
+    expect(ids(collapsed.page(2).rows)).toEqual(["two"]);
   });
 });
 

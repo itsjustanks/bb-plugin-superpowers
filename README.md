@@ -79,6 +79,8 @@ Open **Since your last visit** to see recent replies, supporting files and a sav
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
+**Start with your pins.** New installations group the remaining chats by project in **All** and inside each custom folder. Click a project heading to collapse it. In **Settings → Plugins → Superpowers → Projects**, choose **List headers** for this view, **Folders** for project tabs or **Off** for a flat list.
+
 **Give a project its own home.** Create a custom folder in **View options → Edit folders**. Drag a chat onto its name below the tabs, or open the folder and choose **Add chats**. The folder brings the chats, work counts and a short brief together. Sharing the brief is optional. [Choose which chats inherit it](docs/guide.md#folder-homes)
 
 **Group related chats.** In **All**, hover over an avatar to reveal its grip. On a phone, press and hold the avatar. Drag onto another chat and slide right to preview the tree. Select **Move chat** to confirm. Its children follow it, and each chat keeps its workspace. BB can notify the new parent and start a turn.

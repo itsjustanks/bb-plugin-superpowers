@@ -39,6 +39,21 @@ async function setup(touch = true, errors = false) {
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 describe("Focused sidebar", () => {
+  it.each([false, true])("starts with pins and collapsible projects, leaving Needs you independent (phone %s)", async touch => {
+    await setup(touch);
+    const pins = button("Collapse Pinned");
+    const project = button("Collapse Northstar");
+    expect(pins.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(project);
+    expect(screen.queryByRole("link", {name:/Refund email/})).toBeNull();
+    expect(screen.getByRole("link", {name:/Checkout review/})).toBeTruthy();
+    fireEvent.click(pins);
+    fireEvent.click(button("Needs you 1"));
+    expect(screen.getByRole("link", {name:/Receipt copy/})).toBeTruthy();
+    fireEvent.click(button("All"));
+    fireEvent.click(button("Expand Northstar"));
+    expect(screen.getByRole("link", {name:/Refund email/})).toBeTruthy();
+  });
   it.each([false, true])("counts only exact requests, retains parent rows and opens the real child (phone %s)", async touch => {
     const { list, onNavigate } = await setup(touch);
     expect(document.querySelector(".sp-busy-count")).toBeNull();

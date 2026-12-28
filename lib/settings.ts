@@ -101,9 +101,9 @@ export const SETTINGS = {
     type: "select",
     label: "Projects",
     description:
-      "Folders: a folder per project. List headers: the list grouped under project headings. Off: one list. Kept in step with the Projects folder in the folder editor.",
+      "List headers groups chats by project inside All and custom folders. Folders gives each project a tab or rail icon. Off keeps one continuous list.",
     options: [...PROJECT_OPTIONS] as string[],
-    default: "Folders",
+    default: "List headers",
   },
   folderLayout: {
     type: "select",
@@ -245,7 +245,7 @@ export function parseSettings(values: Readonly<Record<string, unknown>> | undefi
       source.projects,
       // "Folder tabs" is the 0.1 label of "Folders".
       { Folders: "tabs", "Folder tabs": "tabs", "List headers": "headers", Off: "off" },
-      "tabs",
+      "headers",
     ),
     folderLayout: pick<FolderLayout>(
       source.folderLayout,

@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.25** · [Drag to nest chats](#folders-and-pins) · [Storage and handoffs](#storage-and-handoffs) · [Mobile catch-up](#work-so-far) · [Bot preferences](#short-answers-and-visual-evidence)
+- **New in 0.26** · [Folder homes and briefs](#folder-homes) · [Project groups and pins](#folders-and-pins) · [Work so far](#work-so-far)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
@@ -181,7 +181,7 @@ Open **Folder brief** and write up to 400 characters. For example, “This relea
 
 ### Folders and pins
 
-Use the gear beside the folders to edit the list. In plugin settings, **Projects** can give each project a folder, show project headings or leave one continuous list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
+Use the gear beside the folders to edit the list. New installations use **Projects → List headers**. In **All** and custom folders, pinned chats come first. Click a heading to collapse its chats. Search spans projects, and **Needs you** and **Activity** keep their own order. Choose **Folders** for a separate tab or rail icon per project, or **Off** for a flat list. An explicit preference survives an upgrade. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
 
 Start in **All** with search closed. Hover a chat to reveal the grip in place of the avatar. On a phone, hold the avatar briefly before dragging. You can still scroll normally from the title.
 

@@ -143,7 +143,7 @@ describe("chat list", () => {
   });
 
   it("searches outside the selected project, shows the project, and restores the folder on clear", async () => {
-    const { view } = await render({ language: "English" });
+    const { view } = await render({ language: "English", projects: "Folders" });
     const rowIds = () => [...view.container.querySelectorAll("li[data-chat-row]")].map((el) => el.getAttribute("data-chat-row"));
     fireEvent.click(screen.getByRole("button", { name: /^Alpha/ }));
     expect(rowIds()).toEqual(["thr_wait"]);
@@ -155,7 +155,7 @@ describe("chat list", () => {
   });
 
   it("uses the current folder only to break relevance ties", async () => {
-    const { view } = await render({ language: "English" }, undefined, {
+    const { view } = await render({ language: "English", projects: "Folders" }, undefined, {
       threads: [
         thread("outside_exact", { title: "Widget", projectId: "proj_b", updatedAt: NOW }),
         thread("inside_prefix", { title: "Widget notes", updatedAt: NOW - 1_000 }),
@@ -170,7 +170,7 @@ describe("chat list", () => {
   });
 
   it("finds message matches from other folders", async () => {
-    const { view } = await render({ language: "English" }, undefined, {
+    const { view } = await render({ language: "English", projects: "Folders" }, undefined, {
       search: async () => ({ active: { total: 1, results: [{ thread: { id: "thr_calm" }, matches: [{ sourceKind: "user_message", text: "remote phrase", highlightRanges: [], sourceSeq: 1 }] }] }, archived: { total: 0, results: [] } }),
     });
     fireEvent.click(screen.getByRole("button", { name: /^Alpha/ }));
@@ -294,7 +294,7 @@ describe("chat list", () => {
   });
 
   it("starts a new chat in the open project's folder", async () => {
-    const { view, onNavigate } = await render({ language: "English" });
+    const { view, onNavigate } = await render({ language: "English", projects: "Folders" });
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     fireEvent.click(screen.getByRole("button", { name: /^Beta/ }));
     fireEvent.click(screen.getByRole("button", { name: "New chat in Beta" }));

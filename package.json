@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.25.0",
-  "description": "Drag related chats together, see who needs a reply and find saved work across projects in BB.",
+  "version": "0.26.0",
+  "description": "Group BB chats by project, share a brief with a folder, see who needs a reply and find saved work across chats.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Drag related chats together, see who needs a reply and find saved work across projects in BB.",
+    "description": "Group BB chats by project, share a brief with a folder, see who needs a reply and find saved work across chats.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {

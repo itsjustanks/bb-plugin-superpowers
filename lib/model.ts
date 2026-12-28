@@ -477,6 +477,33 @@ export function groupByProject(rows: readonly Chat[], projects: readonly PluginS
 }
 
 /**
+ * Form complete groups before paging. Growing the page then appends rows
+ * instead of inserting older chats above the reader. A collapsed project
+ * costs one heading, retains its full status and has no drag destinations.
+ */
+export function projectPages(groups: readonly ProjectGroup[], collapsed: ReadonlySet<string>) {
+  const size = groups.reduce((total, group) => total + (collapsed.has(group.key) ? 1 : group.chats.length), 0);
+  function page(limit: number) {
+    const shown: ProjectGroup[] = [];
+    const rows: Chat[] = [];
+    for (const group of groups) {
+      if (limit <= 0) break;
+      if (collapsed.has(group.key)) {
+        shown.push(group);
+        limit--;
+        continue;
+      }
+      const chats = group.chats.slice(0, limit);
+      shown.push({ ...group, chats });
+      rows.push(...chats);
+      limit -= chats.length;
+    }
+    return { groups: shown, rows };
+  }
+  return { size, page };
+}
+
+/**
  * Neighbours in the global pinned order after moving `dragged` before or after
  * `target` — what `threads.reorderPinned` expects. The order is shared by all
  * folders, so neighbours come from it rather than from the visible list.

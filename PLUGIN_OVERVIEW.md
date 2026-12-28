@@ -10,6 +10,8 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 
 ## Keep work organised
 
+Pinned chats come first. On new installs, the rest sit under collapsible project headings. You can change this in **Projects**.
+
 Put related chats in a custom folder. Drag them onto its shortcut or open **Add chats** to select several. The folder home shows what needs attention and what’s running. Keep a short project brief there and choose which chats receive it when their next session starts. Each chat keeps its own history.
 
 Drag a pin into place while the rest stay alphabetical. To nest a chat, drag its avatar right over a parent and review the new tree. On phones, hold the avatar first. Expand a parent and drag a child to **Move to top level** to give it its own row.

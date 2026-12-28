@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+
+- Keep pins at the top and collapse chats by project in **All** and custom folders. New installs start with **Projects → List headers**. Saved choices still apply. Loading more chats extends the list without reshuffling earlier groups.
+- Open a custom folder from the sidebar to see its chats, decisions and work in progress. Drop chats onto a folder or choose **Add chats** to file several together. Their workspaces and parent chats stay put.
+- Save a short **Folder brief**. It stays private until you choose to share it with individual members or explicitly selected projects. Eligible chats receive the brief when BB builds their next provider session.
+- **Needs you** counts decisions and errors. Drafts and suggested replies appear under **Optional follow-ups**.
+- Subthread drag handles appear on hover or keyboard focus. On touchscreens, hold the avatar to drag. Desktop **Work so far** uses smaller text.
+
 ## 0.25.0
 
 - Drag a chat’s avatar over a new parent and move right. A preview shows the new tree before **Move chat** applies it. Use a long press on phones or Space and the arrow keys on a keyboard. Vertical drags between pins still reorder.

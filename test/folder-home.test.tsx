@@ -61,6 +61,17 @@ async function setup({phone=false, shared=false, conflict=false, hasProject=fals
 }
 
 describe("Folder home", () => {
+  it("groups inside a custom folder without including other chats", async () => {
+    const {open}=await setup({hasProject:true});
+    await open();
+    const group=screen.getByRole("button",{name:"Collapse Studio"});
+    expect(screen.queryByRole("button",{name:"Collapse Design"})).toBeNull();
+    fireEvent.click(group);
+    expect(document.querySelector('[data-chat-row="thr_intro"]')).toBeNull();
+    expect(screen.getByRole("region",{name:"Launch folder home"})).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:"Expand Studio"}));
+    expect(document.querySelector('[data-chat-row="thr_clip"]')).toBeTruthy();
+  });
   it.each([false,true])("keeps custom folders visible, with no brief reads until opening (phone %s)",async phone=>{
     const {nav,open,actions}=await setup({phone});
     expect(within(nav).queryByText("Hidden")).toBeNull();

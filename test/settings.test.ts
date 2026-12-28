@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSettings } from "../lib/settings";
+import { parseSettings, SETTINGS } from "../lib/settings";
 
 describe("parseSettings", () => {
+  it("starts grouped by project and keeps the user’s explicit folder or flat list choice", () => {
+    expect(SETTINGS.projects.default).toBe("List headers");
+    expect(parseSettings({}).projects).toBe("headers");
+    expect(parseSettings({projects:"Folders"}).projects).toBe("tabs");
+    expect(parseSettings({projects:"Off"}).projects).toBe("off");
+  });
   it("maps stored option labels to ids and defends against junk", () => {
     expect(parseSettings({expandChildren:false}).expandChildren).toBe(false);
     expect(parseSettings(undefined)).toEqual({
       assistantThreadId: "",
       groupProviderSwitches: true,
       language: "auto",
-      projects: "tabs",
+      projects: "headers",
       folderLayout: "tabs",
       phoneFolderLayout: "tabs",
       folderNames: true,
