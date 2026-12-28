@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import {
-  checkout, editableText, folderEntries, maxContent, projectFiles, projectSkillPath, projectSkills,
+  checkout, createProjectGuide, editableText, folderEntries, maxContent, projectFiles, projectSkillPath, projectSkills,
   readProjectDoc, saveProjectDoc, type Checkout, type ProjectSkill, type DocumentTarget,
 } from "../lib/project-context";
 
@@ -97,6 +97,33 @@ it("allows a revision-checked guide save in this checkout only",async()=>{
   write.mockResolvedValueOnce({outcome:"conflict",sha256:next});
   await expect(saveProjectDoc(sdk,source,file,current,"Local change")).rejects.toThrow();
   expect(write).toHaveBeenCalledTimes(2);
+});
+
+it.each(["AGENTS.md","README.md"] as const)("creates %s only when absent, with no replacement retry on conflict",async name=>{
+  const {sdk,write,read}=setup();
+  const content="Record the shelf number.";
+  const request={rootPath:root,path:root+"/"+name,hostId,content,contentEncoding:"utf8",
+    expectedSha256:null,createParents:false};
+  expect(await createProjectGuide(sdk,source,name,content)).toEqual({text:content,revision:next,editable:true});
+  expect(write).toHaveBeenCalledExactlyOnceWith(request);
+  write.mockClear().mockResolvedValueOnce({outcome:"conflict",sha256:revision});
+  await expect(createProjectGuide(sdk,source,name,content)).rejects.toThrow();
+  expect(write).toHaveBeenCalledExactlyOnceWith(request);
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("does not create a guide if the selected checkout or default source changed",async()=>{
+  const {sdk,env,project,write}=setup();
+  const selected=await checkout(sdk,projectId,environmentId);
+  const initial={...env};
+  for(const change of [{path:"/workspace/other"},{branchName:"other"},{hostId:"host_two"},{projectId:"proj_elsewhere"}]){
+    Object.assign(env,initial,change);
+    await expect(createProjectGuide(sdk,selected,"AGENTS.md","Guide")).rejects.toThrow();
+  }
+  const fallback=await checkout(sdk,projectId,null);
+  project.sources[0]!.path="/workspace/replacement";
+  await expect(createProjectGuide(sdk,fallback,"README.md","Guide")).rejects.toThrow();
+  expect(write).not.toHaveBeenCalled();
 });
 
 it("rejects arbitrary targets, non-text data and edits that cross a branch switch",async()=>{
