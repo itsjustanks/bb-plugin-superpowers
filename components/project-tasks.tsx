@@ -85,6 +85,8 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
     return ()=>ctl.abort();
   },[query,projectId,active]);
 
+  const single=state?.boards.length===1;
+  const heading=single?state.boards[0]!.name || "Linked board":state?.boards.length?"Linked boards":"Tasks";
   const tasks=state?.rows.filter(t=>filter==="all" || openStatus(t.status))??[];
   if(saved && state?.boards.some(b=>b.id===saved.board) && !state.rows.some(t=>t.id===saved.id))tasks.unshift(saved);
   function item(task:Entry){
@@ -101,7 +103,7 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
         </button>}</li>;
   }
   return <section className="sp-pr-block sp-task-pane" aria-label="Project tasks">
-    {!writing && <div className="sp-pr-title"><h3>{more?"Open tasks":"Linked boards"}</h3>
+    {!writing && <div className="sp-pr-title sp-task-heading"><h3>{more?"Open tasks":heading}</h3>
       {more ? <button className="sp-pr-link" type="button" onClick={more}>All tasks <Icon name="ArrowRight"/></button> :
         <div className="sp-pr-actions">
           <select aria-label="Task filter" value={filter} onChange={e=>select(e.target.value)}>
@@ -139,7 +141,8 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
       <small>Open a task in BB Tasks to change its status.</small>
     </div>}
     {state && state.boards.length>0 && !writing && !boardView && !tasks.length && <p>{state.next ? "No matching tasks in these results yet." :
-      filter==="open" ? "No open tasks on the linked boards." : "No tasks on the linked boards yet."}</p>}
+      filter==="open" ? (single?"No open tasks on this board.":"No open tasks on the linked boards.") :
+      single?"No tasks on this board yet.":"No tasks on the linked boards yet."}</p>}
     {boardView && state?.boards.length?<div className="sp-task-board" hidden={!!writing}>
       {taskStatus.options.filter(status=>filter==="all" || openStatus(status)).map(status=>{
         const rows=tasks.filter(t=>t.status===status);

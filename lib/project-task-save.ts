@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { experimental_PluginRpcCallError, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { nativeTask, publicTask, shortLabel, taskCall } from "./linked-tasks";
 import type { WorkRequest } from "./project-work";
@@ -10,9 +10,19 @@ const board = z.object({
   prefix:z.string().optional(),
 });
 const inventory = z.object({projects:z.array(board)});
-const provisioned = z.object({project:board.extend({name:z.string(),prefix:z.string()})});
+const provisioned = z.union([
+  z.object({ok:z.literal(false),project:z.never().optional()}),
+  z.object({ok:z.literal(true).optional(),project:board.extend({name:z.string(),prefix:z.string()})}),
+]);
+// Only explicit refusals and pre-dispatch RPC failures prove that no write
+// happened. A handler crash, malformed output or transport failure cannot.
+function declined(error:unknown){
+  return error instanceof experimental_PluginRpcCallError &&
+    ["invalid_input","invalid_json","unknown_method","plugin_not_found","plugin_not_running",
+      "invalid_caller","forbidden_origin","unsupported_media_type","invalid","conflict","forbidden","not_found"].includes(error.code);
+}
 const created = z.discriminatedUnion("ok",[
-  z.object({ok:z.literal(false)}), z.object({ok:z.literal(true),task:nativeTask}),
+  z.object({ok:z.literal(false),task:z.never().optional()}), z.object({ok:z.literal(true),task:nativeTask}),
 ]);
 const digest = (parts:string[])=>createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 
@@ -74,19 +84,29 @@ export async function saveProjectTask(bb:BbPluginApi,input:Create,signal:AbortSi
       if(!target){
         const name=project.kind==="personal"?"Personal":shortLabel(project.name)||"Tasks";
         const prefix=prefixFor(name,projectId,current.projects);
-        if(!prefix)return 409;
+        if(!prefix)return 406;
         signal.throwIfAborted();
         sent=true;
-        const {project:result}=await taskCall(sdk,"createProject",{
+        const receipt=await taskCall(sdk,"createProject",{
           name,prefix,color:"blue",linkedBbProjectId:projectId,
         },provisioned);
+        if(receipt.ok===false){
+          pending.reject();
+          return 406;
+        }
+        const result=receipt.project;
         if(result.linkedBbProjectId!==projectId || result.name!==name || result.prefix!==prefix ||
           current.projects.some(p=>p.id===result.id))return 424;
         target=result.id;
         provision=pending;
         expectedPrefix=prefix;
       }
-    } catch {return sent?424:409;}
+    } catch(error){
+      if(!sent)return 409;
+      if(!declined(error))return 424;
+      pending.reject();
+      return 406;
+    }
     finally {if(!sent)pending.reject();}
   }
   const boardId=target;
@@ -103,7 +123,11 @@ export async function saveProjectTask(bb:BbPluginApi,input:Create,signal:AbortSi
   signal.throwIfAborted();
   const pending=claim(bb,["task",projectId,boardId,title,description,priority]);
   if(!pending)return 412;
-  const result=await taskCall(sdk,"createTask",{projectId:boardId,title,description,priority,status:"todo"},created);
+  const result=await taskCall(sdk,"createTask",{projectId:boardId,title,description,priority,status:"todo"},created)
+    .catch(error=>{
+      if(!declined(error))throw error;
+      return {ok:false as const};
+    });
   if(!result.ok){
     pending.reject();
     return 422;

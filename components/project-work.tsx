@@ -57,10 +57,11 @@ export function TaskForm({workspace,projectId,boards,close,created,active=true,r
   const [failed,fail]=useState("");
   const [uncertain,block]=useState(false);
   const [changed,conflict]=useState(false);
+  const [needsLink,requireLink]=useState(false);
   const mounted=useMounted();
   const latest=useCurrent({active,created,projectId});
   const board=boards?.length===1?boards[0]!.id:boards?.length?choice:"";
-  const valid=title.trim() && boards && (!boards.length || boards.filter(b=>b.id===board).length===1);
+  const valid=title.trim() && boards && (!boards.length?!needsLink:boards.filter(b=>b.id===board).length===1);
   async function save() {
     if(!latest.current.active || latest.current.projectId!==projectId || lock.current || uncertain || changed || !valid)return;
     lock.current=true;wait(true);fail("");
@@ -71,14 +72,16 @@ export function TaskForm({workspace,projectId,boards,close,created,active=true,r
     } catch(error) {
       const status=error instanceof Error?error.message:"";
       const message=status==="409"?"Couldn’t verify the destination or another save is in progress. Refresh before saving.":
+        status==="406"?"BB Tasks declined board creation. Refresh to try again or link a board manually in BB Tasks.":
         status==="412"?"This task was already submitted. Check BB Tasks before creating another task.":
-        status==="424"?"Couldn’t confirm the linked board. No task was sent. Check BB Tasks before continuing.":
+        status==="424"?"Board creation is unconfirmed. No task was sent. Check BB Tasks and manually link a board if needed, then refresh.":
         status==="422" && !board?"The board is linked, but BB Tasks couldn’t accept the task. Check the fields and board before retrying.":
         status==="400" || status==="422"?"BB Tasks couldn’t accept these details. Check the fields and try again.":
         "Couldn’t confirm the save. Check BB Tasks before creating another task.";
       if(mounted.current && latest.current.projectId===projectId){
-        if(status==="409" || (status==="422" && !board && refresh))conflict(true);
+        if(["406","409","424"].includes(status) || (status==="422" && !board && refresh))conflict(true);
         else if(status!=="400" && status!=="422")block(true);
+        if(status==="424")requireLink(true);
         fail(message);
         wait(false);
       }
@@ -96,7 +99,10 @@ export function TaskForm({workspace,projectId,boards,close,created,active=true,r
   }
   return <form className="sp-work-form" aria-label="New task"
     onSubmit={e=>{e.preventDefault();void save();}}>
-    <h3>New task</h3>
+    <header className="sp-task-form-heading">
+      <h3>New task</h3>
+      {boards?.length===1 && <small>{boards[0]!.name}</small>}
+    </header>
     <label>Task title<input autoFocus={active} required disabled={busy} value={title}
       maxLength={240} onChange={e=>name(e.target.value)} placeholder="What needs doing?"/></label>
     <label>Description<textarea rows={4} value={description} maxLength={6000} disabled={busy}
@@ -104,18 +110,19 @@ export function TaskForm({workspace,projectId,boards,close,created,active=true,r
     <label>Priority<select value={priority} disabled={busy} onChange={e=>prioritize(e.target.value as typeof priority)}>
       {["none","low","medium","high","urgent"].map(p=><option key={p} value={p}>{p==="none"?"No priority":p[0]!.toUpperCase()+p.slice(1)}</option>)}
     </select></label>
-    {boards && (!boards.length?
+    {boards && (!boards.length?needsLink?
+      <p>Link a board to this project in BB Tasks, then refresh to keep this draft.</p>:
       <p>Saving creates a linked BB Tasks board for {workspace.name} or uses one linked in the meantime.</p>:
       boards.length>1?<label>Board<select required value={choice} onChange={e=>select(e.target.value)} disabled={busy}>
         <option value="">Choose a board</option>
         {boards.map(b=><option key={b.id} value={b.id}>{b.name}{boards.some(other=>other!==b && other.name===b.name)?" · "+b.id:""}</option>)}
-      </select></label>:<small>Board · {boards[0]!.name}</small>)}
+      </select></label>:null)}
     <small>Saves to To do. No agent starts.</small>
     {failed && <p role="alert">{failed}</p>}
-    {changed && refresh && <button type="button" className="sp-pr-link" disabled={!active} onClick={()=>{
+    {(changed || (needsLink && boards?.length===0)) && refresh && <button type="button" className="sp-pr-link" disabled={!active} onClick={()=>{
       conflict(false);fail("");select("");refresh();
     }}>Refresh boards</button>}
-    {uncertain && <TaskLink>Open BB Tasks</TaskLink>}
+    {(uncertain || changed || (needsLink && !boards?.length)) && <TaskLink>Open BB Tasks</TaskLink>}
     <div className="sp-pr-actions"><button type="button" onClick={close} disabled={busy}>{uncertain?"Close":"Cancel"}</button>
       <button type="submit" disabled={!active || busy || !valid || changed || uncertain} className="sp-pr-primary">{busy?"Saving…":"Save task"}</button></div>
   </form>;
@@ -183,7 +190,7 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
       const receipt=await requestProjectWork({action:"launch",projectId,board,parentId,taskId,token:review.token,
         workspace:separate?"worktree":"reuse",selection:session});
       if(mounted.current)finish(receipt);
-      if(!mounted.current || !visible.current)toast.success(receipt.linked?"Subthread started and linked":"Subthread started. Check the task link.",{
+      if(!mounted.current || !visible.current)toast.success(receipt.pending?"Subthread queued in BB":receipt.linked?"Subthread started and linked":"Subthread started. Check the task link.",{
         action:{label:"Open",onClick:()=>nav.toThread(receipt.childId)}});
     }catch(e){
       const message=e instanceof Error && e.message==="422" ?
@@ -196,11 +203,12 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
     }finally {if(mounted.current)wait(false);}
   }
   return <section className="sp-work-form" aria-label="Review subthread">
-    <div className="sp-pr-title"><h3 ref={heading} tabIndex={-1}>{result?"Subthread started":"Review subthread"}</h3>
+    <div className="sp-pr-title"><h3 ref={heading} tabIndex={-1}>{result?.pending?"Subthread queued":result?"Subthread started":"Review subthread"}</h3>
       <button type="button" className="sp-pr-link" disabled={busy} onClick={close}>{result||error||existing?"Close":"Cancel"}</button></div>
     <TaskLink task={review?.task??task}>{(review?.task??task).key} · {(review?.task??task).title}</TaskLink>
     {result ? <>
-      <p role="status">{result.linked?"Linked in BB Tasks. The child reports back to the parent.":
+      <p role="status">{result.pending?"Open this subthread to check progress and link it in BB Tasks. Don’t start another worker.":
+        result.linked?"Linked in BB Tasks. The child reports back to the parent.":
         "The child started, but its link is unconfirmed. Open the child and check BB Tasks. Don’t start it again."}</p>
       <div className="sp-pr-actions"><button className="sp-pr-primary" type="button" onClick={()=>nav.toThread(result.childId)}>
         Open subthread <Icon name="ArrowUpRight"/></button></div>
@@ -219,18 +227,20 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
           }}>Review subthread again</button>
         </>:existing?
         <>
-          <p role="status">{existing.existing?"A subthread already exists for this task. Check its link in BB Tasks.":
+          <p role="status">{existing.failed?"BB reports that the previous subthread failed before starting work.":
+            existing.existing?"A subthread already exists for this task. Check its link in BB Tasks.":
             "A previous launch or task link needs checking. Review BB Tasks and the parent’s subthreads."}</p>
           {existing.existing && <button type="button" className="sp-pr-link" onClick={()=>nav.toThread(existing.existing!)}>
             Open existing subthread <Icon name="ArrowUpRight"/>
           </button>}
           {releaseToken && !error && <>
+            {existing.failed?<p>Check the failed subthread and its queue before releasing. Don’t retry it if you start a replacement.</p>:
             <p>The previous launch has no confirmed worker. A worker may still appear after a lost reply.
               Check BB Tasks and this parent’s subthreads, including pending and archived chats.
-              If you find a worker for this task, keep the claim and review that worker.</p>
+              If you find a worker for this task, keep the claim and review that worker.</p>}
             <label><span><input type="checkbox" checked={confirmed===releaseToken} disabled={busy || !active}
               onChange={event=>confirmRelease(event.target.checked?releaseToken:undefined)}/>{" "}
-              I checked and found no worker for this task.</span></label>
+              {existing.failed?"I checked that no work started or is queued.":"I checked and found no worker for this task."}</span></label>
             <button type="button" className="sp-pr-link" disabled={busy || !active || confirmed!==releaseToken}
               onClick={()=>void release()}>{busy?"Releasing…":"Release launch claim"}</button>
           </>}

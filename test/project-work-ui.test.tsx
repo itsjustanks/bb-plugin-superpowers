@@ -230,3 +230,42 @@ it("keeps an unsaved draft local and restores focus on cancel without provisioni
   await vi.waitFor(()=>expect(document.activeElement).toBe(opener));
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it("preserves a draft after a lost board receipt until a manual link is verified",async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(respond(emptyPage)).mockResolvedValueOnce({ok:false,status:424})
+    .mockResolvedValueOnce(respond(emptyPage)).mockResolvedValueOnce(respond(page));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectTasks},{...pane,startNew:true});
+  await screen.findByText(/Saving creates a linked/);
+  typeTitle();
+  fireEvent.click(saveButton());
+  expect((await screen.findByRole("alert")).textContent).toMatch(/manually link/);
+  fireEvent.click(screen.getByRole("button",{name:"Refresh boards"}));
+  const refresh=await screen.findByRole("button",{name:"Refresh boards"});
+  expect(saveButton().disabled).toBe(true);
+  fireEvent.click(refresh);
+  await screen.findByText("Planning");
+  expect(screen.getByDisplayValue(task.title)).toBeTruthy();
+  expect(saveButton().disabled).toBe(false);
+  expect(fetch.mock.calls.map(([,options])=>JSON.parse(options.body).action)).toEqual(["tasks","create","tasks","tasks"]);
+});
+
+it("names one linked board and keeps refresh beside the filter",async()=>{
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(respond({...page,rows:[]})));
+  renderSlot({component:ProjectTasks},pane);
+  expect(await screen.findByRole("heading",{name:"Planning"})).toBeTruthy();
+  expect(screen.getByText("No open tasks on this board.")).toBeTruthy();
+  expect(screen.getByLabelText("Task filter").parentElement).toBe(screen.getByRole("button",{name:"Refresh tasks"}).parentElement);
+});
+
+it("distinguishes an unstarted failure from an unknown worker before release",async()=>{
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(respond({...target,action:"review",existing:"thr_child",
+    releaseToken:"c".repeat(32),failed:true})));
+  renderSlot({component:TaskReview},props);
+  const button=await screen.findByRole<HTMLButtonElement>("button",{name:"Release launch claim"});
+  expect(button.disabled).toBe(true);
+  expect(screen.getByRole("button",{name:"Open existing subthread"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox",{name:/no work started or is queued/}));
+  expect(button.disabled).toBe(false);
+  expect(screen.queryByRole("button",{name:"Start subthread"})).toBeNull();
+});

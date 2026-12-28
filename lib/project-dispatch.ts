@@ -13,7 +13,7 @@ type Launch=Extract<WorkRequest,{action:"launch"|"subthread-launch"}>;
 type DirectWork=Extract<WorkRequest,{action:"subthread-review"|"subthread-launch"}>;
 type SubthreadGrant={projectId:string;parentId:string;environmentId:string|null;providerId:string;hash:string;expires:number};
 type TaskClaim={childId:string|null};
-type TaskAttempt={id:string;board:string;parentId:string;workerHash:string|null;state:"pending"|"unconfirmed"|"released"};
+type TaskAttempt={id:string;board:string;parentId:string;workerHash:string|null;state:"pending"|"unconfirmed"|"unstarted"|"released"};
 const repeatWindow=10*60_000;
 const details=nativeTask.extend({description:z.string(),updatedAt:z.string(),priority:z.string()});
 const lookup=z.object({task:details.nullable()});
@@ -23,6 +23,9 @@ const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const empty=(status:number)=>new Response(null,{status,headers});
 const send=(body:unknown)=>Response.json(workReply.parse(body),{headers});
 const fingerprint=(data:unknown)=>createHash("sha256").update(JSON.stringify(data)).digest("hex");
+// A registration can overlap an older one in the same BB process. Only a
+// previous process's pending attempt can enter owner review without a reply.
+const processStamp=fingerprint([process.pid,performance.timeOrigin]).slice(0,24)+":";
 const validKey=/^[A-Z][A-Z0-9]{0,9}-[1-9]\d*$/;
 
 async function linked(sdk:Sdk,projectId:string,board:string){
@@ -87,12 +90,13 @@ async function available(sdk:Sdk,input:Launch,
   if(options.modelLoadError || !provider?.available || !provider.capabilities.permissionModes.includes("accept-edits") ||
     (workspace==="worktree" && provider.placement==="server"))return false;
   const choice=options.models.find(m=>m.model===model || m.id===model);
-  return !!choice && (!reasoningLevel || choice.reasoningDiscovery==="unknown" ||
+  const supported=!!choice && (!reasoningLevel || choice.reasoningDiscovery==="unknown" ||
     choice.defaultReasoningEffort===reasoningLevel || choice.supportedReasoningEfforts.some(r=>r.reasoningEffort===reasoningLevel)) &&
     (!serviceTier || serviceTier==="default" || !!choice.supportedServiceTiers?.some(t=>t.id===serviceTier));
+  return supported && {server:provider.placement==="server"};
 }
 
-function spawnChild(sdk:Sdk,{projectId,parentId,workspace,selection}:Launch,
+async function spawnChild(sdk:Sdk,{projectId,parentId,workspace,selection}:Launch,
   {environmentId,base,host}:{environmentId:string|null;base:string|null;host?:string},prompt:string,title?:string){
   return sdk.threads.spawn({
     projectId,parentThreadId:parentId,parentNotifications:"auto",visibility:"visible",
@@ -110,6 +114,9 @@ function claimSubthread(bb:BbPluginApi,cmd:Extract<DirectWork,{action:"subthread
   const db=bb.storage.database();
   db.exec(`
     CREATE TABLE IF NOT EXISTS project_subthread_launches (intent TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS project_subthread_uncertain (
+      intent TEXT PRIMARY KEY, child_id TEXT NOT NULL
+    ) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS project_subthread_receipts (
       intent TEXT PRIMARY KEY, child_id TEXT NOT NULL, confirmed_at INTEGER NOT NULL
     ) WITHOUT ROWID;
@@ -124,7 +131,11 @@ function claimSubthread(bb:BbPluginApi,cmd:Extract<DirectWork,{action:"subthread
     db.prepare("DELETE FROM project_subthread_receipts WHERE confirmed_at <= ?").run(cutoff);
     return db.prepare("INSERT OR IGNORE INTO project_subthread_launches (intent) VALUES (?)").run(intent).changes===1;
   }).immediate();
-  if(claimed)return (childId:string)=>{
+  if(claimed)return (childId:string,confirmed:boolean)=>{
+    if(!confirmed){
+      db.prepare("INSERT INTO project_subthread_uncertain (intent, child_id) VALUES (?, ?)").run(intent,childId);
+      return;
+    }
     db.prepare("INSERT INTO project_subthread_receipts (intent, child_id, confirmed_at) VALUES (?, ?, ?)")
       .run(intent,childId,Date.now());
   };
@@ -151,65 +162,108 @@ function taskClaims(bb:BbPluginApi,{projectId,taskId}:Assignment){
   const setState=(id:string,from:TaskAttempt["state"],to:TaskAttempt["state"])=>db.prepare(
     "UPDATE project_task_attempts SET state=? WHERE project_id=? AND task_id=? AND id=? AND state=?",
   ).run(to,projectId,taskId,id,from).changes===1;
+  const get=()=>db.prepare("SELECT child_id as childId FROM project_task_launches WHERE project_id=? AND task_id=?")
+    .get(projectId,taskId) as TaskClaim|undefined;
+  const store=db.prepare(`INSERT OR REPLACE INTO project_task_attempts
+    (project_id,task_id,id,board,parent_id,worker_hash,state) VALUES (?,?,?,?,?,?,?)`);
+  const save=(row:TaskAttempt)=>store.run(projectId,taskId,row.id,row.board,row.parentId,row.workerHash,row.state);
   return {
-    attempt,
-    get:()=>db.prepare("SELECT child_id as childId FROM project_task_launches WHERE project_id=? AND task_id=?")
-      .get(projectId,taskId) as TaskClaim|undefined,
+    attempt,get,
     claim:(next:TaskAttempt,previous?:TaskAttempt)=>db.transaction(()=>{
-      if(attempt()?.id!==previous?.id ||
-        !db.prepare("INSERT OR IGNORE INTO project_task_launches (project_id,task_id) VALUES (?,?)")
-          .run(projectId,taskId).changes)return false;
-      db.prepare(`INSERT OR REPLACE INTO project_task_attempts
-        (project_id,task_id,id,board,parent_id,worker_hash,state) VALUES (?,?,?,?,?,?,?)`)
-        .run(projectId,taskId,next.id,next.board,next.parentId,next.workerHash,next.state);
+      const prior=attempt();
+      if(prior?.id!==previous?.id || (prior && prior.state!=="released"))return false;
+      if(prior)db.prepare("DELETE FROM project_task_launches WHERE project_id=? AND task_id=?").run(projectId,taskId);
+      if(!db.prepare("INSERT OR IGNORE INTO project_task_launches (project_id,task_id) VALUES (?,?)")
+        .run(projectId,taskId).changes)return false;
+      save(next);
       return true;
     }).immediate(),
-    mark:(childId:string)=>db.prepare("UPDATE project_task_launches SET child_id=? WHERE project_id=? AND task_id=?")
-      .run(childId,projectId,taskId),
+    // A syntactically valid ID is a duplicate guard, never proof of ownership.
+    // Verify the live child before exposing it or attaching anything.
+    settle:(id:string,childId?:string,proof?:string)=>db.transaction(()=>{
+      if(!setState(id,"pending",proof?"unstarted":"unconfirmed"))return false;
+      const baseline=attempt()?.workerHash;
+      if(proof && baseline)db.prepare("UPDATE project_task_attempts SET worker_hash=? WHERE project_id=? AND task_id=?")
+        .run(fingerprint([baseline,proof]),projectId,taskId);
+      if(childId)db.prepare("UPDATE project_task_launches SET child_id=? WHERE project_id=? AND task_id=?")
+        .run(childId,projectId,taskId);
+      return true;
+    }).immediate(),
     verified:(childId:string)=>db.transaction(()=>{
       if(db.prepare("DELETE FROM project_task_launches WHERE project_id=? AND task_id=? AND child_id=?")
         .run(projectId,taskId,childId).changes)removeAttempt();
     }).immediate(),
-    unconfirmed:(id:string)=>setState(id,"pending","unconfirmed"),
-    release:(id:string)=>db.transaction(()=>{
-      const row=attempt();
-      return row?.id===id && row.state==="unconfirmed" && removeUnknown() && setState(id,"unconfirmed","released");
+    release:(id:string,expected:string|null)=>db.transaction(()=>{
+      // Keep the failed worker's ID until replacement so every subsequent
+      // review and launch can prove it still has no work.
+      if(get()?.childId!==expected || attempt()?.id!==id)return false;
+      if(!setState(id,expected===null?"unconfirmed":"unstarted","released"))return false;
+      if(expected===null)removeUnknown();
+      return true;
     }).immediate(),
-    releaseUnstarted:(id:string,retry:boolean)=>db.transaction(()=>{
+    releaseUnstarted:(id:string,prior?:TaskAttempt,failed?:string|null)=>db.transaction(()=>{
       if(attempt()?.id!==id || !removeUnknown())return;
-      if(retry)setState(id,"pending","released");
+      if(prior)save(prior);
       else removeAttempt();
+      if(failed)db.prepare("INSERT INTO project_task_launches (project_id,task_id,child_id) VALUES (?,?,?)")
+        .run(projectId,taskId,failed);
     }).immediate(),
   };
 }
 
-async function workerSnapshot(sdk:Sdk,{projectId,parentId}:Assignment,signal:AbortSignal) {
+type Worker=Awaited<ReturnType<Sdk["threads"]["list"]>>[number];
+async function workerSnapshot(sdk:Sdk,{projectId,parentId}:Assignment,signal:AbortSignal,failedId?:string|null) {
   const limit=150;
-  const query={projectId,limit,includeHidden:true,signal};
-  const live=await sdk.threads.list({...query,archived:false});
-  const archived=await sdk.threads.list({...query,archived:true});
-  const all=[...live,...archived];
-  if(live.length>=limit || archived.length>=limit || new Set(all.map(row=>row.id)).size!==all.length ||
-    all.some(row=>row.projectId!==projectId || !workThreadId.safeParse(row.id).success))return;
-  const relevant=all.filter(row=>row.parentThreadId===parentId || row.lifecycleOwnerThreadId===parentId ||
-    row.originPluginId==="superpowers");
+  const seen=new Set<string>();
+  const relevant:Worker[]=[];
+  for(const archived of [false,true]){
+    // Offset is the native threads.list cursor. Require a short terminal page
+    // in both inventories. Repeated pages or inconsistent rows fail closed.
+    for(let offset=0;;offset+=limit){
+      if(offset>=limit*10)return;
+      signal.throwIfAborted();
+      const rows=await sdk.threads.list({projectId,archived,limit,offset,includeHidden:true,signal});
+      if(rows.length>limit)return;
+      for(const row of rows){
+        if(row.projectId!==projectId || row.deletedAt!=null || (row.archivedAt!=null)!==archived ||
+          !workThreadId.safeParse(row.id).success || seen.has(row.id))return;
+        seen.add(row.id);
+        if(row.parentThreadId===parentId || row.lifecycleOwnerThreadId===parentId ||
+          row.originPluginId==="superpowers")relevant.push(row);
+      }
+      if(rows.length<limit)break;
+    }
+  }
+  const hash=(rows:Worker[])=>fingerprint(rows.map(row=>[row.id,row.parentThreadId,row.lifecycleOwnerThreadId,row.archivedAt]).sort());
+  const failed=relevant.find(row=>row.id===failedId);
+  if(failedId && (!failed || failed.status!=="error" || failed.runtime.displayStatus!=="error" ||
+    failed.originPluginId!=="superpowers" || failed.visibility!=="visible" || failed.archivedAt!=null ||
+    failed.parentThreadId!==parentId || failed.lifecycleOwnerThreadId!=null))return;
+  const fullHash=hash(relevant);
   return {
-    hash:fingerprint(relevant.map(row=>[row.id,row.parentThreadId,row.lifecycleOwnerThreadId,row.archivedAt]).sort()),
-    idle:relevant.every(row=>row.archivedAt!=null ||
-      (["idle","error"].includes(row.status) && ["idle","error"].includes(row.runtime.displayStatus) &&
-        row.queuedWork==="none" && !row.hasPendingInteraction && Object.values(row.activity).every(count=>count===0))),
+    fullHash,hash:failed?hash(relevant.filter(row=>row!==failed)):fullHash,
+    idle:relevant.every(row=>["idle","error"].includes(row.status) && ["idle","error"].includes(row.runtime.displayStatus) &&
+      row.environmentStatus!=="creating" && row.environmentStatus!=="provisioning" &&
+      row.queuedWork==="none" && row.hasPendingInteraction===false && Object.values(row.activity).every(count=>count===0)),
   };
 }
 
-async function recoveryReady(sdk:Sdk,input:Assignment,attempt:TaskAttempt,signal:AbortSignal) {
+async function recoveryReady(sdk:Sdk,input:Assignment,attempt:TaskAttempt,signal:AbortSignal,failedId?:string|null) {
   if(!attempt.workerHash || attempt.parentId!==input.parentId || attempt.board!==input.board)return false;
   const parent=await sdk.threads.get({threadId:input.parentId,signal});
   if(parent.id!==input.parentId || parent.projectId!==input.projectId || parent.visibility!=="visible" ||
     parent.deletedAt!=null || parent.archivedAt!=null || parent.parentThreadId!=null ||
     parent.lifecycleOwnerThreadId!=null || parent.canSpawnChild!==true)return false;
-  const snapshot=await workerSnapshot(sdk,input,signal);
-  return !!snapshot && snapshot.hash===attempt.workerHash && snapshot.idle &&
-    await linked(sdk,input.projectId,input.board) && !(await taskBindings(sdk,input.taskId)).length;
+  const snapshot=await workerSnapshot(sdk,input,signal,failedId);
+  if(!snapshot?.idle)return false;
+  if(failedId){
+    const child=await sdk.threads.get({threadId:failedId,signal});
+    const proof=failureProof(child);
+    if(child.id!==failedId || !belongsToParent(child,input) || child.originPluginId!=="superpowers" ||
+      !proof || fingerprint([snapshot.hash,proof])!==attempt.workerHash)return false;
+  }else if(snapshot.hash!==attempt.workerHash)return false;
+  if(!await linked(sdk,input.projectId,input.board) || (await taskBindings(sdk,input.taskId)).length)return false;
+  return snapshot;
 }
 
 async function taskBindings(sdk:Sdk,taskId:string) {
@@ -218,10 +272,32 @@ async function taskBindings(sdk:Sdk,taskId:string) {
   return taskThreads;
 }
 
-function belongsToParent(child:Awaited<ReturnType<Sdk["threads"]["get"]>>,target:Assignment){
+type Child=Awaited<ReturnType<Sdk["threads"]["get"]>>;
+function belongsToParent(child:Child,target:Pick<Assignment,"projectId"|"parentId">){
   return workThreadId.safeParse(child.id).success && child.id!==target.parentId &&
     child.parentThreadId===target.parentId && child.projectId===target.projectId &&
-    child.visibility==="visible" && child.archivedAt==null && child.deletedAt==null;
+    child.visibility==="visible" && child.archivedAt==null && child.deletedAt==null && child.lifecycleOwnerThreadId==null;
+}
+
+function failureProof(child:Child){
+  if(child.status!=="error" || child.runtime?.displayStatus!=="error" ||
+    child.queuedMessageCount!==0 || child.activeBackgroundAgentCount!==0)return;
+  const turn=child.failedTurn;
+  if(turn)return turn.inputAccepted===false && turn.retryQueued===false && turn.turnRequestId?
+    "turn:"+turn.turnRequestId:undefined;
+  return child.runtime.failure==="provisioning"?"provisioning":undefined;
+}
+
+function launchState(child:Child,input:Launch,environmentId:string|null,server:boolean){
+  if(!belongsToParent(child,input) || child.providerId!==input.selection.providerId ||
+    child.parentNotifications!=="auto" || child.status==="error" || child.failedTurn || child.runtime?.failure ||
+    child.runtime?.displayStatus==="error")return;
+  if(child.environmentId && environmentId &&
+    (input.workspace==="reuse" ? child.environmentId!==environmentId : child.environmentId===environmentId))return;
+  if(child.status==="pending" || child.runtime?.displayStatus==="provisioning" ||
+    child.runtime?.displayStatus==="waiting-for-host" || child.queuedMessageCount>0)return "pending";
+  if(!server && !child.environmentId)return;
+  return "started";
 }
 
 export function registerProjectWork(bb:BbPluginApi){
@@ -230,19 +306,22 @@ export function registerProjectWork(bb:BbPluginApi){
   // No task bodies live in storage or in the review token. One review can
   // start one child. Concurrent panes cannot dispatch the same task twice.
   const reviews=new Map<string,{hash:string;taskId:string;environmentId:string|null;attemptId?:string;expires:number}>();
-  const releases=new Map<string,{token:string;attemptId:string;hash:string;expires:number}>();
+  const releases=new Map<string,{token:string;attemptId:string;childId:string|null;hash:string;expires:number}>();
   const subthreadReviews=new Map<string,SubthreadGrant>();
   const used=new Map<string,number>();
   const pending=new Set<string>();
   async function direct(input:DirectWork,signal:AbortSignal) {
     const {projectId,parentId,action}=input;
     let bound:SubthreadGrant|undefined;
+    let server=false;
     if(action==="subthread-launch"){
       bound=subthreadReviews.get(input.token);
       if(!bound || bound.projectId!==projectId || bound.parentId!==parentId || bound.expires<=Date.now())return empty(409);
       subthreadReviews.delete(input.token);
       if(input.selection.providerId!==bound.providerId)return empty(409);
-      if(!await available(sdk,input,bound.environmentId,signal))return empty(422);
+      const provider=await available(sdk,input,bound.environmentId,signal);
+      if(!provider)return empty(422);
+      server=provider.server;
     }
     const current=await inspectParent(sdk,input,signal);
     if(!current)return empty(409);
@@ -263,15 +342,11 @@ export function registerProjectWork(bb:BbPluginApi){
     const confirm=claimSubthread(bb,input);
     if(!confirm)return empty(412);
     const child=await spawnChild(sdk,input,{environmentId,base,host},input.instructions,input.title);
-    if(child.id===parentId || child.projectId!==projectId || child.parentThreadId!==parentId ||
-      child.providerId!==input.selection.providerId || child.visibility!=="visible" ||
-      child.parentNotifications!=="auto" || child.deletedAt!=null || child.archivedAt!=null ||
-      child.status==="error" || child.failedTurn || child.runtime?.failure ||
-      (input.workspace==="worktree" ? !child.environmentId || child.environmentId===environmentId :
-        !!(child.environmentId && environmentId && child.environmentId!==environmentId)))return empty(503);
-    const reply=send({action,projectId,parentId,childId:child.id});
-    confirm(child.id);
-    return reply;
+    if(!workThreadId.safeParse(child?.id).success || child.id===parentId)return empty(503);
+    const state=launchState(child,input,environmentId,server);
+    confirm(child.id,state==="started");
+    if(!state)return empty(503);
+    return send({action,projectId,parentId,childId:child.id});
   }
   async function run(input:WorkRequest,signal:AbortSignal) {
     const {projectId,action}=input;
@@ -284,18 +359,26 @@ export function registerProjectWork(bb:BbPluginApi){
     const {board}=input;
     if(project.id!==projectId)return empty(404);
     if(!await linked(sdk,projectId,board))return empty(409);
+    let server=false;
     const bound=action==="launch"?reviews.get(input.token):null;
     if(action==="launch"){
       reviews.delete(input.token);
       if(!bound || bound.taskId!==input.taskId || bound.expires<=Date.now())return empty(409);
-      if(!await available(sdk,input,bound.environmentId,signal))return empty(422);
+      const provider=await available(sdk,input,bound.environmentId,signal);
+      if(!provider)return empty(422);
+      server=provider.server;
     }
     const {taskId,parentId}=input;
     const task=(await taskCall(sdk,"getTask",{taskId},lookup)).task;
     if(!task || task.id!==taskId || task.projectId!==board || !validKey.test(task.key) || !task.title.trim())return empty(409);
     const claims=taskClaims(bb,input);
     const claim=claims.get();
-    const attempt=claims.attempt();
+    let attempt=claims.attempt();
+    if(action==="review" && claim && attempt?.state==="pending" && !attempt.id.startsWith(processStamp)){
+      // An interrupted launch is unresolved. Never drop or age out the claim.
+      if(!claims.settle(attempt.id))return empty(409);
+      attempt=claims.attempt();
+    }
     const releaseKey=projectId+"/"+taskId;
     const recoveryHash=fingerprint([projectId,board,taskId,parentId,task]);
     const bindings=await taskBindings(sdk,taskId);
@@ -303,15 +386,15 @@ export function registerProjectWork(bb:BbPluginApi){
       const grant=releases.get(releaseKey);
       if(!grant || grant.token!==input.token)return empty(409);
       releases.delete(releaseKey);
-      if(grant.hash!==recoveryHash || grant.expires<=Date.now() || claim?.childId!==null ||
-        attempt?.id!==grant.attemptId || attempt.state!=="unconfirmed" || bindings.length ||
-        !await recoveryReady(sdk,input,attempt,signal))return empty(409);
+      if(grant.hash!==recoveryHash || grant.expires<=Date.now() || claim?.childId!==grant.childId ||
+        attempt?.id!==grant.attemptId || attempt.state!==(grant.childId?"unstarted":"unconfirmed") || bindings.length ||
+        !await recoveryReady(sdk,input,attempt,signal,grant.childId))return empty(409);
       signal.throwIfAborted();
-      if(grant.expires<=Date.now() || !claims.release(attempt.id))return empty(409);
+      if(grant.expires<=Date.now() || !claims.release(attempt.id,grant.childId))return empty(409);
       return send({action,projectId,taskId,board,parentId});
     }
     if(action==="review")releases.delete(releaseKey);
-    if(claim || bindings.length){
+    if((claim && attempt?.state!=="released") || bindings.length){
       if(action==="launch")return empty(409);
       const candidate=claim?.childId ?? (bindings.length===1?bindings[0]?.threadId:undefined);
       let existing:string|null=null;
@@ -323,16 +406,24 @@ export function registerProjectWork(bb:BbPluginApi){
         }
       }
       let releaseToken:string|undefined;
-      if(claim?.childId===null && !bindings.length && attempt?.state==="unconfirmed" &&
+      if(claim && (!claim.childId || existing===claim.childId) && !bindings.length && attempt?.state===(claim.childId?"unstarted":"unconfirmed") &&
         task.status!=="done" && task.status!=="canceled" &&
-        await recoveryReady(sdk,input,attempt,signal).catch(()=>false)){
+        await recoveryReady(sdk,input,attempt,signal,claim.childId).catch(()=>false)){
         if(releases.size>=128)releases.delete(releases.keys().next().value!);
         releaseToken=randomBytes(16).toString("hex");
-        releases.set(releaseKey,{token:releaseToken,attemptId:attempt.id,hash:recoveryHash,expires:Date.now()+5*60_000});
+        releases.set(releaseKey,{token:releaseToken,attemptId:attempt.id,childId:claim.childId,hash:recoveryHash,expires:Date.now()+5*60_000});
       }
-      return send({action,projectId,taskId,board,parentId,existing,releaseToken});
+      return send({action,projectId,taskId,board,parentId,existing,releaseToken,failed:existing && releaseToken?true:undefined});
     }
-    if(attempt && (attempt.state!=="released" || !await recoveryReady(sdk,input,attempt,signal)))return empty(409);
+    if(attempt && (attempt.state!=="released" || (action==="review" &&
+      !await recoveryReady(sdk,input,attempt,signal,claim?.childId))))return empty(409);
+    const snapshot=action==="launch"?await (attempt?recoveryReady(sdk,input,attempt,signal,claim?.childId):
+      workerSnapshot(sdk,input,signal)).catch(()=>undefined):undefined;
+    if(action==="launch"){
+      if(attempt && !snapshot)return empty(409);
+      const latest=(await taskCall(sdk,"getTask",{taskId},lookup)).task;
+      if(fingerprint(latest)!==fingerprint(task))return empty(409);
+    }
     const current=await inspect(sdk,input,task,signal);
     if(!current)return empty(409);
     if(action==="review"){
@@ -347,37 +438,41 @@ export function registerProjectWork(bb:BbPluginApi){
     if(!bound || bound.hash!==current.hash || bound.attemptId!==attempt?.id || bound.expires<=Date.now() ||
       (!environmentId && selection.providerId!==current.review.selection.providerId) ||
       (workspace==="worktree" && (!base || !current.host)))return empty(409);
-    const snapshot=await workerSnapshot(sdk,input,signal).catch(()=>undefined);
-    if(attempt && (!snapshot || snapshot.hash!==attempt.workerHash || !snapshot.idle))return empty(409);
-    if(bound.expires<=Date.now())return empty(409);
-    const next:TaskAttempt={id:randomBytes(16).toString("hex"),board,parentId,workerHash:snapshot?.hash??null,state:"pending"};
+    const next:TaskAttempt={id:processStamp+randomBytes(16).toString("hex"),board,parentId,workerHash:snapshot?snapshot.fullHash:null,state:"pending"};
     signal.throwIfAborted();
     if(!claims.claim(next,attempt))return empty(409);
     // A different worker may have verified its attachment and cleared its
     // claim since our first read. Recheck under our claim before spawning.
     try {
       if((await taskBindings(sdk,taskId)).length || bound.expires<=Date.now()){
-        claims.releaseUnstarted(next.id,!!attempt);
+        claims.releaseUnstarted(next.id,attempt,claim?.childId);
         return empty(409);
       }
       signal.throwIfAborted();
     } catch(error) {
-      claims.releaseUnstarted(next.id,!!attempt);
+      claims.releaseUnstarted(next.id,attempt,claim?.childId);
       throw error;
     }
     for(const [key,review] of reviews)if(review.taskId===taskId)reviews.delete(key);
     const child=await spawnChild(sdk,input,{environmentId,base,host:current.host},prompt,
       shortLabel(current.task.key+" · "+current.task.title)).catch(error=>{
-      claims.unconfirmed(next.id);
+      claims.settle(next.id);
       throw error;
     });
     // A dropped response is never a reason to launch a second worker. Finish
     // linking even if the original drawer closed after the owner confirmed.
-    if(!belongsToParent(child,input) || child.providerId!==selection.providerId)return empty(503);
-    const threadId=child.id;
-    claims.mark(threadId);
-    if(child.environmentId && environmentId &&
-        (workspace==="reuse" ? child.environmentId!==environmentId : child.environmentId===environmentId))return empty(503);
+    const threadId=workThreadId.safeParse(child?.id).success && child.id!==parentId?child.id:undefined;
+    // A later failed turn cannot prove a worker never started. Only a
+    // matching initial failure (or an environment still being provisioned)
+    // may qualify for a fresh inspection of that specific worker.
+    const matched=threadId && belongsToParent(child,input) && child.providerId===selection.providerId &&
+      child.originPluginId==="superpowers";
+    const proof=matched?failureProof(child) ??
+      (!child.environmentId && child.runtime?.displayStatus==="provisioning"?"provisioning":undefined):undefined;
+    if(!claims.settle(next.id,threadId,proof) || !threadId)return empty(503);
+    const state=launchState(child,input,environmentId,server);
+    if(!state)return empty(503);
+    if(state==="pending")return send({action,projectId,taskId,board,parentId,childId:threadId,linked:false,pending:true});
     let ok=false;
     try {
       const fresh=(await taskCall(sdk,"getTask",{taskId},lookup)).task;

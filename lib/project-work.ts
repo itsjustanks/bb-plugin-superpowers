@@ -34,14 +34,15 @@ const workResults=z.discriminatedUnion("action",[
   z.object({action:z.literal("create"),projectId:projectKey,board:id,task:row}),
   z.object({action:z.literal("review"),...assignment,token,task:row,prompt:z.string().max(16000),parent:title,
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
-  z.object({action:z.literal("launch"),...assignment,childId:parentId,linked:z.boolean()}),
+  z.object({action:z.literal("launch"),...assignment,childId:parentId,linked:z.boolean(),pending:z.literal(true).optional()}),
   z.object({action:z.literal("release"),...assignment}),
   z.object({action:z.literal("subthread-review"),...subthread,token,parent:title,
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
   z.object({action:z.literal("subthread-launch"),...subthread,childId:parentId}),
 ]);
 const recovery=z.object({action:z.literal("review"),...assignment,existing:workThreadId.nullable(),
-  releaseToken:token.optional()}).strict().refine(reply=>!reply.existing || !reply.releaseToken);
+  releaseToken:token.optional(),failed:z.literal(true).optional()}).strict()
+  .refine(reply=>!!reply.failed===!!(reply.existing && reply.releaseToken));
 export const workReply=z.union([workResults,recovery]);
 export type WorkRequest=z.infer<typeof workRequest>;
 export type WorkReply=z.infer<typeof workReply>;
