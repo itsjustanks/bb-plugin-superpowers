@@ -41,8 +41,8 @@ async function inspectParent(sdk:Sdk,{projectId,parentId,action}:Pick<Assignment
     parent.canSpawnChild!==true)return;
   const environmentId=parent.environmentId;
   const env=environmentId?await sdk.environments.get({environmentId,signal}):null;
-  if(env && (env.id!==environmentId || env.projectId!==projectId || env.status!=="ready" ||
-    env.lifecycle.phase!=="active" || env.hostLifecycle!=="active" || !env.path))return;
+  if(environmentId && (!env || env.id!==environmentId || env.projectId!==projectId || env.status!=="ready" ||
+    env.lifecycle.phase!=="active" || env.hostLifecycle!=="active" || !env.hostId || !env.path))return;
   const defaults=await sdk.threads.defaultExecutionOptions({threadId:parentId,signal});
   const config=defaults?{providerId:parent.providerId,model:defaults.model}:
     await sdk.projects.newThreadExecution({projectId,parentThreadId:parentId,providerId:parent.providerId,
@@ -80,17 +80,20 @@ async function inspect(sdk:Sdk,target:Assignment,task:z.infer<typeof details>,si
 // BB can create a pending child before rejecting its execution options.
 // Resolve the selected model first. Never upgrade permissions for compatibility.
 async function available(sdk:Sdk,input:Launch,
-  environmentId:string|null,signal:AbortSignal){
+  environmentId:string|null,signal:AbortSignal,changingProvider=false){
   const {selection,projectId,workspace}=input;
   const {providerId,model,reasoningLevel,serviceTier}=selection;
   const options=await sdk.providers.models({
-    ...(environmentId?{environmentId}:{projectId}),providerId,preferCached:true,signal,
+    ...(environmentId?{environmentId}:{projectId}),providerId,preferCached:!changingProvider,signal,
   });
   const provider=options.providers.find(p=>p.id===providerId);
+  // BB treats a checkout as a hint for server-placed providers. A launch
+  // reviewed against a workspace must run on that workspace's host.
   if(options.modelLoadError || !provider?.available || !provider.capabilities.permissionModes.includes("accept-edits") ||
-    (workspace==="worktree" && provider.placement==="server"))return false;
-  const choice=options.models.find(m=>m.model===model || m.id===model);
-  const supported=!!choice && (!reasoningLevel || choice.reasoningDiscovery==="unknown" ||
+    ((environmentId || workspace==="worktree") && provider.placement==="server"))return false;
+  const choice=options.models.find(m=>(m.model===model || m.id===model) &&
+    (!m.routeProviderId || m.routeProviderId===providerId));
+  const supported=!!choice && (!reasoningLevel || (!changingProvider && choice.reasoningDiscovery==="unknown") ||
     choice.defaultReasoningEffort===reasoningLevel || choice.supportedReasoningEfforts.some(r=>r.reasoningEffort===reasoningLevel)) &&
     (!serviceTier || serviceTier==="default" || !!choice.supportedServiceTiers?.some(t=>t.id===serviceTier));
   return supported && {server:provider.placement==="server"};
@@ -318,8 +321,9 @@ export function registerProjectWork(bb:BbPluginApi){
       bound=subthreadReviews.get(input.token);
       if(!bound || bound.projectId!==projectId || bound.parentId!==parentId || bound.expires<=Date.now())return empty(409);
       subthreadReviews.delete(input.token);
-      if(input.selection.providerId!==bound.providerId)return empty(409);
-      const provider=await available(sdk,input,bound.environmentId,signal);
+      const changingProvider=input.selection.providerId!==bound.providerId;
+      if(changingProvider && !bound.environmentId)return empty(409);
+      const provider=await available(sdk,input,bound.environmentId,signal,changingProvider).catch(()=>null);
       if(!provider)return empty(422);
       server=provider.server;
     }
@@ -336,7 +340,8 @@ export function registerProjectWork(bb:BbPluginApi){
     }
     const {environmentId,base}=review;
     const host=env?.hostId;
-    if(!bound || bound.hash!==hash || bound.expires<=Date.now() || input.selection.providerId!==review.selection.providerId ||
+    if(!bound || bound.hash!==hash || bound.expires<=Date.now() ||
+      (!environmentId && input.selection.providerId!==review.selection.providerId) ||
       (input.workspace==="worktree" && (!base || !host)))return empty(409);
     signal.throwIfAborted();
     const confirm=claimSubthread(bb,input);
