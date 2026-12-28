@@ -52,3 +52,26 @@ it.each([true,false])("uses BB’s provider picker with environment routing when
   });
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it("shows an explicit link when BB recovers an existing subthread",async()=>{
+  const parent=thread("thr_parent");
+  const {projectId}=parent;
+  const fetch=vi.fn().mockResolvedValueOnce(Response.json({
+    action:"subthread-review",projectId,parentId:parent.id,parent:parent.displayTitle,token:"b".repeat(32),
+    environmentId:null,location:"BB project default",base:null,
+    selection:{providerId:parent.providerId,model:"reviewed_model",reasoningLevel:""},
+  })).mockResolvedValueOnce(Response.json({
+    action:"subthread-launch",projectId,parentId:parent.id,childId:"thr_existing",existing:true,
+  }));
+  vi.stubGlobal("fetch",fetch);
+  const opened=vi.fn();
+  const view=renderSlot({component:ProjectSubthread},{projectId,parent,close:vi.fn(),opened});
+  await screen.findByTestId("bb-provider-model-picker");
+  fireEvent.change(screen.getByLabelText("Instructions"),{target:{value:"Check the handoff."}});
+  fireEvent.click(screen.getByRole("button",{name:"Start subthread"}));
+  const link=await screen.findByRole("button",{name:"Open subthread"});
+  expect(opened).not.toHaveBeenCalled();
+  fireEvent.click(link);
+  expect(view.inspection.navigateCalls).toEqual([{method:"toThread",threadId:"thr_existing"}]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});

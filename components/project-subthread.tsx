@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { experimental_ProviderModelPicker as ModelPicker, useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { SUBTHREAD_INSTRUCTIONS_MAX, subthreadDraft, type SubthreadReview } from "@/lib/project-work";
+import { SUBTHREAD_INSTRUCTIONS_MAX, subthreadDraft, type SubthreadReview, type WorkReply } from "@/lib/project-work";
 import { requestProjectWork, useCurrent, useMounted } from "./project-work";
 import { Icon } from "./ui/icon";
 
 type Props = { projectId:string; parent:Thread; close:()=>void; opened:(threadId:string)=>void; active?:boolean };
 type LaunchState = "idle" | "starting" | "started" | "blocked";
+type LaunchReceipt = Extract<WorkReply,{action:"subthread-launch"}>;
 
 export function ProjectSubthread(props:Props) {
   const { projectId, parent } = props;
@@ -22,7 +23,7 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
   const [workspace,setWorkspace]=useState<"worktree"|"reuse">("reuse");
   const [state,setState]=useState<LaunchState>("idle");
   const [error,setError]=useState("");
-  const [child,setChild]=useState<string>();
+  const [child,setChild]=useState<LaunchReceipt>();
   const sent=useRef(false);
   const mounted=useMounted();
   const latest=useCurrent({active,opened});
@@ -53,11 +54,10 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
     if(!ready || sent.current)return;
     sent.current=true;
     setState("starting");
-    let childId:string;
+    let receipt:LaunchReceipt;
     try {
-      const receipt=await requestProjectWork({action:"subthread-launch",projectId,parentId,token:ready.token,
+      receipt=await requestProjectWork({action:"subthread-launch",projectId,parentId,token:ready.token,
         ...ready.fields,workspace,selection:ready.session});
-      childId=receipt.childId;
     } catch (err) {
       const code=err instanceof Error?err.message:"";
       const message=code==="422"?"This provider or model can’t start here with Accept edits. Reopen the form and choose a compatible option.":
@@ -68,10 +68,11 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
       if(!mounted.current || !latest.current.active)toast.error(message);
       return;
     }
-    if(mounted.current){setChild(childId);setState("started");}
-    if(mounted.current && latest.current.active)latest.current.opened(childId);
-    else toast.success("Subthread started under "+parentName,{
-      action:{label:"Open",onClick:()=>nav.toThread(childId)},
+    if(mounted.current){setChild(receipt);setState("started");}
+    if(mounted.current && latest.current.active){
+      if(!receipt.existing)latest.current.opened(receipt.childId);
+    } else toast.success(receipt.existing?"Existing subthread found":receipt.pending?"Subthread queued":"Subthread started under "+parentName,{
+      action:{label:"Open",onClick:()=>nav.toThread(receipt.childId)},
     });
   }
 
@@ -105,10 +106,11 @@ function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
     </>}
     {error && <p role="alert">{error}</p>}
     {state==="starting" && <p role="status">Starting subthread…</p>}
-    {state==="started" && <p role="status">Subthread started.</p>}
+    {child && <p role="status">{child.existing?"This brief already has a subthread.":
+      child.pending?"Subthread queued.":"Subthread started."}</p>}
     <div className="sp-pr-actions">
       <button type="button" onClick={close} disabled={state==="starting"}>{state==="blocked" || state==="started"?"Close":"Cancel"}</button>
-      {child ? <button type="button" className="sp-pr-primary" onClick={()=>nav.toThread(child)}>Open subthread</button> :
+      {child ? <button type="button" className="sp-pr-primary" onClick={()=>nav.toThread(child.childId)}>Open subthread</button> :
       <button type="button" className="sp-pr-primary" disabled={!ready} onClick={()=>void start()}>
         <Icon name="GitBranch"/>Start subthread
       </button>}
