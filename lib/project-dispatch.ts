@@ -4,6 +4,7 @@ import { z } from "zod";
 import { linkedRow, nativeTask, publicTask, shortLabel, taskBoards, taskCall } from "./linked-tasks";
 import { LINKS_CHANNEL } from "./task-contract";
 import { PROJECT_WORK, workReply, workRequest, workThreadId, type WorkRequest } from "./project-work";
+import { saveProjectTask } from "./project-task-save";
 import { boundedBody } from "./webhook";
 
 type Sdk=BbPluginApi["sdk"];
@@ -16,8 +17,6 @@ type TaskAttempt={id:string;board:string;parentId:string;workerHash:string|null;
 const repeatWindow=10*60_000;
 const details=nativeTask.extend({description:z.string(),updatedAt:z.string(),priority:z.string()});
 const lookup=z.object({task:details.nullable()});
-const created=z.discriminatedUnion("ok",[z.object({ok:z.literal(false)}),z.object({ok:z.literal(true),task:nativeTask})]);
-const boardResult=z.object({project:z.object({id:z.string(),name:z.string(),prefix:z.string(),linkedBbProjectId:z.string()})});
 const attached=z.object({threadId:z.string()});
 const workers=z.object({taskThreads:z.array(z.object({taskId:z.string(),threadId:z.string()}))});
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
@@ -30,11 +29,13 @@ async function linked(sdk:Sdk,projectId:string,board:string){
   return (await taskBoards(sdk,projectId)).filter(p=>p.id===board).length===1;
 }
 
-async function inspectParent(sdk:Sdk,{projectId,parentId}:Pick<Assignment,"projectId"|"parentId">,signal:AbortSignal){
+async function inspectParent(sdk:Sdk,{projectId,parentId,action}:Pick<Assignment|DirectWork,"projectId"|"parentId"|"action">,signal:AbortSignal){
+  const direct=action==="subthread-review" || action==="subthread-launch";
   const parent=await sdk.threads.get({threadId:parentId,signal});
   if(parent.id!==parentId || parent.projectId!==projectId || parent.visibility!=="visible" ||
-    parent.deletedAt!=null || parent.archivedAt!=null || parent.parentThreadId || parent.lifecycleOwnerThreadId ||
-    !parent.canSpawnChild)return;
+    parent.deletedAt!=null || parent.archivedAt!=null || parent.lifecycleOwnerThreadId ||
+    (parent.parentThreadId!=null && (!direct || parent.parentThreadId===parentId || !workThreadId.safeParse(parent.parentThreadId).success)) ||
+    parent.canSpawnChild!==true)return;
   const environmentId=parent.environmentId;
   const env=environmentId?await sdk.environments.get({environmentId,signal}):null;
   if(env && (env.id!==environmentId || env.projectId!==projectId || env.status!=="ready" ||
@@ -53,7 +54,7 @@ async function inspectParent(sdk:Sdk,{projectId,parentId}:Pick<Assignment,"proje
   const location=env?[env.path?.split(/[/\\]/).filter(Boolean).at(-1),env.branchName].filter(Boolean).join(" · "):"BB project default";
   const review={projectId,parentId,environmentId,selection,
     location:shortLabel(location)||"Parent workspace",parent:shortLabel(parent.title||parentId)||parentId,base};
-  return {review,env,checkout,defaults,source};
+  return {review,env,checkout,defaults,source,parentThreadId:parent.parentThreadId};
 }
 
 async function inspect(sdk:Sdk,target:Assignment,task:z.infer<typeof details>,signal:AbortSignal){
@@ -204,7 +205,8 @@ async function recoveryReady(sdk:Sdk,input:Assignment,attempt:TaskAttempt,signal
   if(!attempt.workerHash || attempt.parentId!==input.parentId || attempt.board!==input.board)return false;
   const parent=await sdk.threads.get({threadId:input.parentId,signal});
   if(parent.id!==input.parentId || parent.projectId!==input.projectId || parent.visibility!=="visible" ||
-    parent.deletedAt!=null || parent.archivedAt!=null || !parent.canSpawnChild)return false;
+    parent.deletedAt!=null || parent.archivedAt!=null || parent.parentThreadId!=null ||
+    parent.lifecycleOwnerThreadId!=null || parent.canSpawnChild!==true)return false;
   const snapshot=await workerSnapshot(sdk,input,signal);
   return !!snapshot && snapshot.hash===attempt.workerHash && snapshot.idle &&
     await linked(sdk,input.projectId,input.board) && !(await taskBindings(sdk,input.taskId)).length;
@@ -245,7 +247,7 @@ export function registerProjectWork(bb:BbPluginApi){
     const current=await inspectParent(sdk,input,signal);
     if(!current)return empty(409);
     const {review,env,checkout,defaults,source}=current;
-    const hash=fingerprint([review,env?.hostId,env?.path,checkout?.path,defaults,source.sources]);
+    const hash=fingerprint([review,current.parentThreadId,env?.hostId,env?.path,checkout?.path,defaults,source.sources]);
     if(action==="subthread-review"){
       if(subthreadReviews.size>=128)subthreadReviews.delete(subthreadReviews.keys().next().value!);
       const token=randomBytes(16).toString("hex");
@@ -274,28 +276,14 @@ export function registerProjectWork(bb:BbPluginApi){
   async function run(input:WorkRequest,signal:AbortSignal) {
     const {projectId,action}=input;
     if(action==="subthread-review" || action==="subthread-launch")return direct(input,signal);
-    const project=await sdk.projects.get({projectId,signal});
-    if(project.id!==projectId)return empty(404);
-    const boards=await taskBoards(sdk,projectId);
-    if(action==="board"){
-      if(boards.length)return empty(409);
-      signal.throwIfAborted();
-      const {project:result}=await taskCall(sdk,"createProject",{name:input.name,prefix:input.prefix,color:"blue",
-        linkedBbProjectId:projectId},boardResult);
-      if(result.linkedBbProjectId!==projectId || result.prefix!==input.prefix || result.name!==input.name ||
-        !await linked(sdk,projectId,result.id))return empty(503);
-      return send({action,projectId,board:result.id});
-    }
-    const {board}=input;
-    if(boards.filter(b=>b.id===board).length!==1)return empty(409);
     if(action==="create"){
-      signal.throwIfAborted();
-      const result=await taskCall(sdk,"createTask",{projectId:board,title:input.title,description:input.description,
-        priority:input.priority,status:"todo"},created);
-      if(!result.ok)return empty(422);
-      if(result.task.projectId!==board || result.task.title!==input.title || !await linked(sdk,projectId,board))return empty(503);
-      return send({action,projectId,board,task:publicTask(result.task)});
+      const result=await saveProjectTask(bb,input,signal);
+      return typeof result==="number"?empty(result):send(result);
     }
+    const project=await sdk.projects.get({projectId,signal});
+    const {board}=input;
+    if(project.id!==projectId)return empty(404);
+    if(!await linked(sdk,projectId,board))return empty(409);
     const bound=action==="launch"?reviews.get(input.token):null;
     if(action==="launch"){
       reviews.delete(input.token);
@@ -420,7 +408,7 @@ export function registerProjectWork(bb:BbPluginApi){
     for(const [id,v] of subthreadReviews)if(v.expires<=now)subthreadReviews.delete(id);
     for(const [id,until] of used)if(until<=now)used.delete(id);
     const key=cmd.action==="subthread-review" || cmd.action==="subthread-launch"?"subthread:"+cmd.parentId:
-      "taskId" in cmd?"task:"+cmd.taskId:cmd.action==="board"?"board:"+cmd.projectId:"create:"+cmd.board;
+      "taskId" in cmd?"task:"+cmd.taskId:"create:"+cmd.projectId;
     if(pending.has(key))return empty(409);
     if("nonce" in cmd){
       if(used.has(cmd.nonce)||used.size>=1024)return empty(409);

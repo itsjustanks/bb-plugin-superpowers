@@ -22,8 +22,7 @@ export const subthreadDraft=z.object({
   instructions:z.string().trim().min(1).max(SUBTHREAD_INSTRUCTIONS_MAX).refine(value=>!value.includes("\x00")),
 }).strict();
 export const workRequest=z.discriminatedUnion("action",[
-  z.object({action:z.literal("board"),projectId:projectKey,nonce:token,name:title,prefix:z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/)}).strict(),
-  z.object({action:z.literal("create"),projectId:projectKey,nonce:token,board:id,title,description:z.string().trim().max(6000),
+  z.object({action:z.literal("create"),projectId:projectKey,nonce:token,board:id.nullable(),title,description:z.string().trim().max(6000),
     priority:z.enum(["none","low","medium","high","urgent"])}).strict(),
   z.object({action:z.literal("review"),...assignment}).strict(),
   z.object({action:z.literal("launch"),...assignment,token,workspace,selection}).strict(),
@@ -32,7 +31,6 @@ export const workRequest=z.discriminatedUnion("action",[
   z.object({action:z.literal("subthread-launch"),...subthread,...subthreadDraft.shape,token,workspace,selection}).strict(),
 ]);
 const workResults=z.discriminatedUnion("action",[
-  z.object({action:z.literal("board"),projectId:projectKey,board:id}),
   z.object({action:z.literal("create"),projectId:projectKey,board:id,task:row}),
   z.object({action:z.literal("review"),...assignment,token,task:row,prompt:z.string().max(16000),parent:title,
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
