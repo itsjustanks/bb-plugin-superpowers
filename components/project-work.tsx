@@ -22,7 +22,9 @@ export async function requestProjectWork<T extends WorkRequest>(cmd:T,signal?:Ab
   if(!response.ok)throw Error(String(response.status));
   const result=workReply.parse(await response.json());
   if(result.action!==cmd.action || result.projectId!==cmd.projectId ||
-    ("board" in cmd && (!("board" in result) || result.board!==cmd.board)) ||
+    ("board" in cmd && cmd.board!==null && (!("board" in result) || result.board!==cmd.board)) ||
+    (cmd.action==="create" && result.action==="create" &&
+      (result.task.title!==cmd.title.trim().replace(/\s+/g," ") || result.task.status!=="todo")) ||
     ("taskId" in cmd && (!("taskId" in result) || result.taskId!==cmd.taskId)) ||
     ("parentId" in cmd && (!("parentId" in result) || result.parentId!==cmd.parentId)) ||
     ("childId" in result && result.childId===result.parentId) ||
@@ -42,70 +44,80 @@ export function useCurrent<T>(value:T) {
   return current;
 }
 
-export function TaskForm({workspace,projectId,boards,close,created,active=true}:{
-  workspace:TaskWorkspace;projectId:string;boards:Boards;close:()=>void;created:(task?:ProjectTask,board?:string)=>void;active?:boolean;
+export function TaskForm({workspace,projectId,boards,close,created,active=true,refresh}:{
+  workspace:TaskWorkspace;projectId:string;boards?:Boards;close:()=>void;created:(task:ProjectTask)=>void;
+  active?:boolean;refresh?:()=>void;
 }){
-  const boardOnly=boards.length===0;
-  const [board,select]=useState(boards[0]?.id??"");
-  const [title,name]=useState(boardOnly?workspace.name:"");
-  const [prefix,code]=useState(workspace.name.toUpperCase().replace(/[^A-Z0-9]/g,"").replace(/^[^A-Z]+/,"").slice(0,4));
+  const [choice,select]=useState("");
+  const [title,name]=useState("");
   const [description,describe]=useState("");
   const [priority,prioritize]=useState<Extract<WorkRequest,{action:"create"}>["priority"]>("none");
   const [busy,wait]=useState(false);
   const lock=useRef(false);
   const [failed,fail]=useState("");
   const [uncertain,block]=useState(false);
+  const [changed,conflict]=useState(false);
   const mounted=useMounted();
-  const latest=useCurrent({active,created});
-  const valid=title.trim() && (boardOnly?/^[A-Z][A-Z0-9]{0,9}$/.test(prefix):boards.some(b=>b.id===board));
+  const latest=useCurrent({active,created,projectId});
+  const board=boards?.length===1?boards[0]!.id:boards?.length?choice:"";
+  const valid=title.trim() && boards && (!boards.length || boards.filter(b=>b.id===board).length===1);
   async function save() {
-    if(!latest.current.active || lock.current || uncertain || !valid)return;
+    if(!latest.current.active || latest.current.projectId!==projectId || lock.current || uncertain || changed || !valid)return;
     lock.current=true;wait(true);fail("");
-    let result:Extract<WorkReply,{action:"board"|"create"}>;
+    let result:Extract<WorkReply,{action:"create"}>;
     try {
-      result=boardOnly?await requestProjectWork({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
-        await requestProjectWork({action:"create",projectId,nonce:nonce(),board,title:title.trim(),description,priority});
+      result=await requestProjectWork({action:"create",projectId,nonce:nonce(),board:board||null,
+        title:title.trim(),description,priority});
     } catch(error) {
-      const code=error instanceof Error?error.message:"";
-      const ambiguous=!["400","409","422"].includes(code);
-      const message=code==="409"?"The board changed. Close this form and refresh your tasks.":
-        !ambiguous?"BB Tasks couldn’t accept these details. Check the fields and try again.":
-        boardOnly?"Couldn’t confirm the board. Check BB Tasks for this prefix before trying again.":
+      const status=error instanceof Error?error.message:"";
+      const message=status==="409"?"Couldn’t verify the destination or another save is in progress. Refresh before saving.":
+        status==="412"?"This task was already submitted. Check BB Tasks before creating another task.":
+        status==="424"?"Couldn’t confirm the linked board. No task was sent. Check BB Tasks before continuing.":
+        status==="422" && !board?"The board is linked, but BB Tasks couldn’t accept the task. Check the fields and board before retrying.":
+        status==="400" || status==="422"?"BB Tasks couldn’t accept these details. Check the fields and try again.":
         "Couldn’t confirm the save. Check BB Tasks before creating another task.";
-      if(ambiguous && mounted.current)block(true);
-      if(mounted.current)fail(message);
+      if(mounted.current && latest.current.projectId===projectId){
+        if(status==="409" || (status==="422" && !board && refresh))conflict(true);
+        else if(status!=="400" && status!=="422")block(true);
+        fail(message);
+        wait(false);
+      }
       if(!mounted.current || !latest.current.active)toast.error(message);
       lock.current=false;
-      if(mounted.current)wait(false);
       return;
     }
-    if(!mounted.current || !latest.current.active)toast.success(result.action==="board"?"Board created":"Task saved in BB Tasks",{
-      description:<TaskLink task={result.action==="create"?result.task:undefined}>Open BB Tasks</TaskLink>,
+    if(!mounted.current || !latest.current.active)toast.success("Task saved in BB Tasks",{
+      description:<TaskLink task={result.task}>Open BB Tasks</TaskLink>,
     });
-    if(!mounted.current)return;
+    if(!mounted.current || latest.current.projectId!==projectId)return;
     block(true);
     wait(false);
-    if(result.action==="board")latest.current.created(undefined,result.board);
-    else latest.current.created({...result.task,board:result.board});
+    latest.current.created({...result.task,board:result.board});
   }
-  return <form className="sp-work-form" aria-label={boardOnly?"Create project board":"New task"}
+  return <form className="sp-work-form" aria-label="New task"
     onSubmit={e=>{e.preventDefault();void save();}}>
-    <h3>{boardOnly?"Create a linked board":"New task"}</h3>
-    {boardOnly?<p>Create a board for {workspace.name} in BB Tasks.</p>:
-      boards.length>1?<label>Board<select value={board} onChange={e=>select(e.target.value)} disabled={busy}>
-        {boards.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>:<small>{boards[0]?.name}</small>}
-    <label>{boardOnly?"Board name":"Task title"}<input autoFocus={active} required disabled={busy} value={title}
-      maxLength={240} onChange={e=>name(e.target.value)} placeholder={boardOnly?"Project name":"What needs doing?"}/></label>
-    {boardOnly?<label>Task prefix<input required value={prefix} maxLength={10} pattern="[A-Z][A-Z0-9]{0,9}" disabled={busy}
-      placeholder="TEAM" onChange={e=>code(e.target.value.toUpperCase())}/><small>Use up to 10 letters or numbers, starting with a letter.</small></label>:
-      <><label>Description<textarea rows={4} value={description} maxLength={6000} disabled={busy} placeholder="Add context and what done looks like"
-        onChange={e=>describe(e.target.value)}/></label>
-        <label>Priority<select value={priority} disabled={busy} onChange={e=>prioritize(e.target.value as typeof priority)}>
-          {["none","low","medium","high","urgent"].map(p=><option key={p} value={p}>{p==="none"?"No priority":p[0]!.toUpperCase()+p.slice(1)}</option>)}
-        </select></label><small>Saves to To do. No agent starts.</small></>}
+    <h3>New task</h3>
+    <label>Task title<input autoFocus={active} required disabled={busy} value={title}
+      maxLength={240} onChange={e=>name(e.target.value)} placeholder="What needs doing?"/></label>
+    <label>Description<textarea rows={4} value={description} maxLength={6000} disabled={busy}
+      placeholder="Add context and what done looks like" onChange={e=>describe(e.target.value)}/></label>
+    <label>Priority<select value={priority} disabled={busy} onChange={e=>prioritize(e.target.value as typeof priority)}>
+      {["none","low","medium","high","urgent"].map(p=><option key={p} value={p}>{p==="none"?"No priority":p[0]!.toUpperCase()+p.slice(1)}</option>)}
+    </select></label>
+    {boards && (!boards.length?
+      <p>Saving creates a linked BB Tasks board for {workspace.name} or uses one linked in the meantime.</p>:
+      boards.length>1?<label>Board<select required value={choice} onChange={e=>select(e.target.value)} disabled={busy}>
+        <option value="">Choose a board</option>
+        {boards.map(b=><option key={b.id} value={b.id}>{b.name}{boards.some(other=>other!==b && other.name===b.name)?" · "+b.id:""}</option>)}
+      </select></label>:<small>Board · {boards[0]!.name}</small>)}
+    <small>Saves to To do. No agent starts.</small>
     {failed && <p role="alert">{failed}</p>}
+    {changed && refresh && <button type="button" className="sp-pr-link" disabled={!active} onClick={()=>{
+      conflict(false);fail("");select("");refresh();
+    }}>Refresh boards</button>}
+    {uncertain && <TaskLink>Open BB Tasks</TaskLink>}
     <div className="sp-pr-actions"><button type="button" onClick={close} disabled={busy}>{uncertain?"Close":"Cancel"}</button>
-      <button type="submit" disabled={!active || busy || !valid || uncertain} className="sp-pr-primary">{busy?"Saving…":boardOnly?"Create board":"Save task"}</button></div>
+      <button type="submit" disabled={!active || busy || !valid || changed || uncertain} className="sp-pr-primary">{busy?"Saving…":"Save task"}</button></div>
   </form>;
 }
 

@@ -131,3 +131,83 @@
   .sp-work-subthread .sp-pr-actions { gap:.375rem; }
   .sp-work-subthread .sp-pr-actions > .sp-pr-primary { flex:1 0 100%; justify-content:center; }
 }
+
+/* Keep the view controls and lanes responsive to the panel, including split views. */
+.sp-task-pane { container:sp-tasks / inline-size; }
+.sp-task-pane :is(.sp-task-toolbar,.sp-task-board)[hidden] { display:none; }
+.sp-task-toolbar,.sp-task-toolbar [role=group],.sp-task-toolbar button,.sp-task-summary {
+  display:flex; align-items:center; min-width:0;
+}
+.sp-task-toolbar,.sp-task-summary { flex-wrap:wrap; justify-content:space-between; gap:.5rem; }
+.sp-task-summary { gap:.25rem .75rem; }
+.sp-task-toolbar [role=group] {
+  padding:.1875rem; gap:.125rem; background:var(--pr-soft); border-radius:.75rem;
+}
+.sp-task-toolbar [role=group] button {
+  flex:1; min-height:var(--pr-hit); justify-content:center; gap:.45rem;
+  color:var(--muted-foreground); font-size:.8125rem; font-weight:530;
+  padding-inline:.75rem; border-radius:.5625rem;
+}
+.sp-task-toolbar [role=group] button::before {
+  content:""; width:.8125rem; height:.09375rem; border-radius:.125rem; background:currentColor;
+  box-shadow:0 -.25rem,0 .25rem;
+}
+.sp-task-toolbar [role=group] button:last-child::before {
+  width:.15625rem; height:.75rem; margin-inline:.3125rem; box-shadow:-.3125rem 0,.3125rem 0;
+}
+.sp-task-toolbar [role=group] button[aria-pressed=true] {
+  background:var(--background); color:var(--foreground);
+  box-shadow:0 .0625rem .1875rem #0001,0 0 0 .0625rem var(--pr-line);
+}
+.sp-task-toolbar .sp-work-add { width:auto; padding-inline:.8125rem; }
+.sp-task-pane .sp-pr-actions { flex-wrap:wrap; }
+.sp-task-pane .sp-pr-actions select { flex:1; min-width:min(7.25rem,100%); }
+.sp-task-pane .sp-work-form > .sp-task-link {
+  display:flex; align-items:center; min-height:var(--pr-hit); color:var(--pr-ink);
+}
+.sp-project .sp-pr-task-columns:has(.sp-task-board:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+.sp-task-board {
+  display:grid; align-items:start; gap:.625rem;
+  grid-template-columns:repeat(auto-fit,minmax(min(12.5rem,100%),1fr));
+}
+.sp-task-board section {
+  min-width:0; border-radius:.875rem; padding:.4375rem; background:var(--pr-soft);
+}
+.sp-task-board h4 {
+  display:flex; align-items:center; gap:.4375rem; padding:.25rem; margin:0;
+  font-size:.8125rem; font-weight:580; overflow-wrap:anywhere;
+}
+.sp-task-board h4 > span:last-child {
+  margin-inline-start:auto; font-size:.75rem; font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground); padding:.0625rem .375rem;
+}
+.sp-task-board [data-state=backlog] { border-style:dashed; }
+.sp-task-board [data-state=canceled] {
+  background:linear-gradient(135deg,transparent 43%,var(--muted-foreground) 44% 56%,transparent 57%);
+}
+.sp-task-board ul { display:grid; gap:.4375rem; margin-top:.375rem; }
+.sp-task-board li {
+  min-width:0; border-radius:.625rem; border:.0625rem solid var(--pr-line);
+  background:var(--background); box-shadow:0 .0625rem .125rem #00000008;
+}
+.sp-task-board .sp-task-link {
+  display:flex; justify-content:space-between; align-items:baseline; min-height:var(--pr-hit);
+  gap:.5rem; padding:.625rem; color:var(--foreground); text-decoration:none; border-radius:.625rem;
+}
+.sp-task-board .sp-task-link > span { min-width:0; }
+.sp-task-board .sp-task-link > svg { color:var(--muted-foreground); align-self:flex-start; margin-top:.125rem; }
+.sp-task-board strong { font-size:.84375rem; line-height:1.4; }
+.sp-task-board small { margin-top:.375rem; }
+.sp-task-board .sp-pr-icon { margin:0 .125rem .125rem auto; color:var(--pr-ink); }
+@container sp-tasks (min-width:51.875rem) {
+  .sp-task-board:has(> section:nth-child(6)) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container sp-tasks (max-width:20rem) {
+  .sp-task-toolbar > :is([role=group],.sp-work-add),.sp-task-pane .sp-pr-title .sp-pr-actions { width:100%; }
+  .sp-task-toolbar [role=group] button { padding-inline:.375rem; }
+  .sp-task-pane .sp-work-form .sp-pr-actions button { flex:1 0 auto; }
+}
+@media (hover:hover) {
+  .sp-task-toolbar [role=group] button:hover { color:var(--foreground); }
+  .sp-task-board li:has(.sp-task-link:hover) { border-color:var(--muted-foreground); }
+}

@@ -19,7 +19,7 @@ const launch=(token:string)=>({...review,action:"launch",selection,token,workspa
 function setup(){
   const parent={id:parentId,projectId,visibility:"visible",environmentId,displayTitle:"Release plan",
     title:"Release plan",providerId:"parent",canSpawnChild:true};
-  const project={id:projectId,sources:[{projectId,path:"/project",id:"source",isDefault:true,hostId:"host_one"}]};
+  const project={id:projectId,name:"Checkout",sources:[{projectId,path:"/project",id:"source",isDefault:true,hostId:"host_one"}]};
   const env={id:environmentId,hostId:"host_one",projectId,status:"ready",lifecycle:{phase:"active"},
     hostLifecycle:"active",path:"/project",isGitRepo:true,branchName:"release"};
   const boards=[{id:board,name:"Checkout",linkedBbProjectId:projectId,prefix:"PAY"}];
@@ -59,8 +59,9 @@ function setup(){
   const knownWorkers:Array<{id:string;projectId:string;parentThreadId:string;archivedAt:number|null;originPluginId:string;
     status:string;runtime:{displayStatus:string};queuedWork:string;hasPendingInteraction:boolean;activity:Record<string,number>}>= [];
   const list=vi.fn(async({archived}:{archived:boolean})=>knownWorkers.filter(row=>(row.archivedAt!==null)===archived));
+  const getProject=vi.fn(async()=>project);
   const sdk={
-    projects:{get:async()=>project},plugins:{callRpc:rpc},environments:{get:async()=>env},
+    projects:{get:getProject},plugins:{callRpc:rpc},environments:{get:async()=>env},
     threads:{get:async({threadId}:{threadId:string})=>threadId===child.id?child:parent,list,spawn,defaultExecutionOptions:defaults},
     providers:{models},
   };
@@ -83,7 +84,7 @@ function setup(){
     return launch((await response.json()).token);
   }
   return {post,prepare,rpc,boards,task,env,project,parent,models,model,provider,spawn,links,attach,child,defaults,list,knownWorkers,
-    restart:start,database};
+    restart:start,database,getProject};
 }
 
 it("allows only a reviewed owner command with the expected fields",async()=>{
@@ -99,16 +100,106 @@ it("allows only a reviewed owner command with the expected fields",async()=>{
   expect(spawn).not.toHaveBeenCalled();
 });
 
-it("provisions one explicitly requested, project-linked board only when necessary",async()=>{
-  const {post,rpc,boards,spawn}=setup();
-  const command={action:"board",projectId,name:"Design",prefix:"DES",nonce:create.nonce};
-  expect((await post(command)).status).toBe(409);
+const first={...create,board:null};
+const retry={...first,nonce:"b".repeat(32)};
+
+it("only provisions a board as part of a complete task save",async()=>{
+  const {post,rpc,boards,spawn,task,models}=setup();
   boards.length=0;
-  const created=await post({...command,nonce:"a".repeat(32)});
-  expect(await created.json()).toEqual({action:"board",projectId,board:"second"});
-  expect(boards).toEqual([{id:"second",name:"Design",prefix:"DES",linkedBbProjectId:projectId}]);
-  expect(rpc.mock.calls.filter(([a])=>a.method==="createProject")).toHaveLength(1);
+  task.projectId="second";
+  task.key="CHEC-1";
+  expect((await post({action:"board",projectId,name:"Design",prefix:"DES",nonce:create.nonce})).status).toBe(400);
+  expect((await post(first,false)).status).toBe(403);
+  expect((await post({...first,title:""})).status).toBe(400);
+  expect(rpc).not.toHaveBeenCalled();
+  const results=await Promise.all([post(first),post(retry)]);
+  expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+  expect(await results.find(r=>r.ok)!.json()).toEqual({action:"create",projectId,board:"second",
+    task:{key:task.key,id:task.id,status:"todo",title:task.title}});
+  expect(boards).toEqual([{id:"second",name:"Checkout",prefix:"CHEC",linkedBbProjectId:projectId}]);
+  expect(rpc.mock.calls.filter(([a])=>a.method.startsWith("create")).map(([a])=>a.input)).toEqual([
+    {name:"Checkout",prefix:"CHEC",color:"blue",linkedBbProjectId:projectId},
+    {projectId:"second",title:create.title,description:create.description,priority:"high",status:"todo"},
+  ]);
   expect(spawn).not.toHaveBeenCalled();
+  expect(models).not.toHaveBeenCalled();
+});
+
+it("uses a single new link but refuses an implicit choice between linked boards",async()=>{
+  const {post,boards,rpc}=setup();
+  boards.push({...boards[0]!,id:"extra"});
+  expect((await post(first)).status).toBe(409);
+  boards.pop();
+  expect((await post(retry)).status).toBe(200);
+  expect(rpc.mock.calls.filter(([a])=>a.method.startsWith("create")).map(([a])=>a.method)).toEqual(["createTask"]);
+});
+
+it("reuses a board linked between the initial read and the provision claim",async()=>{
+  const {post,rpc}=setup();
+  rpc.mockResolvedValueOnce({projects:[]});
+  expect((await post(first)).status).toBe(200);
+  expect(rpc.mock.calls.some(([a])=>a.method==="createProject")).toBe(false);
+});
+
+it.each([first,create])("stops if the target changes immediately before writing",async cmd=>{
+  const {post,rpc}=setup();
+  rpc.mockResolvedValueOnce({projects:[{id:"gone",linkedBbProjectId:projectId}]});
+  expect((await post(cmd)).status).toBe(409);
+  expect(rpc.mock.calls.some(([a])=>a.method.startsWith("create"))).toBe(false);
+});
+
+it("does not save on a newly created board if a second link appears",async()=>{
+  const {post,rpc,boards}=setup();
+  rpc.mockResolvedValueOnce({projects:[]}).mockResolvedValueOnce({projects:[]});
+  expect((await post(first)).status).toBe(409);
+  expect(boards).toHaveLength(2);
+  expect(rpc.mock.calls.some(([a])=>a.method==="createTask")).toBe(false);
+});
+
+it("blocks another provisioning attempt after a lost board receipt, even across reloads",async()=>{
+  const {post,rpc,boards,restart}=setup();
+  boards.length=0;
+  rpc.mockResolvedValueOnce({projects:[]}).mockResolvedValueOnce({projects:[]}).mockRejectedValueOnce(Error("lost"));
+  expect((await post(first)).status).toBe(424);
+  expect((await restart()(retry)).status).toBe(424);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createProject")).toHaveLength(1);
+  expect(rpc.mock.calls.some(([a])=>a.method==="createTask")).toBe(false);
+});
+
+it("keeps a linked board after explicit rejection and reuses it on manual retry",async()=>{
+  const {post,rpc,boards,task}=setup();
+  boards.length=0;
+  task.projectId="second";
+  task.key="CHEC-1";
+  const native=rpc.getMockImplementation()!;
+  rpc.mockImplementation(async args=>args.method==="createTask"?{ok:false}:native(args));
+  expect((await post(first)).status).toBe(422);
+  rpc.mockImplementation(native);
+  expect((await post(retry)).status).toBe(200);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createProject")).toHaveLength(1);
+});
+
+it.each(["throw","wrong board","closed","unlinked"])("retains unknown task claims after %s across reloads",async outcome=>{
+  const {post,rpc,boards,task,restart,database}=setup();
+  const native=rpc.getMockImplementation()!;
+  rpc.mockImplementation(async args=>{
+    if(args.method==="createTask"){
+      if(outcome==="throw")throw Error("lost");
+      if(outcome==="wrong board")task.projectId="other";
+      if(outcome==="closed")task.status="done";
+      if(outcome==="unlinked")boards[0]!.linkedBbProjectId="proj_other";
+    }
+    return native(args);
+  });
+  expect((await post(first)).status).toBe(503);
+  boards[0]!.linkedBbProjectId=projectId;
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.advanceTimersByTime(24*60*60_000);
+  expect((await restart()({...retry,board})).status).toBe(412);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createTask")).toHaveLength(1);
+  expect(database().prepare("SELECT * FROM project_task_saves").all()).toEqual([
+    {intent:expect.stringMatching(/^[a-f0-9]{64}$/),confirmed_at:null},
+  ]);
 });
 
 it("creates a native To do once, with no worker or task body in the response",async()=>{
@@ -443,4 +534,61 @@ it("checks again if a delayed worker appears after release and before a fresh st
   knownWorkers.push({...worker,parentThreadId:"thr_moved"});
   expect((await post(next)).status).toBe(409);
   expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it("allows a visible nested parent only for direct work with BB child permission",async()=>{
+  const {parent,post,prepare,spawn}=directSetup();
+  Object.assign(parent,{parentThreadId:"thr_top"});
+  expect((await post((await prepare()).command)).status).toBe(200);
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({parentThreadId:parentId}));
+  const assigned=setup();
+  Object.assign(assigned.parent,{parentThreadId:"thr_top"});
+  expect((await assigned.post(review)).status).toBe(409);
+  expect(assigned.spawn).not.toHaveBeenCalled();
+});
+
+it.each([{canSpawnChild:false},{canSpawnChild:undefined},{visibility:"hidden"},{lifecycleOwnerThreadId:"thr_owner"},
+  {projectId:"proj_elsewhere"},{parentThreadId:"thr_moved"}])("rechecks nested parent eligibility and ancestry at launch %o",async patch=>{
+  const {parent,post,prepare,spawn}=directSetup();
+  Object.assign(parent,{parentThreadId:"thr_top"});
+  const {command}=await prepare();
+  Object.assign(parent,patch);
+  expect((await post(command)).status).toBe(409);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("refuses to provision after the project changes and releases the unstarted claim",async()=>{
+  const {getProject,project,boards,post,rpc}=setup();
+  boards.length=0;
+  getProject.mockResolvedValueOnce(project).mockResolvedValueOnce({...project,id:"proj_other"});
+  expect((await post(first)).status).toBe(409);
+  expect(rpc.mock.calls.some(([a])=>a.method.startsWith("create"))).toBe(false);
+});
+
+it("avoids a prefix collision without reusing an unrelated board",async()=>{
+  const {post,boards,project,rpc}=setup();
+  project.name="123";
+  boards[0]!.linkedBbProjectId="proj_other";
+  boards[0]!.prefix="TASK";
+  const native=rpc.getMockImplementation()!;
+  rpc.mockImplementation(async args=>args.method==="createTask"?{ok:false}:native(args));
+  expect((await post(first)).status).toBe(422);
+  expect(boards[1]).toMatchObject({prefix:expect.stringMatching(/^TASK[A-F0-9]{6}$/),linkedBbProjectId:projectId});
+  expect(rpc.mock.calls.find(([a])=>a.method==="createTask")![0].input.projectId).toBe("second");
+});
+
+it("rejects duplicate native ids even when only one link points here",async()=>{
+  const {post,boards,rpc}=setup();
+  boards.push({...boards[0]!,linkedBbProjectId:"proj_other"});
+  expect((await post(create)).status).toBe(409);
+  expect(rpc.mock.calls.some(([a])=>a.method.startsWith("create"))).toBe(false);
+});
+
+it("deduplicates concurrent saves across plugin instances and newly opened forms",async()=>{
+  const {post,restart,rpc}=setup();
+  const other=restart();
+  const results=await Promise.all([post(first),other({...retry,board})]);
+  expect(results.map(r=>r.status).sort()).toEqual([200,412]);
+  expect((await restart()({...first,nonce:"c".repeat(32)})).status).toBe(412);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createTask")).toHaveLength(1);
 });

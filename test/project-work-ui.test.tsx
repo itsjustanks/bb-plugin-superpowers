@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { afterEach, expect, it, vi } from "vitest";
 import { toast } from "sonner";
+import { ProjectTasks } from "../components/project-tasks";
 import { TaskForm, TaskReview } from "../components/project-work";
 import { thread } from "./fixtures";
 
@@ -79,23 +80,23 @@ it("requires acknowledgement, release, and a fresh explicit review before offeri
   expect(JSON.parse(fetch.mock.calls[2]![1].body)).toEqual({...target,action:"review"});
 });
 
-it.each([true,false])("reports a hidden save and applies its receipt once (board-only: %s)",async boardOnly=>{
+it.each([true,false])("reports a hidden save and applies its receipt once (missing board: %s)",async missing=>{
   let resolve:(value:unknown)=>void=()=>{};
   const fetch=vi.fn().mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
   vi.stubGlobal("fetch",fetch);
   const notify=vi.spyOn(toast,"success").mockImplementation(()=>1);
   const created=vi.fn();
   const form={workspace:props.workspace,projectId:parent.projectId,close:vi.fn(),created,
-    boards:boardOnly?[]:[{id:task.board,name:"Plans"}]};
+    boards:missing?[]:[{id:task.board,name:"Plans"}]};
   const view=renderSlot({component:TaskForm},form);
-  if(!boardOnly)fireEvent.change(screen.getByRole("textbox",{name:"Task title"}),{target:{value:task.title}});
+  fireEvent.change(screen.getByRole("textbox",{name:"Task title"}),{target:{value:task.title}});
   fireEvent.submit(screen.getByRole("form"));
   view.rerender(<TaskForm {...form} active={false}/>);
-  const reply=boardOnly?{action:"board"}:{action:"create",task};
+  const reply={action:"create",task};
   await act(async()=>resolve(respond({...reply,projectId:parent.projectId,board:task.board})));
-  expect(notify).toHaveBeenCalledWith(boardOnly?"Board created":"Task saved in BB Tasks",
+  expect(notify).toHaveBeenCalledWith("Task saved in BB Tasks",
     {description:expect.anything()});
-  expect(created).toHaveBeenCalledExactlyOnceWith(...(boardOnly?[undefined,task.board]:[task]));
+  expect(created).toHaveBeenCalledExactlyOnceWith(task);
   fireEvent.submit(screen.getByRole("form"));
   expect(fetch).toHaveBeenCalledTimes(1);
 });
@@ -108,16 +109,124 @@ it("keeps a hidden failing save visible on return and handles errors after unmou
   const created=vi.fn();
   const form={workspace:props.workspace,projectId:parent.projectId,close:vi.fn(),created,boards:[]};
   const view=renderSlot({component:TaskForm},form);
+  fireEvent.change(screen.getByRole("textbox",{name:"Task title"}),{target:{value:task.title}});
   fireEvent.submit(screen.getByRole("form"));
   view.rerender(<TaskForm {...form} active={false}/>);
   await act(async()=>resolve({ok:false,status:422}));
   expect(notify).toHaveBeenCalledWith(expect.stringContaining("couldn’t accept"));
   view.rerender(<TaskForm {...form} active/>);
   expect(screen.getByRole("alert").textContent).toMatch(/couldn’t accept/);
-  expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Board name"}).value).toBe("Plans");
+  expect(screen.getByRole<HTMLInputElement>("textbox",{name:"Task title"}).value).toBe(task.title);
   fireEvent.submit(screen.getByRole("form"));
   view.unmount();
   await act(async()=>resolve({ok:false,status:503}));
-  expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("Couldn’t confirm the board"));
+  expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("Couldn’t confirm the save"));
   expect(created).not.toHaveBeenCalled();
+});
+
+const pane={workspace:props.workspace,projectId:parent.projectId};
+const emptyPage={projectId:parent.projectId,boards:[],board:null,rows:[],next:null};
+const page={...emptyPage,boards:[{id:task.board,name:"Planning"}],board:task.board,rows:[task]};
+const saveButton=()=>screen.getByRole<HTMLButtonElement>("button",{name:"Save task"});
+const typeTitle=()=>fireEvent.change(screen.getByLabelText("Task title"),{target:{value:task.title}});
+
+it("opens an editable draft immediately, waits for the inventory, and saves only once",async()=>{
+  let finish:(value:unknown)=>void=()=>{};
+  const fetch=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}))
+    .mockResolvedValueOnce(respond({action:"create",projectId:parent.projectId,board:task.board,task}))
+    .mockResolvedValueOnce(respond(page));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectTasks},{...pane,startNew:true});
+  typeTitle();
+  fireEvent.change(screen.getByLabelText("Description"),{target:{value:"Draft notes"}});
+  expect(saveButton().disabled).toBe(true);
+  await act(async()=>finish(respond(emptyPage)));
+  expect(screen.getByText(/Saving creates a linked/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Task prefix/)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const form=screen.getByRole("form");
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect((await screen.findByText(task.title)).closest("a")?.getAttribute("href")).toBe("/plugins/tasks/tasks/task/PLAN-1");
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual({
+    action:"create",projectId:parent.projectId,board:null,title:task.title,description:"Draft notes",priority:"none",
+    nonce:expect.stringMatching(/^[a-f0-9]{32}$/),
+  });
+});
+
+it("keeps a draft through a board conflict and requires an explicit choice for multiple links",async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(respond(emptyPage)).mockResolvedValueOnce({ok:false,status:409})
+    .mockResolvedValueOnce(respond({...page,boards:[...page.boards,{id:"second",name:"Other"}]}))
+    .mockResolvedValueOnce({ok:false,status:503});
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectTasks},pane);
+  await screen.findByText(/Save your first task/);
+  fireEvent.click(screen.getByRole("button",{name:"New task"}));
+  typeTitle();
+  fireEvent.click(saveButton());
+  fireEvent.click(await screen.findByRole("button",{name:"Refresh boards"}));
+  const chooser=await screen.findByRole("combobox",{name:"Board"});
+  expect(saveButton().disabled).toBe(true);
+  expect(screen.getByDisplayValue(task.title)).toBeTruthy();
+  fireEvent.change(chooser,{target:{value:"second"}});
+  fireEvent.click(saveButton());
+  expect((await screen.findByRole("alert")).textContent).toContain("Check BB Tasks");
+  expect(saveButton().disabled).toBe(true);
+  expect(JSON.parse(fetch.mock.calls[3]![1].body).board).toBe("second");
+});
+
+it("groups the filtered pages by native status and keeps detail and delegation separate",async()=>{
+  const fetch=vi.fn().mockResolvedValueOnce(respond({...page,next:{board:task.board,cursor:"next"}}))
+    .mockResolvedValueOnce(respond({...page,rows:[task,{...task,id:"complete",key:"PLAN-2",title:"Finished",status:"done"}]}));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectTasks},pane);
+  await screen.findByText(task.title);
+  const board=screen.getByRole("button",{name:"Board"});
+  fireEvent.click(board);
+  expect(board.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("heading",{name:"To do 1"})).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Backlog 0"})).toBeTruthy();
+  expect(screen.getByText(/More available/)).toBeTruthy();
+  expect(screen.getByText(/change its status/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Task filter"),{target:{value:"all"}});
+  fireEvent.click(screen.getByRole("button",{name:"Load more tasks"}));
+  const done=await screen.findByText("Finished");
+  expect(done.closest("a")?.getAttribute("href")).toBe("/plugins/tasks/tasks/task/PLAN-2");
+  expect(screen.getByRole("heading",{name:"Done 1"})).toBeTruthy();
+  expect(screen.getByRole("heading",{name:"Canceled 0"})).toBeTruthy();
+  expect(screen.getByText("2 tasks loaded")).toBeTruthy();
+  expect(screen.queryByRole("button",{name:"Review subthread for PLAN-2"})).toBeNull();
+  expect(screen.getByRole("button",{name:"Review subthread for PLAN-1"})).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"List"}));
+  expect(screen.queryByRole("heading",{name:"Done 1"})).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("never applies a late inventory or an old draft to another project",async()=>{
+  let finish:(value:unknown)=>void=()=>{};
+  const fetch=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}))
+    .mockResolvedValueOnce(respond({...emptyPage,projectId:"proj_other"}));
+  vi.stubGlobal("fetch",fetch);
+  const view=renderSlot({component:ProjectTasks},{...pane,startNew:true});
+  typeTitle();
+  view.rerender(<ProjectTasks {...pane} projectId="proj_other"/>);
+  await screen.findByText(/Save your first task/);
+  await act(async()=>finish(respond(page)));
+  expect(screen.queryByDisplayValue(task.title)).toBeNull();
+  expect(screen.queryByText(task.title)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps an unsaved draft local and restores focus on cancel without provisioning",async()=>{
+  const fetch=vi.fn().mockResolvedValue(respond(emptyPage));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectTasks},pane);
+  await screen.findByText(/Save your first task/);
+  const opener=screen.getByRole("button",{name:"New task"});
+  fireEvent.click(opener);
+  typeTitle();
+  fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+  await vi.waitFor(()=>expect(document.activeElement).toBe(opener));
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
