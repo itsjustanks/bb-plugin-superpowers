@@ -16,6 +16,8 @@ import { beforeOpen } from "@/lib/visits";
 import { LeadPicker } from "./project-lead";
 import { ProjectCheckIn } from "./project-check-in";
 import { useProjectLeads } from "@/hooks/use-project-leads";
+import { ProjectSources } from "./project-sources";
+import { openProjectDraft, FiledChats, moveChat, bringChat } from "./project-actions";
 import { ProjectConnections } from "./project-connections";
 import { MainContext, reviewHandoff } from "./project-handoff";
 import { ProjectContext } from "./project-context";
@@ -23,8 +25,10 @@ import { ProjectSettings } from "./project-settings";
 import { ProjectDirectory } from "./project-directory";
 import { ProjectSubthread } from "./project-subthread";
 import { ProjectMemory } from "./project-memory";
+import { ProjectStatus } from "./project-status";
 import { ProjectProgress } from "./project-progress";
 import { ProjectDelegations } from "./project-delegations";
+import { ProjectSwarm } from "./agent-swarm";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { ProjectChecklist, ProjectTasks } from "./project-tasks";
 import { Icon } from "./ui/icon";
@@ -89,6 +93,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
   const guides=tab==="context" || tab==="skills" || tab==="files" ? tab : null;
   const selected=tab==="storage"?"chats":tab;
   const [writingTask,keepTask]=useState(false);
+  const [posting,keepUpdate]=useState(false);
   const [writingMemory,keepMemory]=useState(false);
   const [draftParent,draft]=useState<string>();
   const trigger=useRef<HTMLButtonElement>(null);
@@ -117,7 +122,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
       t.archivedAt==null).sort((a,b)=>b.updatedAt-a.updatedAt||a.id.localeCompare(b.id)),[threads,projectId]);
   const nav=useBbNavigate();
   const settings=parseSettings(useSettings().values);
-  const directory=useProjectLeads(active,settings.assistantThreadId,!!project && status==="ready");
+  const directory=useProjectLeads(threads,settings.assistantThreadId,!!project && status==="ready",projects);
   const lead=directory.error?undefined:directory.leads?.get(projectId)?.thread;
   const parent=side?active.find(t=>t.id===side.threadId):lead;
   const creating=active.find(row=>row.id===draftParent && canLead(row));
@@ -128,7 +133,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
   const go=side?.select??expand;
   function newChat() {
     side?.close();
-    nav.toCompose({projectId,focusPrompt:true});
+    openProjectDraft(nav,projectId);
   }
   function endDraft() {
     draft(undefined);
@@ -168,6 +173,7 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
     </div>}
     {(guides || editingGuide) && <div className="sp-pr-scroll" hidden={!guides}>
       <div className="sp-pr-inner">
+        {guides==="context" && <ProjectSources projectId={projectId} threadId={parent?.id}/>}
         <ProjectContext project={project} threads={active} current={parent} onReading={keepGuide}
           tab={guides} selected={checkout} select={selectCheckout} inChat={!!side}/>
       </div>
@@ -178,6 +184,8 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
           <div className="sp-pr-task-main">
             <ProjectTasks projectId={projectId} onWriting={keepTask} startNew={newTask.current} active={tab==="tasks"}
               workspace={{name,parents:active.filter(canLead),initial:parent?.id}}/>
+            {tab==="tasks" && !writingTask && side && parent && canLead(parent) &&
+              <ProjectSwarm key={parent.id} projectId={projectId} threadId={parent.id} close={side.close}/>}
             {tab==="tasks" && !writingTask && <ProjectDelegations projectId={projectId} threads={active}
               parent={parent} close={side?.close}/>}
           </div>
@@ -198,14 +206,19 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
           <button type="button" className="sp-pr-link" onClick={endDraft}>Back to overview</button></div>}
       </div>
     </div>}
+    {((tab==="overview" && !draftParent) || posting) && <div className="sp-pr-scroll" hidden={tab!=="overview" || !!draftParent}>
+      <div className="sp-pr-inner">
+        <ProjectStatus projectId={projectId} active={tab==="overview" && !draftParent} onWriting={keepUpdate}/>
+        {tab==="overview" && !draftParent && <Overview project={project} threads={active} go={go} side={side}
+          directory={directory} createTask={createTask} newChat={newChat} branch={id=>draft(id)} trigger={trigger}/>}
+      </div>
+    </div>}
     {tab==="artifacts" || tab==="storage" ? <ProjectLibrary projectId={projectId} section={tab}/> :
-      (tab==="connections" || (tab==="overview" && !draftParent) || tab==="chats") &&
+      (tab==="connections" || tab==="chats") &&
       <div className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
-            tab==="chats" ? <ProjectChats project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/> :
-            <Overview project={project} threads={active} go={go} side={side} directory={directory} createTask={createTask}
-              newChat={newChat} branch={id=>draft(id)} trigger={trigger}/>}
+            <ProjectChats all={threads} projects={projects} project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
         </div>
       </div>}
   </section>;
@@ -222,7 +235,8 @@ function MainStatus({directory,project}:Pick<PageScope,"directory"|"project">) {
     <button className="sp-pr-link" type="button" onClick={()=>void directory.choose(project.id,null)}>Keep automatic</button></p>;
 }
 
-function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
+function ProjectChats({project,threads,go,side,settings,directory,all,projects}:PageScope & {
+  all:readonly Thread[]; projects:readonly Project[];
   settings:ReturnType<typeof parseSettings>;
 }) {
   const [selected,select]=useState<Filter>("all");
@@ -291,6 +305,8 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
             title={archive?"Back to active chats":"Show archived chats"} aria-pressed={archive}
             onClick={()=>{pick(false);browseArchive(!archive);search("");more(36);}}><Icon name={archive?"ArrowLeft":"Archive"}/></button>
         </div>
+        {!archive && !choosing && selected==="all" && <FiledChats project={project} threads={all} projects={projects}
+          placements={directory.placed} query={query} open={openChat}/>}
         {choosing && <div className="sp-ho-pick" role="status">
           <span>Choose a chat to hand off</span>
           <button className="sp-pr-link" type="button" autoFocus onClick={()=>{
@@ -329,6 +345,9 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
                 {status[flag]}
               </span>}
             </button>
+            {!archive && !choosing && canLead(t) && !earlier(t) &&
+              <button className="sp-pr-move" type="button" aria-label={"Move in sidebar · "+title} title="Move in sidebar"
+                onClick={e=>moveChat(t,e.currentTarget)}><Icon name="Folder"/></button>}
             {isLead && !choosing && <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
             {!!count && <button type="button" className="sp-pr-children" aria-expanded={open}
               aria-label={(open?"Collapse ":"Expand ")+title+" subthreads"} onClick={()=>{
@@ -349,6 +368,8 @@ function ProjectChats({project,threads,go,side,settings,directory}:PageScope & {
       </section>
     </div>
     <div className="sp-pr-title sp-pr-chat-actions">
+      {!archive && !choosing && <button type="button" className="sp-pr-link"
+        onClick={e=>bringChat(project.id,e.currentTarget)}><Icon name="Folder"/>Bring a chat</button>}
       {!archive && !!rows.length && !choosing && <button className="sp-pr-link" ref={action}
         type="button" onClick={()=>pick(true)}><Icon name="ArrowUpRight"/>Continue chat</button>}
       <button className="sp-pr-link" type="button" onClick={()=>go("storage")}><Icon name="FolderOpen"/>Storage by chat <Icon name="ArrowRight"/></button>

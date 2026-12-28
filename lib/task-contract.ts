@@ -38,6 +38,7 @@ const taskRow = z.object({
 }).strict();
 export type TaskRow = z.infer<typeof taskRow>;
 const linked = taskTarget.extend({
+  unavailable: z.literal("off").optional(),
   boards: z.array(z.object({ id, name: z.string().max(240) }).strict()).optional(),
   rows: z.array(taskRow).max(LINK_PAGE),
   next: page.nullable(),

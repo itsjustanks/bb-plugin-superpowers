@@ -20,7 +20,17 @@ export const purposeRecord=z.object({revision,purpose}).strict();
 
 const shareable = purpose.refine(text => !invalidLesson({ doing:text, avoid:"" }));
 const identity={projectId:projectKey};
+export const stages=z.enum(["on_track","at_risk","off_track","paused","complete"]);
+export const UPDATE_LIMIT=480;
+const message=z.string().trim().max(UPDATE_LIMIT).refine(s=>!/[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(s));
+export const statusLog=z.object({...identity,revision,entries:z.array(z.strictObject({
+  id, stage:stages, message, at:z.number().int().nonnegative().max(8640000000000000),
+})).max(8)}).strict();
+export type ProjectLog=z.infer<typeof statusLog>;
 export const infoRequest=z.discriminatedUnion("action",[
+  z.strictObject({...identity,action:z.literal("status")}),
+  z.strictObject({...identity,action:z.literal("update"),revision,stage:stages,message}),
+  z.strictObject({...identity,action:z.literal("remove-update"),revision,id}),
   z.object({...identity,action:z.literal("read"),threadId:threadId.nullable()}).strict(),
   z.object({...identity,action:z.literal("purpose"),threadId:threadId.nullable(),purpose:shareable,revision}).strict(),
   z.object({...identity,action:z.literal("save"),id:id.nullable(),title,body,revision}).strict(),

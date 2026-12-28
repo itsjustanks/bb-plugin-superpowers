@@ -942,6 +942,25 @@ it.each(["queued","provider","project","parent","checkout","visibility","parent 
   },
 );
 
+it("retires expired receipts across different briefs while preserving unresolved launches",async()=>{
+  const {prepare,post,database,child}=directSetup();
+  vi.useFakeTimers({toFake:["Date"]});
+  const submit=async(title:string)=>post({...(await prepare()).command,title});
+  expect((await submit("First")).status).toBe(200);
+  const db=database();
+  Object.assign(child,{id:"thr_pending",status:"pending",runtime:{displayStatus:"provisioning"}});
+  expect((await submit("Pending")).status).toBe(200);
+  db.prepare("INSERT INTO project_subthread_launches VALUES (?)").run("legacy-unconfirmed");
+  vi.advanceTimersByTime(601_000);
+  Object.assign(child,{id:"thr_third",status:"active",runtime:{displayStatus:"active"}});
+  expect((await submit("Third")).status).toBe(200);
+  expect(db.prepare("SELECT child_id FROM project_subthread_attempts ORDER BY child_id").all()).toEqual([
+    {child_id:"thr_pending"},{child_id:"thr_third"},
+  ]);
+  expect(db.prepare("SELECT COUNT(*) AS n FROM project_subthread_launches").get()).toEqual({n:3});
+  expect((await submit("Pending")).status).toBe(412);
+});
+
 it("preserves legacy locks and honors expired legacy confirmations",async()=>{
   const {prepare,post,spawn,database}=directSetup();
   vi.useFakeTimers({toFake:["Date"]});

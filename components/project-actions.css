@@ -1,0 +1,46 @@
+.sp-channel-row .sp-channel-add, .superpowers .sp-add-child, .sp-pr-chats .sp-pr-move {
+  display:flex; align-items:center; justify-content:center; flex:none;
+  width:2rem; border-radius:.55rem; color:var(--muted-foreground);
+}
+.sp-channel-add svg, .sp-add-child svg { width:1rem; height:1rem; }
+.superpowers .sp-add-child { height:1.7rem; width:1.7rem; }
+.sp-channel-row .sp-channel-add:is(:hover,:focus-visible), .superpowers .sp-add-child:is(:hover,:focus-visible),
+.sp-pr-chats .sp-pr-move:is(:hover,:focus-visible) {
+  color:var(--foreground); background:color-mix(in srgb,var(--foreground) 8%,transparent);
+}
+.sp-add-child:focus-visible { outline:2px solid var(--ring); }
+@media (hover:hover) and (pointer:fine) {
+  .sp-channel-row:not(:hover,:focus-within) .sp-channel-add,
+  .sp-pr-chats li:not(:hover,:focus-within) .sp-pr-move { opacity:0; pointer-events:none; }
+}
+@media (pointer:coarse) {
+  .sp-channel-row .sp-channel-add, .sp-pr-chats .sp-pr-move { width:max(44px,2.75rem); }
+}
+.sp-project.sp-child-modal {
+  --pr-accent:var(--primary); height:auto; max-height:calc(100dvh - 1.5rem); width:min(32rem,100% - 1.5rem);
+  overflow-y:auto; overscroll-behavior:contain; padding:0; gap:0;
+}
+.sp-child-modal .sp-work-form { margin:0; border:none; min-height:auto; flex:none; }
+@container sp-project (max-width:23rem) {
+  .sp-pr-chats .sp-pr-chat strong {
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
+    white-space:normal; overflow-wrap:anywhere; line-height:1.3;
+  }
+  .sp-pr-chats li[data-lead] .sp-pr-chat-icon { display:none; }
+  .sp-pr-chats li[data-lead] .sp-pr-chat { padding-inline-start:.5rem; }
+}
+.sp-filed { margin-block:.5rem; padding-block-end:.625rem; border-bottom:1px solid var(--border); }
+.sp-filed > div { display:flex; align-items:center; }
+.sp-filed button {
+  display:flex; padding:.375rem .5rem; min-width:var(--pr-hit); min-height:var(--pr-hit); gap:.625rem;
+  align-items:center; justify-content:center; border-radius:.65rem; color:var(--muted-foreground); text-align:left;
+}
+.sp-filed button:hover { background:var(--pr-surface); }
+.sp-filed button:first-child { flex:1; justify-content:flex-start; color:var(--foreground); font-size:.875rem; font-weight:520; }
+.sp-filed h3 { padding:.375rem .5rem; color:var(--muted-foreground); }
+.sp-filed span, .sp-filed small, .sp-filed-from { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-filed small { display:block; font-size:.78rem; color:var(--muted-foreground); font-weight:400; }
+.sp-filed-from { font-size:var(--sp-stamp,.75rem); color:var(--muted-foreground); }
+.sp-project-handoff button.sp-file-continue { justify-content:flex-start; padding-inline:0; text-align:left; }
+.sp-filing-note { color:var(--muted-foreground); text-wrap:pretty; }
+.sp-project-handoff .sp-filing-note strong { font-weight:550; color:var(--foreground); }

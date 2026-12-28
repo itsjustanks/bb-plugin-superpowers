@@ -106,3 +106,9 @@ it("rejects a moved checkout and never exposes a mismatched Gateway receipt", as
   snapshot.threadId = "thr_other";
   expect(await (await post(inspect)).json()).toEqual({ projectId, threadId, available: false, partial: false, rows: [] });
 });
+it("marks omitted foreign access as partial without revealing its definition",async()=>{
+  const {post,snapshot}=setup();
+  snapshot.connections=snapshot.connections.filter(c=>c.connection==="foreign");
+  const body=await (await post(inspect)).json();
+  expect(body).toMatchObject({available:true,partial:true,rows:[]});
+});

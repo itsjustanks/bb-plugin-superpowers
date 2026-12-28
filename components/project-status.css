@@ -1,0 +1,35 @@
+.sp-health {
+  color:var(--foreground); min-width:0; padding:0 .75rem; background:var(--pr-surface);
+  border:1px solid var(--pr-line); border-radius:.875rem; font-size:.8125rem; overflow-wrap:anywhere;
+}
+.sp-health-head { display:flex; align-items:center; min-height:var(--pr-hit); gap:.125rem .625rem; flex-wrap:wrap; }
+.sp-health-head > span { display:inline-flex; align-items:center; gap:.45rem; font-weight:590; }
+.sp-health-head > :last-child:not(:first-child) { margin-inline-start:auto; }
+.sp-health-head i { width:.5rem; height:.5rem; background:var(--muted-foreground); opacity:.65; border-radius:50%; }
+.sp-health-head [data-stage] i { opacity:1; background:var(--muted-foreground); }
+.sp-health-head [data-stage="on_track"] i, .sp-health-head [data-stage="complete"] i { background:var(--success,#229b70); }
+.sp-health-head [data-stage="at_risk"] i { background:#d9912c; }
+.sp-health-head [data-stage="off_track"] i { background:var(--destructive); }
+.sp-health time,.sp-health small { color:var(--muted-foreground); font-size:.75rem; font-weight:400; }
+.sp-health .sp-pr-link { min-height:var(--pr-hit); gap:.375rem; font-weight:500; }
+.sp-health .sp-pr-link > svg { width:.875rem; height:.875rem; }
+.sp-health p { white-space:pre-wrap; line-height:1.5; }
+.sp-health form { display:grid; gap:.625rem; padding-block:.5rem .75rem; min-width:0; }
+.sp-health label { display:grid; grid-template-columns:auto 1fr; gap:.25rem .5rem; align-items:center; font-weight:520; }
+.sp-health label small { justify-self:end; }
+.sp-health :is(select,textarea) {
+  grid-column:1/-1; width:100%; min-width:0; display:block; min-height:var(--pr-hit); resize:vertical;
+  font-size:.875rem; font-weight:400; color:var(--foreground); border-radius:.55rem;
+  background:var(--background); padding:.5rem .625rem; border:1px solid var(--border);
+}
+.sp-health .sp-pr-actions { flex-wrap:wrap; justify-content:flex-end; }
+.sp-health ol { list-style:none; margin:0; padding:0; }
+.sp-health li { padding-bottom:.75rem; border-top:1px solid var(--pr-line); }
+.sp-health [role=alert] { color:var(--destructive); padding-bottom:.625rem; }
+.sp-health textarea:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+@container sp-project (max-width:22rem) {
+  .sp-health > .sp-health-head time { display:none; }
+  .sp-health label { grid-template-columns:1fr; }
+  .sp-health label small { justify-self:start; }
+}
+@media (pointer:coarse) { .sp-health :is(select,textarea) { font-size:max(16px,1rem); } }

@@ -21,6 +21,7 @@ import type { MessageMatch } from "@/hooks/use-message-search";
 import { useRefreshMuted } from "@/hooks/use-muted";
 import { useSortableItem, type SortableBindings } from "@/hooks/use-sortable";
 import { avatarBackground, colorById, swatch } from "@/lib/colors";
+import { useSidebarLeads } from "@/hooks/use-project-leads";
 import { earlier, sessionOf } from "@/lib/provider-sessions";
 import { defaultProfile, shortcutIds, type AssistantProfile } from "@/lib/assistant";
 import { roles, type Role } from "@/lib/assistant-rules";
@@ -304,6 +305,11 @@ export function ChatRow({
   const { settings, i18n } = useChat();
   const { t } = i18n;
   const { thread } = row;
+  const placement = useSidebarLeads()?.placed.get(thread.id);
+  const filed = placement && row.project
+    ? <span className="sp-filed-from" title="Original project for files, instructions and connections">
+        From {row.project.isPersonal ? t("folder.personal") : row.project.name}
+      </span> : null;
   const ownLane = thread.status === "error" ? "attention" : laneOf(thread);
   const display = focused ? { ...row, busyChildren: 0,
     lane: ownLane ?? (!waiting && !subThreads?.expanded && row.lane === "working" ? "working" : null) } : row;
@@ -455,6 +461,7 @@ export function ChatRow({
                 <span className="sp-compact-info flex shrink-0 items-center gap-1.5"
                   data-urgent={display.lane === "attention" || display.lane === "working" || undefined}
                 >
+                  {filed}
                   {sessions && <span title={providerName} className="sp-provider">
                     <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
                   </span>}
@@ -484,14 +491,14 @@ export function ChatRow({
                   <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
                   {agent && (!details || details === "provider") && !parentTitle && !snippet &&
                     <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
-                  {details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
+                  {filed ?? (details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
                     <span className="sp-provider-caption" data-role-detail={agent && !details && !sessions || undefined} title={providerName}>
                       <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
                       <span className="truncate">{providerName}</span>
                       {sessions && !earlier(thread) && <span className="sp-previous-count">+{sessions.ids.length - 1} earlier</span>}
                     </span> :
                     <WhereLine row={row} provider={provider} showProject={showProject || details === "workspace"}
-                      showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />}
+                      showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />)}
                   {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
                 </span>
                 {snippet !== undefined ? <Snippet match={snippet} /> : null}

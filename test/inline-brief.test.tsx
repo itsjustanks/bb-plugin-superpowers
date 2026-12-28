@@ -24,7 +24,7 @@ async function setup(extra = {}) {
 it("registers a user-invoked composer item and a pane-bound palette command with no keyboard override",async()=>{
   const {view,host,command}=await setup();
   expect(host.scopes).toEqual(["thread"]);
-  expect(host.plusMenu?.map(i => i.id)).toEqual(["inline-brief","artefacts"]);
+  expect(host.plusMenu?.map(i => i.id)).toEqual(["inline-brief","artefacts","agent-swarm"]);
   expect(command.scopes).toEqual(["thread"]);
   expect(command.defaultShortcut).toBeUndefined();
   const open=vi.fn(()=>true);

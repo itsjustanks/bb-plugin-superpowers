@@ -148,7 +148,14 @@ export function registerChatTasks(bb: BbPluginApi) {
 
   async function linked_tasks(input: LinkedQuery) {
     await chat(sdk, input);
-    const result = await linkedTasks(sdk, input).catch(() => { throw Error("Linked tasks unavailable."); });
+    const result = await linkedTasks(sdk, input).catch(async () => {
+      // Optional BB Tasks may not be installed. Never report an empty
+      // project on an unknown failure or a running plugin's bad response.
+      const inventory = await sdk.plugins.list().catch(() => null);
+      if (inventory && !inventory.plugins.some(p => p.id === "tasks" && p.enabled))
+        return {threadId: input.threadId, projectId: input.projectId, unavailable:"off" as const, rows:[], next:null};
+      throw Error("Linked tasks unavailable.");
+    });
     await chat(sdk, input);
     return result;
   }

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { visibleThreads } from "./assistant-context";
 import { boundedBody } from "./webhook";
 import {
-  PROJECT_INFO, contextDetails, infoRequest, noteBook, purposeRecord, type InfoRequest,
+  PROJECT_INFO, statusLog, contextDetails, infoRequest, noteBook, purposeRecord, type InfoRequest,
 } from "./project-info";
 import { purposeKey, readPurpose } from "./project-purpose";
 import { recentDelegations } from "./project-agents";
@@ -38,6 +38,32 @@ export function registerProjectInfo(bb:BbPluginApi) {
       const [notes,summary,chat]=await Promise.all([book(),readPurpose(bb,projectId,null),thread?readPurpose(bb,projectId,thread):null]);
       if (!await visible()) return empty(404);
       return send(contextDetails.parse({projectId,threadId:thread,book:notes,project:summary,chat}));
+    }
+    // Status is an owner note for this project. It never becomes part of
+    // a thread purpose, a bot's directory or the model's instructions.
+    if (input.action==="status" || input.action==="update" || input.action==="remove-update") {
+      const record="status:"+projectId;
+      const read=async()=>statusLog.parse(await kv.get(record)??{projectId,revision:0,entries:[]});
+      if(input.action==="status") {
+        const page=await read();
+        return page.projectId===projectId ? send(page) : empty(404);
+      }
+      if(writing.has(record))return empty(409);
+      writing.add(record);
+      try {
+        const previous=await read();
+        if(previous.projectId!==projectId || previous.revision!==input.revision)return empty(409);
+        const entries=input.action==="update" ? [
+          {id:randomBytes(16).toString("hex"),stage:input.stage,message:input.message,at:Date.now()},
+          ...previous.entries.slice(0,7),
+        ] : previous.entries.filter(e=>e.id!==input.id);
+        if(input.action==="remove-update" && entries.length!==previous.entries.length-1)return empty(409);
+        const next=statusLog.parse({projectId,revision:previous.revision+1,entries});
+        if((await sdk.projects.get({projectId,signal})).id!==projectId)return empty(404);
+        signal.throwIfAborted();
+        await kv.set(record,next);
+        return send(next);
+      } finally {writing.delete(record);}
     }
     const record=input.action==="purpose"?purposeKey(projectId,thread):key;
     if(writing.has(record))return empty(409);

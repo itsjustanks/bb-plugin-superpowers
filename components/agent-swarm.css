@@ -1,0 +1,81 @@
+.sp-swarm-popup {
+  width:min(100%,23rem);
+  padding:.75rem;
+  max-height:min(72dvh,33rem);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+.sp-swarm, .sp-swarm-note, .sp-swarm-project {
+  min-width:0;
+  font-size:.875rem;
+  line-height:1.4;
+  color:var(--foreground);
+  overflow-wrap:anywhere;
+}
+.sp-swarm { display:grid; gap:.75rem; }
+.sp-swarm .sp-swarm-title, .sp-swarm-project > button { display:flex; align-items:center; gap:.5rem; }
+.sp-swarm .sp-swarm-title svg, .sp-swarm-project > button svg { width:1rem; height:1rem; }
+.sp-swarm p, .sp-swarm small, p.sp-swarm-note, .sp-swarm-limit span {
+  margin:0;
+  font-size:.8125rem;
+  color:var(--muted-foreground);
+  font-weight:400;
+}
+.sp-swarm small { display:block; }
+.sp-swarm p[role=alert] { color:var(--destructive); }
+.sp-swarm > label { display:grid; gap:.375rem; }
+.sp-swarm textarea, .sp-swarm-note textarea, .sp-swarm fieldset, .sp-swarm-limit button {
+  background:var(--background);
+  border:1px solid var(--border);
+  border-radius:.625rem;
+  min-width:0;
+}
+.sp-swarm textarea, .sp-swarm-note textarea { padding:.5rem .625rem; width:100%; color:inherit; resize:vertical; max-height:26dvh; }
+.sp-swarm fieldset { margin:0; padding:.1875rem; }
+.sp-swarm fieldset label {
+  cursor:pointer;
+  display:flex;
+  align-items:baseline;
+  gap:.625rem;
+  border-radius:.5rem;
+  padding:.625rem;
+  font-weight:500;
+}
+.sp-swarm fieldset label:has(:checked) { background:var(--muted); }
+.sp-swarm input { accent-color:var(--foreground); }
+.sp-swarm-limit { display:flex; align-items:center; gap:.375rem; flex-wrap:wrap; }
+.sp-swarm-limit button { width:2.25rem; min-height:2.25rem; }
+.sp-swarm button { cursor:pointer; }
+.sp-swarm button:disabled { opacity:.5; cursor:default; }
+.sp-swarm button.sp-swarm-add, .sp-swarm-limit button[aria-pressed=true] {
+  color:var(--background);
+  background:var(--foreground);
+  border-radius:.625rem;
+  font-weight:550;
+  justify-content:center;
+}
+.sp-swarm button.sp-swarm-add { min-height:2.625rem; padding:.5rem .875rem; }
+.sp-swarm :is(button,textarea,input):focus-visible, .sp-swarm-project > button:focus-visible {
+  outline:2px solid var(--ring); outline-offset:2px;
+}
+.sp-swarm-project { border:1px solid var(--border); border-radius:.875rem; }
+.sp-swarm-project > button { width:100%; text-align:left; padding:.75rem 1rem; }
+.sp-swarm-project > button svg:last-child { margin-left:auto; }
+.sp-swarm-project .sp-swarm { padding:0 1rem 1rem; }
+.sp-swarm-project .sp-swarm-title, .sp-bot-command .sp-swarm-title { display:none; }
+.sp-swarm-changed button { text-decoration:underline; margin-inline-start:.375rem; }
+@media (hover:hover) {
+  .sp-swarm button:not(:disabled):hover { opacity:.83; }
+}
+@media (pointer:coarse) {
+  .sp-swarm textarea { font-size:max(16px,1rem); }
+  .sp-swarm-limit button, .sp-swarm button.sp-swarm-add, .sp-swarm-project > button { min-height:44px; }
+  .sp-swarm-limit button { min-width:44px; }
+}
+@media (max-height:610px) {
+  .sp-bot-command:has(.sp-swarm) > header { padding-block:.25rem; }
+  .sp-bot-command-body:has(.sp-swarm) { padding-top:.5rem; }
+  .sp-swarm { gap:.5rem; }
+  .sp-swarm fieldset label { padding:.375rem .5rem; }
+  .sp-swarm-popup { max-height:79dvh; }
+}

@@ -18,12 +18,13 @@ type ChannelProps = {
   onOpen: (id: string, split: boolean) => void;
   open: () => void;
   overview: () => void;
+  add?: (projectId:string) => void;
   toggle: () => void;
   children: ReactNode;
 };
 
 // These rows belong to the sidebar, never to BB's chat or drag registries.
-export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children}: ChannelProps) {
+export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children,add}: ChannelProps) {
   const t = useT();
   const tree = useId();
   const summary = useId();
@@ -86,6 +87,8 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
             <ProjectColorSubmenu projectId={project.id}/>
           </ContextMenuContent>
         </ContextMenu> : button}
+        {project && add && <button type="button" className="sp-channel-add" aria-label={"New chat in "+name}
+          title={"New chat in "+name} onClick={()=>add(project.id)}><Icon name="Plus"/></button>}
         {project && expands ? <button type="button" className="sp-channel-toggle" aria-label={label}
           aria-controls={collapsed ? undefined : tree} aria-expanded={!collapsed} onClick={toggle}>
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>

@@ -42,6 +42,9 @@ export type AssistantProfile = {
   everywhere: boolean;
   split: boolean;
 };
+// The primary bot gets a display label only. Keep its native BB chat title
+// and any explicit profile name unchanged when the primary slot changes.
+export const PRIMARY_BOT_LABEL = "BB Bot";
 export const defaultProfile: AssistantProfile = {
   name: "", icon: "Bot", color: null, detail: "provider", everywhere: true, split: false,
 };

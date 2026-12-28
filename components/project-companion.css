@@ -1,0 +1,5 @@
+.sp-pr-companion { min-width:0; display:grid; gap:.625rem; overflow-wrap:anywhere; }
+.sp-pr-companion .sp-pr-actions { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:.375rem; }
+.sp-pr-companion .sp-pr-actions button { min-height:var(--pr-hit,2.5rem); }
+.sp-pr-companion strong { font-size:.875rem; font-weight:550; }
+.sp-pr-companion p { margin:.25rem 0; line-height:1.45; }

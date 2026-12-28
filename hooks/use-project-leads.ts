@@ -1,16 +1,19 @@
 import { createContext, useContext, useMemo, useRef } from "react";
-import { experimental_useRpcQuery, useRpc, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import { experimental_useRpcQuery, useRpc, type PluginSidebarProject as Project, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { shortcutIds } from "@/lib/assistant";
 import { leadRpc } from "@/lib/project-lead-contract";
+import { placedChats } from "@/lib/project-filing";
 import { projectLeads } from "@/lib/project-leads";
 
-export function useProjectLeads(threads:readonly Thread[], bots:unknown, enabled=true) {
+export function useProjectLeads(threads:readonly Thread[], bots:unknown, enabled=true, projects?:readonly Project[]) {
   const rpc=useRpc<typeof leadRpc>();
   const {data,refetch,error,isLoading}=experimental_useRpcQuery({contract:leadRpc,method:"project_leads_get",input:null,enabled});
   const saving=useRef(false);
+  const placed=useMemo(()=>placedChats(threads,projects??[],data?.filings?.rows??[],data?.replacements??[]),
+    [threads,projects,data]);
   const leads=useMemo(()=>enabled && data
-    ? projectLeads(threads,data.replacements,data,shortcutIds(bots)) : null,[data,bots,threads,enabled]);
+    ? projectLeads(placed.size ? threads.filter(t=>!placed.has(t.id)) : threads,data.replacements,data,shortcutIds(bots)) : null,[data,bots,threads,enabled,placed]);
   async function choose(projectId:string,threadId:string|null) {
     if (saving.current || !data) return;
     saving.current=true;
@@ -25,7 +28,7 @@ export function useProjectLeads(threads:readonly Thread[], bots:unknown, enabled
       finally { saving.current=false; }
     }
   }
-  return {leads,choose,error,isLoading,refetch,replacements:data?.replacements};
+  return {leads,placed,filings:data?.filings,choose,error,isLoading,refetch,replacements:data?.replacements};
 }
 
 const ProjectLeadsContext=createContext<ReturnType<typeof useProjectLeads>|null>(null);

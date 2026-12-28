@@ -17,6 +17,7 @@ A checkout test is running. The refund email is still a draft. Yesterday’s lau
 | Get back up to speed before replying | [Work so far](#pick-up-where-you-left-off) |
 | Reopen a dashboard, file or answer | [Artifacts](#open-a-dashboard-in-the-chat) |
 | Give a side task its own context | [Send as subthread](#keep-a-side-task-separate) |
+| Split work across models and verify the result | [Agent swarm](docs/guide.md#agent-swarm) |
 | Give an assistant a job and an inbox | [Pin as bot](#give-each-pin-a-job) |
 | Show an editor the exact frame to change | [Media Studio](#review-a-cut-or-a-screenshot) |
 | Read a draft, explore a tool result or check a deployment | [Inline brief](#get-a-brief-without-leaving-the-chat) |
@@ -88,13 +89,15 @@ Open **Projects** from BB’s menu to see every project, including ones with no 
 
 [![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
-**Catch up.** Open **Overview → Work so far** for recent updates with a link to each source chat. **Chats** has the full tree, archive and storage by chat. Use **Change** beside the main chat to choose another parent. A confirmed provider **Replace** carries the role forward.
+**Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** beside the main chat to choose another parent. A confirmed provider **Replace** carries the role forward.
 
-**Split the work.** Choose **New chat** for a separate conversation or **New subthread** for an agent that reports to its parent. In **Tasks**, write a task, track existing subthreads or delegate a task from a linked BB board. Review the model, checkout and instructions before starting a worker.
+**Split the work.** Use **+** on a project to start an independent chat, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
 
-**Keep the right context.** In **Context**, set the project name and description, describe a chat’s purpose, upload a short reference or edit the checkout’s `AGENTS.md`. Browse **Files** and **Skills** separately. **Memory** keeps private notes apart from the agreements you choose to share with agents.
+**Coordinate a team.** In a parent chat, choose **+ → Agent swarm**. Try “Check the payment retry flow, fix the duplicate order and verify the receipt.” Start with **Plan only**. To authorize delegation, choose **Plan and delegate**, set a limit including the reviewer and read the request before sending. The coordinator can use different providers for implementation and review. [How model choice and usage work](docs/guide.md#agent-swarm)
 
-**Continue elsewhere.** If a chat started in Personal or has grown too long, choose **Continue in a project…**. Review the short handoff and the destination before opening an unsent draft. The original history and files stay in place.
+**Keep the right context.** See which settings come from the server, project or chat. Drop a short reference into **Project knowledge**, edit a checkout’s guides visually and review the changes. Browse **Files** and **Skills** separately. In **Memory**, add Do’s and Don’ts one rule at a time and choose whether to share them.
+
+**Organize an existing chat.** Choose **Move in sidebar** or **Chats → Bring a chat** to group it under another project. The original workspace, access and history stay together. To work in a different checkout, use **Continue in a project…** and review the handoff before sending.
 
 New installations start in **Threads**. Projects keeps pins inside each project by default. Enable **Show pinned chats above projects** for a separate pin group. [Project settings and limits](docs/guide.md#project-channels)
 
@@ -126,7 +129,9 @@ If your agents use apps with hundreds of tools, review the optional [CLI Manager
 
 [![The Studio assistant has the Project lead role and a purpose you can edit.](screenshots/showcase/bots.png)](docs/guide.md#give-a-pinned-chat-a-job)
 
-Choose **Pin as bot** on a top-level chat. On desktop, your first bot stays above the tabs while you scroll. On a phone, it scrolls away to leave room for the chat list. The tray opens **Bots and inbox**, where **Reorder bots** lets you choose which one comes first.
+Choose **Pin as bot** on a top-level chat. One primary shortcut stays above the tabs on desktop and scrolls with the list on phones. Its default label is **BB Bot**. The tray opens **Bots and inbox** for the other bots and **Reorder bots**. Each keeps its own identity, rules and inbox.
+
+Tap the bot’s name in the composer to check priorities, prepare a swarm, explore MCP Apps or choose a model. Switching providers prepares a new conversation in BB. Review the draft before sending.
 
 Select **Tasks** beneath a bot to see what needs you, what’s running and what’s queued. Each running chat can show its current step. Open a checklist to see the plan and linked tickets, or check **Upcoming** for schedules. [Check a bot’s work](docs/guide.md#check-a-bots-work)
 

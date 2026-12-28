@@ -57,7 +57,7 @@ import { ChatProvider, useChat } from "./chat-context";
 import { AssistantSettings, useAssistants } from "./assistant-settings";
 import { useInboxCounts } from "./assistant-inbox";
 import { useAssistantRoster } from "@/hooks/use-assistant-rules";
-import { defaultProfile } from "@/lib/assistant";
+import { PRIMARY_BOT_LABEL, defaultProfile } from "@/lib/assistant";
 import { laneOf } from "@/lib/status";
 import { providerLabel, sessionIds } from "@/lib/provider-sessions";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
@@ -80,6 +80,7 @@ import { FolderTabs } from "./folder-tabs";
 import { useFolderLabel } from "./folder-menu";
 import { FoldersProvider, useFolders } from "./folders-context";
 import { useProjectLeads, ProjectLeadsProvider } from "@/hooks/use-project-leads";
+import { openProjectDraft } from "./project-actions";
 import { ProjectChannel, UnstartedProjects } from "./project-channel";
 import { GroupHeader } from "./group-header";
 import { NewChatButton } from "./new-chat-button";
@@ -232,7 +233,6 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const [workView, setWorkView] = useState<{
     id: string; shortcut: string; trigger: HTMLButtonElement; section: WorkSection;
   } | null>(null);
-  const [showOtherBots, setShowOtherBots] = useState(false);
   const restoreAssistantFocus = () => {
     if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
   };
@@ -320,41 +320,35 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
     const rows = new Map<string, { chat: Chat; shortcut: string; profile: typeof defaultProfile }>();
     for (const shortcut of shortcuts) {
       const chat = eligible.get(shortcut);
-      if (chat && !rows.has(chat.thread.id)) rows.set(chat.thread.id,
-        { chat, shortcut, profile: profiles.get(shortcut)?.profile ?? defaultProfile });
+      if (!chat || rows.has(chat.thread.id)) continue;
+      const saved = profiles.get(shortcut)?.profile ?? defaultProfile;
+      const profile = rows.size === 0 && !saved.name ? {...saved,name:PRIMARY_BOT_LABEL} : saved;
+      rows.set(chat.thread.id,{chat,shortcut,profile});
     }
     return rows;
   }, [chats, shortcuts, profiles, status]);
-  const visibleAssistants = useMemo(() => new Map([...assistants].filter(([, a]) =>
-    (a.profile.everywhere || currentFolder?.kind === "all") && !archiveMode && needle === "" && !searchOpen)),
-    [assistants, currentFolder?.kind, archiveMode, needle, searchOpen]);
+  // One home row across devices. Other profiles stay in the tray and
+  // their chats keep BB's native parent, project, pin and keyboard order.
+  const [primary, ...otherBots] = assistants.values();
+  const leadBot = primary && (primary.profile.everywhere || currentFolder?.kind==="all") &&
+    !archiveMode && !needle && !searchOpen ? primary : undefined;
+  const leadId = leadBot?.chat.thread.id;
   // A bot already in the shortcut strip must not consume an A–Z slot.
-  const pinRows = useMemo(() => settings.alphabeticalPins && visibleAssistants.size
-    ? chats.filter(chat => !visibleAssistants.has(chat.thread.id)) : chats,
-    [settings.alphabeticalPins, chats, visibleAssistants]);
+  const pinRows = useMemo(() => settings.alphabeticalPins && leadId
+    ? chats.filter(chat => chat.thread.id !== leadId) : chats,
+    [settings.alphabeticalPins, chats, leadId]);
   const { ordered, movePin, resetFor } = usePinnedOrder(pinRows, settings.alphabeticalPins, i18n.locale, t("toast.reorderFailed"));
   const search = useMemo(() => needle
     ? searchChats(ordered, projects, needle, messageSearch.matches, currentFolder,
         new Map([...assistants].map(([id, a]) => [id, a.profile.name])))
     : null, [ordered, projects, needle, messageSearch.matches, currentFolder, assistants]);
-  // Extra shortcuts are visual siblings of the main bot's subthreads. Never
-  // reparent them in BB or let one bot inherit another's settings or inbox.
-  const [leadBot, ...otherBots] = visibleAssistants.values();
   const workFor = useMemo(() => shortcuts.length ? indexBotWork(threads) : null, [threads, shortcuts.length]);
-  const workBot = workView && visibleAssistants.get(workView.id);
+  const workBot = workView && assistants.get(workView.id);
   const work = workView && workBot?.shortcut === workView.shortcut && workFor?.(workView.id);
   useEffect(() => { if (workView && !work) setWorkView(null); }, [workView, work]);
-  const leadId = leadBot?.chat.thread.id;
-  const pending = [...visibleAssistants.values()].reduce((n, bot) =>
+  const pending = [...assistants.values()].reduce((n, bot) =>
     n + (bot.shortcut === bot.chat.thread.id ? inboxCounts.get(bot.shortcut) ?? 0 : 0), 0);
-  useEffect(() => { if (!leadBot || !focused) setTray(null); }, [leadId, focused]);
-  const activeBot = otherBots.some(({ chat }) => chat.thread.id === activeThreadId ||
-    chat.children.some(child => child.id === activeThreadId));
-  const [botFoldedHere, setBotFoldedHere] = useState(false);
-  useLayoutEffect(() => setBotFoldedHere(false), [activeThreadId, leadId]);
-  const revealBots = activeBot && !botFoldedHere;
-  const botActivity = otherBots.some(({ chat }) => chat.unread || chat.lane === "attention" ||
-    chat.lane === "working" || inboxCounts.get(chat.thread.id));
+  useEffect(() => { if (!leadId) setTray(null); }, [leadId]);
   const editing = editor && (editor.shortcut
     ? assistants.get(editor.id)?.shortcut === editor.shortcut ? assistants.get(editor.id)?.chat : null
     : chats.find(row => row.thread.id === editor.id && !row.thread.isHidden && !row.thread.isArchived && !row.thread.parentThreadId));
@@ -371,7 +365,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       .sort((a,b) => Number(!!b.role) - Number(!!a.role) || Number(b.pinned) - Number(a.pinned) || a.title.localeCompare(b.title));
   }, [editorId, threads, projects, roster]);
   const matched = search?.rows ?? (archiveMode ? archivedChats : ordered).filter(chat =>
-    !visibleAssistants.has(chat.thread.id) && (archiveMode || !currentFolder || currentFolder.matches(chat)),
+    chat.thread.id !== leadId && (archiveMode || !currentFolder || currentFolder.matches(chat)),
   );
   // Quiet old chats hide behind one button; search and Attention see all.
   const cutoff = settings.hideQuietAfterDays > 0 ? now - settings.hideQuietAfterDays * DAY : null;
@@ -387,14 +381,14 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const { grouping } = useSidebarView(settings.projects);
   const channels = grouping === "channels";
   const grouped = (channels || grouping === "headers") && !subView && !archiveMode && needle === "";
-  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels);
+  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels,projects);
   const groups = !grouped ? [] : channels
     ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
-        [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)),
-        projectDirectory.error ? undefined : projectDirectory.leads ?? undefined)
+        leadBot && (!currentFolder || currentFolder.matches(leadBot.chat)) ? [leadBot.chat] : [],
+        projectDirectory.error ? undefined : projectDirectory.leads ?? undefined, projectDirectory.placed)
     : groupByProject(shown, projects);
   const startLead=(projectId:string)=>{
-    navigate.toCompose({projectId,focusPrompt:true});
+    openProjectDraft(navigate,projectId);
     onNavigate();
   };
   const overview=(projectId:string)=>{
@@ -402,9 +396,10 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
     onNavigate();
   };
   const unused=useMemo(()=>{
-    const used=new Set(threads.filter(t=>!t.isHidden && !t.isArchived && t.archivedAt==null).map(t=>t.projectId));
+    // A child stays with its displayed parent when its family is filed.
+    const used=new Set(chats.map(({thread:t})=>projectDirectory.placed.get(t.id)?.destination ?? t.projectId));
     return projects.filter(p=>!used.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name,i18n.locale,{numeric:true}));
-  },[threads,projects,i18n.locale]);
+  },[chats,projects,i18n.locale,projectDirectory.placed]);
   const channel = useProjectChannels(groups, activeThreadId, activeProjectId);
   const pages = grouped ? projectPages(groups, channels ? channel.closed : collapsed) : null;
   const pageKey = subView ? "focus/" + subView : (grouped ? grouping + "/" : "") + activeFolder;
@@ -448,10 +443,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       if (!expanded.has(id)) toggleChat(id);
     },
   });
-  const renderBranch = (chat: Chat, nested = false) => (
+  const renderBranch = (chat: Chat) => (
     <SubThreadRows
       followUps={focused ? activity.followUps : undefined}
-      nested={nested}
       row={chat}
       protection={protection}
       folded={folded}
@@ -471,9 +465,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const renderRow = (chat: Chat) => {
     const { id } = chat.thread;
     const shortcut = assistants.get(id);
-    const isAssistant = visibleAssistants.has(id);
-    const isLead = !focused && isAssistant && id === leadId && otherBots.length > 0;
-    const nested = isAssistant && id !== leadId;
+    const isAssistant = id === leadId;
     const profile = shortcut?.profile ?? defaultProfile;
     const role = roster.get(id);
     const edit = (trigger: HTMLElement) => setEditor({ id, trigger,
@@ -482,16 +474,11 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       (settings.expandChildren || id === recentParent) && chat.children.length > 0;
     const childActive = !search && activeThreadId !== null && chat.children.some((child) => child.id === activeThreadId);
     // An open chat shows where you are among its children, so it lets go of the highlight.
-    const isOpen = (hasChildren || isLead) && (expanded.has(id) || (isLead && revealBots));
-    const toggle = () => {
-      // An automatic reveal lasts only while that chat is selected. An
-      // explicit collapse must still work without flipping the saved state.
-      if (isLead && activeBot) setBotFoldedHere(isOpen);
-      if (expanded.has(id) === isOpen) toggleChat(id);
-    };
+    const isOpen = hasChildren && expanded.has(id);
+    const toggle = () => toggleChat(id);
     const waiting = focused && !archiveMode && !search && !isOpen && !subView
       ? activity.previews.get(id) : undefined;
-    const preview = isAssistant && !nested && !subView && profile.detail !== "minimal" &&
+    const preview = isAssistant && !subView && profile.detail !== "minimal" &&
       workFor?.(id, muted);
     const props = {
       row: chat,
@@ -499,9 +486,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       waiting: !!waiting?.length,
       followUp: focused ? activity.followUps.get(id) : undefined,
       active: activeThreadId !== null && (id === activeThreadId || (childActive && !isOpen)),
-      subThreads: hasChildren || isLead ? {
-        expanded: isOpen, onToggle: toggle, count: hasChildren ? chat.children.length : 0,
-        bots: isLead ? otherBots.length : 0, activity: isLead && botActivity && !isOpen,
+      subThreads: hasChildren ? {
+        expanded: isOpen, onToggle: toggle, count: chat.children.length,
+        bots: 0, activity: false,
       } : null,
       now,
       provider: providerById.get(chat.thread.providerId) ?? null,
@@ -511,8 +498,8 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
       assistant: isAssistant ? { profile, edit, touch: touch || focused, route: activeThreadId,
-        parent: nested ? leadId : undefined, count: inboxCounts.get(id),
-        tray: focused && !nested ? { count: pending, open: setTray } : undefined } : undefined,
+        count: inboxCounts.get(id),
+        tray: focused || otherBots.length ? { count: pending, open: setTray } : undefined } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
@@ -534,7 +521,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
             show={(trigger, section) => setWorkView({ id, shortcut: shortcut.shortcut, trigger, section })} /> :
           waiting && <WaitingChild items={waiting} active={activeThreadId} open={open} more={() => selectView("needs")} />}
         {isOpen && hasChildren ? (
-          renderBranch(chat, nested)
+          renderBranch(chat)
         ) : null}
       </Fragment>
     );
@@ -636,12 +623,6 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
               } as CSSProperties : undefined}>
               {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
                 {renderRow(leadBot.chat)}
-                {otherBots.length > 0 && ((focused ? showOtherBots : expanded.has(leadBot.chat.thread.id)) || revealBots) &&
-                  <li className="sp-other-bots">
-                    <ul aria-label="Other bots">
-                      {otherBots.map(({ chat }) => renderRow(chat))}
-                    </ul>
-                  </li>}
               </ul>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
                 {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.required} optional={activity.followUps.size} choose={selectView}
@@ -702,7 +683,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                     note(emptyText)
                   ) : page ? (
                     page.groups.map((group, index) => channels ? (
-                      <ProjectChannel key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
+                      <ProjectChannel add={startLead} key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
                         sticky={settings.stickyHeadings} activeThreadId={activeThreadId} onOpen={open}
                         toggle={() => channel.change(group.key, channel.closed.has(group.key))}
                         overview={()=>group.project && overview(group.project.id)}
@@ -778,17 +759,11 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
             if (workView.trigger.isConnected && !workView.trigger.closest('[inert],[aria-hidden="true"]'))
               workView.trigger.focus({ preventScroll: true });
           }} />}
-        {tray && leadBot && focused && <BotHome bots={[leadBot, ...otherBots]} shortcuts={shortcuts} active={activeThreadId} counts={inboxCounts}
+        {tray && leadBot && <BotHome bots={[leadBot, ...otherBots]} shortcuts={shortcuts} active={activeThreadId} counts={inboxCounts}
           tasks={({ chat, shortcut }) => {
             setTray(null);
             setWorkView({ id: chat.thread.id, shortcut, trigger: tray, section: "Tasks" });
           }}
-          expanded={showOtherBots || revealBots}
-          toggle={otherBots.length ? () => {
-            setShowOtherBots(!(showOtherBots || revealBots));
-            setBotFoldedHere(showOtherBots || revealBots);
-            setTray(null);
-          } : undefined}
           restore={() => {
             const trigger = tray.isConnected ? tray : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
             if (trigger && !trigger.closest('[inert],[aria-hidden="true"]')) trigger.focus({ preventScroll: true });

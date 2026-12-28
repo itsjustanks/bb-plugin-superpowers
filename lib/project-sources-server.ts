@@ -59,7 +59,10 @@ async function inspectChat(sdk: Sdk, input: Extract<SourceRequest, { action: "ch
   result.available = true;
   const seen = new Set<string>();
   for (const row of snapshot.connections) {
-    if (row.homeProjectId !== null && row.homeProjectId !== projectId) continue;
+    if (row.homeProjectId !== null && row.homeProjectId !== projectId) {
+      if (row.on) result.partial = true;
+      continue;
+    }
     const name = routeName.safeParse(row.connection);
     if (!name.success || seen.has(name.data) || result.rows.length >= 80) {
       result.partial = true;

@@ -20,7 +20,7 @@ export const SETTINGS = {
   assistantThreadId: {
     type: "string",
     label: "Bot shortcuts",
-    description: "Choose Pin as bot in each chat’s menu. The first visible bot leads the row. Use the tray to see other bots and subthreads. IDs are in display order, separated by commas.",
+    description: "The first visible bot is pinned. Add others from a chat menu and choose the primary in Bots and inbox. Saved IDs are in order, separated by commas.",
     default: "",
   },
   agentMailApiKey: {

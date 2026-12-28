@@ -12,8 +12,11 @@ import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
 import { replyStatus } from "./lib/reply-status";
+import { projectFilingStore } from "./lib/project-filing";
 import { createProjectLeadStore } from "./lib/project-lead-store";
 import { createPinPlaceStore } from "./lib/pin-place-store";
+import { registerProjectSources } from "./lib/project-sources-server";
+import { registerProjectGuides } from "./lib/project-guide-store";
 import { registerProjectHome } from "./lib/project-access";
 import { registerProjectInfo } from "./lib/project-info-store";
 import { registerProjectRename } from "./lib/project-rename";
@@ -61,6 +64,8 @@ export default function plugin(bb: BbPluginApi) {
   registerArtifactStorage(bb);
   registerProjectHome(bb);
   registerProjectInfo(bb);
+  registerProjectSources(bb);
+  registerProjectGuides(bb);
   registerProjectRename(bb);
   registerProjectKnowledge(bb);
   registerProjectProgress(bb);
@@ -299,12 +304,17 @@ export default function plugin(bb: BbPluginApi) {
     const values = await settings.get();
     return values.replaceProviderSwitches === true && values.foldChildren !== false;
   }, leads.inherit);
+  const filing = projectFilingStore(bb, async () => (await switches.get()).links);
   const pinPlaces = createPinPlaceStore(bb);
   bb.rpc.register(rpcContract, {
     project_leads_get: async (_, ctx) => {
-      const [state,replacements]=await Promise.all([leads.get(ctx.experimental_user.id),switches.get().then(leads.replacements)]);
-      return {...state,replacements};
+      const user = ctx.experimental_user.id;
+      const [state,replacements,filings]=await Promise.all([
+        leads.get(user), switches.get().then(leads.replacements), filing.get(user).catch(()=>undefined),
+      ]);
+      return {...state,replacements,...(filings && {filings})};
     },
+    project_place_set: (input, ctx) => filing.set(ctx.experimental_user.id, input),
     project_lead_set: (input, ctx) => leads.set(ctx.experimental_user.id, input),
     pin_places_get: (_, ctx) => pinPlaces.get(ctx.experimental_user.id),
     pin_places_set: (input, ctx) => pinPlaces.set(ctx.experimental_user.id, input),

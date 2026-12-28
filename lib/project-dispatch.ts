@@ -152,8 +152,17 @@ function subthreadAttempts(bb:BbPluginApi,input:SubthreadLaunch){
     read,legacy,
     claim:(previous:SubthreadAttempt[],parentHash:string,server:boolean)=>db.transaction(()=>{
       if(legacy() || fingerprint(previous)!==fingerprint(read()))return;
-      db.prepare("DELETE FROM project_subthread_attempts WHERE intent=? AND confirmed_at<=?").run(intent,cutoff);
-      db.prepare("DELETE FROM project_subthread_receipts WHERE intent=?").run(intent);
+      // Retire old confirmations on the next claim, even if their exact
+      // prompt is never used again. An unresolved attempt has no expiry.
+      db.prepare(`DELETE FROM project_subthread_launches WHERE intent IN (
+        SELECT intent FROM project_subthread_attempts WHERE state='confirmed' AND confirmed_at<=?
+        UNION SELECT intent FROM project_subthread_receipts WHERE confirmed_at<=?
+      ) AND NOT EXISTS (
+        SELECT 1 FROM project_subthread_attempts AS a WHERE a.intent=project_subthread_launches.intent
+        AND (a.state!='confirmed' OR a.confirmed_at IS NULL OR a.confirmed_at>?)
+      )`).run(cutoff,cutoff,cutoff);
+      db.prepare("DELETE FROM project_subthread_attempts WHERE state='confirmed' AND confirmed_at<=?").run(cutoff);
+      db.prepare("DELETE FROM project_subthread_receipts WHERE confirmed_at<=?").run(cutoff);
       db.prepare("INSERT OR IGNORE INTO project_subthread_launches (intent) VALUES (?)").run(intent);
       const id=randomBytes(16).toString("hex");
       db.prepare(`INSERT INTO project_subthread_attempts

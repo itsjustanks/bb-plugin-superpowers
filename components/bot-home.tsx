@@ -22,10 +22,10 @@ export function BotTray({ count, open }: { count: number; open: (button: HTMLBut
 }
 
 type Bot = { chat: Chat; profile: AssistantProfile; shortcut: string };
-export function BotHome({ bots, shortcuts, counts, active, close, restore, select, edit, tasks, expanded, toggle }: {
+export function BotHome({ bots, shortcuts, counts, active, close, restore, select, edit, tasks }: {
   bots: Bot[]; counts: Map<string, number>; active: string | null; close: () => void; restore: () => void;
   shortcuts: string[];
-  select: (bot: Bot) => void; edit: (bot: Bot, inbox: boolean) => void; expanded: boolean; toggle?: () => void;
+  select: (bot: Bot) => void; edit: (bot: Bot, inbox: boolean) => void;
   tasks: (bot: Bot) => void;
 }) {
   const colors = useProjectColors();
@@ -38,7 +38,7 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
       onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restore}>
       <DialogHeader className="p-4">
         <DialogTitle>{ordering ? "Reorder bots" : "Bots and inbox"}</DialogTitle>
-        <DialogDescription className={ordering ? "sr-only" : "sp-bot-note"}>Open a chat, view its tasks or check its inbox.</DialogDescription>
+        <DialogDescription className={ordering ? "sr-only" : "sp-bot-note"}>The first bot is pinned. Open another bot here or in its project.</DialogDescription>
       </DialogHeader>
       {ordering ? <BotOrder items={bots.map(bot => ({
         id: bot.shortcut, name: bot.profile.name || bot.chat.thread.displayTitle,
@@ -56,7 +56,7 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
           const color = profile.color ?? colors.threadColorOf(thread, chat.project?.id ?? null).id;
           const connected = shortcut === thread.id;
           const state = reasonFor(thread);
-          const description = bot === lead ? "Primary · " + providerLabel(thread.providerId) :
+          const description = bot === lead ? "Primary · " + providerLabel(thread.providerId) + (label !== thread.displayTitle ? " · "+thread.displayTitle : "") :
             state === "reply" ? "Needs you" : state === "failed" ? "Check error" :
             state === "working" ? "Working" : state === "queued" ? "Queued" : providerLabel(thread.providerId);
           return <li key={thread.id}>
@@ -80,9 +80,6 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
             icon={lead.profile.icon} provider={providerLabel(primary.providerId)}
             name={lead.profile.name || primary.displayTitle} accent="var(--primary)" showLabel openChat={() => select(lead)}/>
           <button type="button" onClick={() => edit(lead,false)}><Icon name="Settings" className="size-4"/>Bot preferences</button>
-        </div>}
-        {toggle && <div className="sp-browser-foot">
-          <button type="button" onClick={toggle}>{expanded ? "Fold other bots" : "Show other bots in sidebar"}</button>
         </div>}
       </div>}
     </DialogContent>

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import { ProjectCompanion } from "./project-companion";
+import { type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import type { ProjectTaskPage } from "@/lib/project-home";
 import { taskStatus, type TaskRow } from "@/lib/task-contract";
 import { TaskBody } from "./chat-tasks";
@@ -38,7 +39,6 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
   const add=useRef<HTMLButtonElement>(null);
   const [query,load]=useState<{page?:Page}>({});
   const [failure,fail]=useState<"off" | "unavailable">();
-  const nav=useBbNavigate();
   const [filter,select]=useState("open");
   const [boardView,switchView]=useState(false);
   const previous=useRef<Results | undefined>(undefined);
@@ -131,8 +131,10 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
       <TaskReview active={active} key={writing.id} workspace={workspace} projectId={projectId} task={writing} close={close}/>)}
     {notice && <p role="status">{notice}</p>}
     {busy && !state && <p role="status">Checking linked boards…</p>}
-    {failure==="off" && <p>Enable Tasks in BB’s plugin settings to see linked boards.{" "}
-      <button type="button" className="sp-pr-link" onClick={()=>nav.experimental_toSettings({section:"plugins"})}>Open Plugins</button></p>}
+    {failure==="off" && <>
+      <p>Use BB Tasks to save and delegate project work.</p>
+      <ProjectCompanion id="tasks" refresh={refresh}/>
+    </>}
     {failure==="unavailable" && <p role="alert">Couldn’t read the linked boards. <button type="button" className="sp-pr-link"
       onClick={refresh}>Try again</button></p>}
     {state && !state.boards.length && !writing && <p>Save your first task to create a linked board, or link an existing board in BB Tasks.</p>}

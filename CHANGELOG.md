@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.0
+
+- Give independent work to BB subthreads with **Agent swarm**. Plan first or draft a delegation request that reserves a reviewer. The current chat stays in charge. Nothing starts when you open the panel.
+- Choose a compatible provider for a worker in a verified workspace. Repeated requests can open the existing subthread. Uncertain launches stay protected against duplicate starts.
+- Open **+** on projects and chats, record a status update and organize an existing conversation under another project with **Move in sidebar**. Its original checkout and permissions stay intact.
+- Save a first task without setting up a board by hand. Switch between a list and a board. Review the built-in Tasks or Memory plugin before installing or enabling it.
+- Drop knowledge files, edit project guides visually, check proposed changes and preview files in BB. Inspect context and MCP access by scope. Add Do’s and Don’ts as individual rules.
+- Keep one primary bot above the list, with other bots in the tray. The bot menu includes check-ins, app connections, delegation and model selection.
+
 ## 0.29.0
 
 - New installations start with parent threads. Switch views per device, find every project from the Projects menu and open project tools from any parent. Projects mode puts the main chat on the project row and shows an arrow when there is more to see.

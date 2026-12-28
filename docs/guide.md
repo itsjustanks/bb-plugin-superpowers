@@ -168,7 +168,7 @@ The hint uses English phrases and word overlap. After 800 ms it compares a singl
 
 **Projects** in the BB menu opens the directory. Search by project or main chat, filter by activity and open a project’s overview or chats. You can start planning in an empty project. Choose **New task**, **Add context** or **Start a chat**.
 
-In the Projects sidebar, the project name opens its main conversation. The same chat keeps its own title in Threads. Expand a project when it has subthreads or other chats. The arrow leaves the current conversation in place.
+In the Projects sidebar, the project name opens its main conversation. The same chat keeps its own title in Threads. Expand a project when it has subthreads or other chats. The arrow leaves the current conversation in place. On desktop, hover or focus a project for **+** to start a new chat. Hover a chat to start a subthread. On touch screens, use **New chat** in the project or **New subthread** in the chat menu.
 
 - **Choose a main chat.** Use **Change** in **Overview** or right-click a parent and select **Use as main chat**. The main conversation should be a parent. The separate **Main chats** feature chooses a favourite child under a parent.
 - **Automatic** prefers an established pinned parent, then the oldest remaining parent. It gives ordinary conversations priority over forks, plugin-created chats and pinned bots. An unavailable choice falls back to the automatic suggestion.
@@ -177,14 +177,20 @@ In the Projects sidebar, the project name opens its main conversation. The same 
 
 On desktop, opening a project focuses **Project tools** beside the conversation. Every parent chat has access. On a phone, **Chat** opens first. Swipe the top row, or use the down arrow to jump to any section. Tap **Chat** to return to the draft. The expanded project page covers the same project, even when opened from a custom folder.
 
-- **Overview** shows the main conversation, actions and activity. Expand **Work so far** for updates from up to three chats. Each update names its source and opens the original chat. A recent saved recap or last assistant reply supplies the text. No new summary request is sent to a model.
+- **Overview** shows the project’s current status. Choose **Set status** or **Update** to record a milestone, risk or blocker. The latest eight updates are private to the overview. Expand **Work so far** for summaries from up to three chats. Each update links to its source. Superpowers uses a recent recap or the last assistant reply without asking a model to generate another summary.
 - **Chats** shows the tree, search, filters, archive and **Storage by chat**. BB’s Storage & Retention report covers up to 20 of the largest chats per machine. A subtotal covers only measurements BB has reported. [Storage details](#storage-and-handoffs)
 - **Tasks** shows linked boards and groups BB subthreads by parent. Inspect provider activity on demand for the selected chat. The recent timeline can omit earlier provider work. A BB child chat can exist independently of a task.
 - **Context** contains the project name, description, chat purposes, saved notes, knowledge files and checkout guides. **Memory** separates private notes from shared agreements. **Skills** and **Files** use the selected checkout.
 - **Artifacts** brings together saved pages and pinned outputs. Open an item at its source. You can include archived work.
-- **MCPs** shows project connections. Choose **On**, **Off** or **Use default**, check the project and connection, then select **Apply to project**. Explicit chat overrides stay in place. Use **Check a chat** to inspect one chat. A configured connection may still need sign-in.
+- **MCPs** shows user and project connections, their defaults, project overrides and effective chat access where BB reports it. Choose **Set on**, **Set off** or **Inherit default** and review the change before applying it to a project. Explicit chat overrides stay in place. Use **Check a chat** to inspect one conversation. Provider configuration and credentials stay in BB’s MCP manager. Access alone doesn’t prove a connection is signed in.
 
 Project access changes require the BB owner and MCP Gateway. If the gateway is disabled, open **Settings → Experiments**. Personal has per-chat inspection only. Manage credentials in BB.
+
+#### Move a chat in the sidebar
+
+Open a parent’s menu and choose **Move in sidebar**. Or start in the destination project with **Chats → Bring a chat**. Check the original project and destination, then confirm. You can use **Restore original** to put it back.
+
+This preference groups the conversation under another project for you. BB still owns the original chat, files, instructions, permissions and provider session. The source label tells you which workspace an agent will use. To run work under a different project’s settings, continue with a handoff instead.
 
 #### Continue a conversation in another project
 
@@ -196,38 +202,54 @@ This creates a new conversation when you send. The original history, files, chil
 
 #### Write a task and delegate it
 
-1. In **Tasks**, choose **New task**. If the project has no board, use **Create linked board** first or link one in BB Tasks.
-2. Choose a board, enter a title and optionally add a description and priority. **Save task** creates a To do. You can stop here without using a model.
+1. In **Tasks**, select **New task** and start writing. If BB Tasks is missing or disabled, **Set up BB Tasks** lets you review the built-in plugin. Confirming an install or enable affects the whole server. You can cancel and open Plugins instead.
+2. Enter a title and optionally add a description and priority. **Save task** creates a To do and connects a board on the first save. An existing single board is reused. Choose a destination when more than one is linked. **Board** groups loaded tasks by status. Open the title in BB Tasks to update a task. Saving starts no agent.
 3. Choose **Delegate** on an open task. Check the parent and model. For Git checkouts, a new BB worktree starts at the committed branch when available. **Share parent checkout** lets the worker see local edits and change the same files.
 4. Open **Instructions for the agent** to inspect what the worker receives. The list shows titles. Review loads the chosen description and includes it in the prompt up to 8,000 characters. Longer descriptions stay in BB Tasks for the agent to consult.
 5. Select **Start subthread** once. The worker uses **Accept edits** and your provider allowance. BB reports back to the parent. Superpowers attaches the new child to the task and leaves status changes to BB Tasks.
 
 A review expires after five minutes. If the reply is lost, a saved launch record blocks duplicate workers. Open the existing subthread when offered. **Release launch claim** appears only for eligible unconfirmed attempts after checks for workers and task links. Confirm that you checked the parent and board first. Releasing the record leaves existing links untouched and requires a new review before another launch.
 
-For a child without a task, use **Overview → New subthread**. The current parent is fixed in the side panel. The full project page uses the main chat. Review the model, permissions, workspace and instructions before starting it. **New chat** opens an independent draft instead.
+For a child without a task, choose **Overview → New subthread** or use **+** on a chat row. BB can also offer this on a child that allows subthreads. The current parent is fixed in the side panel. The full project page uses the main chat. **New chat** opens an independent draft.
+
+The model picker starts on the parent’s provider. In a verified workspace, choose another compatible provider for that worker. A chat without a workspace keeps its reviewed provider. Superpowers rechecks eligibility, model, effort and checkout before starting. When you repeat the same request, **Open subthread** lets you return to a verified worker. A deliberate change of provider can start a second worker after the first launch is confirmed. Uncertain launches stay blocked.
+
+#### Agent swarm
+
+Use this for independent work that benefits from a separate review. For a single focused job, start one subthread instead.
+
+1. In an active parent chat, write your goal, then choose **+ → Agent swarm**. The command palette, the bot’s composer menu and **Project tools → Tasks → Plan with agents** in the current parent offer the same draft. An empty composer lets you write a goal in the panel.
+2. **Plan only** asks the coordinator for a proposed split and acceptance checks. **Plan and delegate** requests up to two, three or four BB subthreads in total. One slot is reserved for review.
+3. Add the request to your draft. Check the chosen chat, provider, mentions and files before sending. The panel itself starts no workers, makes no model calls and adds no standing instructions. Remove the request if you change your mind.
+4. After you send, the current parent handles planning and integration. The brief asks it to use the host’s swarm skill if available, verify model support, prefer economical workers for routine execution, isolate concurrent edits in BB worktrees and seek independent review. It also asks for the models used, evidence and remaining gaps.
+
+The worker count is an instruction to the coordinator. Provider access, costs and execution depend on your setup. A hard spending limit must be set with the provider. The request grants no additional permissions to change access or deploy. Check **Tasks → Delegated work** for BB child chats. Provider-internal agents appear separately when their activity is available.
 
 #### Save project context
 
 In **Context**, use the pencil beside a standard project to change its BB name. Its repository folder stays put. Personal keeps its name. Add a description for the project or select a chat to label its purpose. A bot with directory access can search these labels within its allowed scope. The directory returns metadata. Keep sensitive information out of labels.
 
 - **Saved context** holds private project notes. Use **New context** to add a note. You choose what to put in a conversation.
-- **Project knowledge** accepts UTF-8 text, Markdown, MDX, CSV and JSON. Review the text before upload. Keep credentials out of reference files. Detection is best effort. Superpowers stores at most 16 files, 64 KiB each and 512 KiB total per project. Duplicate content is rejected.
+- **Context sources** distinguishes server and user settings, project material and chat overrides. BB can report configuration without revealing an active provider’s exact prompt. Unknown sources stay labelled as such.
+- **Project knowledge** accepts dropped files or a file picker. Review UTF-8 text, Markdown, MDX, CSV or JSON before upload. Keep credentials out of reference files. Detection is best effort. Superpowers stores at most 16 files, 64 KiB each and 512 KiB total per project. Duplicate content is rejected.
 - Highlight up to 1,200 characters or use **Select all** on a short file. Copy the selection or add it to the current chat’s draft. No automatic prompt injection, upload to the model or repository commit occurs.
 - Remove a file after reviewing its name. If a project disappears, the owner can open **Projects → Review files from unlisted projects**. Superpowers checks BB’s project list again before confirmed removal. If it cannot establish which projects still exist, the files stay in place.
 
 #### Manage project memory
 
-In **Memory**, record private notes and edit the project’s Do’s and Don’ts. **Share agreements with all project chats** is optional. Each shared field can contain up to 400 characters. Only enabled agreements enter the project’s agent instructions. Earlier conversations may retain previous instructions.
+In **Memory**, keep private notes and add Do’s and Don’ts one item at a time. Each list allows 400 characters in total. **Share agreements with all project chats** is optional. Only enabled agreements enter the project’s agent instructions. Earlier conversations may retain previous instructions.
 
-Open **BB Memory** to inspect existing entries for this project, edit one or confirm forgetting it. BB’s Memory plugin manages those records separately. New private notes live in Superpowers. This panel never turns private notes or uploaded files into instructions.
+Open **BB Memory** to inspect project entries, edit one or confirm forgetting it. If needed, **Set up BB Memory** offers a separate review before installing or enabling it server-wide. BB Memory can supply summaries to agents. Superpowers keeps its own notes and uploaded files private.
 
 #### Check project instructions
 
 Choose a checkout in **Context**. The side panel starts with the current parent’s checkout and the full page prefers the main chat’s checkout. Check the branch before editing. Open the root **AGENTS.md** or **README.md**. If a guide is missing, review its text before choosing **Create file**. **Skills** lists project definitions BB reports in the selected checkout. Open one to read the text. **Edit** appears for skill definitions BB marks manageable.
 
-**Save changes** writes to the selected checkout, checks the revision and leaves commits to you. Use UTF-8 text up to 128 KiB. If a file changed, copy your edits and reopen it before applying them. Save edits before closing the panel or leaving the project.
+**Visual** supports headings, text, lists, links, emphasis and inline code. Use **Source** for complex Markdown or larger documents. **Review changes** shows the proposed edit. **Save changes** writes to the selected checkout and leaves commits to you. Use UTF-8 text up to 128 KiB.
 
-**Files** uses BB’s folder index. Open a folder, follow breadcrumbs or search within it. Large results may be partial. Choose a file to preview it in BB. Browsing a checkout adds nothing to a conversation or its instructions.
+If BB can’t verify a checkout, the editor stays read-only. The server checks the file revision and checkout before and after an edit. BB cannot lock the branch for the entire save. If the result is uncertain, copy your edits, then inspect the file and current branch before trying again. Unsaved drafts live only in the current session.
+
+**Files** uses BB’s folder index. Open a folder, follow breadcrumbs or search within it. Large results may be partial. File previews use BB’s native panel where available, with an embedded preview as a fallback. Browsing adds nothing to a conversation or its instructions.
 
 ### Folder homes
 
@@ -272,11 +294,13 @@ Bots have a [separate order](#bots). Unpinned chats keep their usual sort order.
 
 In a pinned bot’s chat, open **Tasks** to see its work. Use **Brief** to choose an editable request or the phone button to open the call controls. The label reflects active work, a pending callback or new voicemail. These controls leave your draft intact. Other chats and child threads keep the normal composer. To hide this bar on one device, turn off **Call and brief shortcuts in bot chats** under **Superpowers → This device**.
 
-Choose **Pin as bot** on a top-level chat. The first visible bot sits above the list in one row. Select the name to open it. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal its subthreads. The tray button opens **Bots and inbox**. Select a bot, open its settings, check its pending inbox or call your primary bot. **Show other bots in sidebar** expands the group without changing BB’s pins.
+Choose **Pin as bot** on a top-level chat. One primary shortcut, **BB Bot** by default, sits above the list. A custom nickname takes precedence. Select the name to open its chat. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal subthreads. The tray opens **Bots and inbox** for all your bots, their settings, inboxes and calls.
+
+In the composer, select the bot’s name. **What needs me?** drafts a check-in. **MCP Apps** shows the connections this chat can see and can draft a setup request. **Agent swarm** prepares a plan or delegation request. **Model and provider** uses BB’s picker. Changing model within the same provider stays in the chat. A provider change prepares a handoff to a new chat. The original bot retains its inbox, rules, callbacks and connections.
 
 Open **Bots and inbox → Reorder bots**. Drag with the grips or use the arrows, then choose **Save order**. The first visible bot becomes primary. Shortcuts outside the current view keep their saved positions.
 
-Superpowers groups up to 36 shortcuts. BB keeps each chat’s actual parent, history, rules, inbox and regular pin order. Changing folders respects each bot’s visibility. Opening another bot reveals it in the group. You can still fold the group manually. Use Up and Down to move between rows, Right to expand or enter a branch, and Left to collapse or return. Any other pinned top-level chat can have its own rules through its row menu.
+Superpowers keeps up to 36 bot shortcuts in the menu. Secondary bots remain available in their own projects. BB keeps each chat’s parent, history, rules, inbox and regular pin order. Changing the primary shortcut preserves the others. Any pinned top-level chat can have its own rules.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. It can open in a split on desktop and uses the current pane on small screens.
 

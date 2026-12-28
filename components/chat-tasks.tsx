@@ -145,7 +145,7 @@ export function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget 
         const result = await rpc.current.call("linked_tasks", { threadId, projectId, ...(next ? { page: next } : {}) });
         if (result?.threadId !== threadId || result.projectId !== projectId) throw Error();
         if (!disposed) setSaved(previous => {
-          if (!next || typeof previous === "string") return result;
+          if (!next || result.unavailable || typeof previous === "string") return result;
           const rows = new Map([...previous.rows, ...result.rows].map(row => [row.id, row]));
           return { ...result, rows: [...rows.values()] };
         });
@@ -172,7 +172,7 @@ export function TaskBody({ threadId, projectId, active, chatLabel }: TaskTarget 
       <path d="M20 5v5h-5M20 10a8 8 0 1 0-.8 6" />
     </svg>
   </button>;
-  const empty = pending ? "Checking tasks…" : nextPage ? "No matches on this page" :
+  const empty = pending ? "Checking tasks…" : typeof saved === "object" && saved.unavailable ? "BB Tasks is off" : nextPage ? "No matches on this page" :
     active ? "No plan shared yet" : "No tasks linked";
   return <div className="sp-tasks" ref={root} onFocusCapture={event => {
     // A short drawer can leave a keyboard target partly under its bottom edge.

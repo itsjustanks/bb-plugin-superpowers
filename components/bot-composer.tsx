@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { experimental_useThread, useComposer, useSettings } from "@get-bb/plugin-sdk/app";
-import { defaultProfile, shortcutIds } from "@/lib/assistant";
+import { defaultProfile, PRIMARY_BOT_LABEL, shortcutIds } from "@/lib/assistant";
 import { sameBot, type CallTarget } from "@/lib/bot-call";
 import { colorById, swatch } from "@/lib/colors";
 import { ownsDraft, type DraftOwner } from "@/lib/composer-action";
@@ -12,6 +12,7 @@ import { ComposerTasks } from "./bot-work";
 import { useDeviceToggle } from "./device-settings";
 import { openBrief } from "./inline-brief";
 import { Icon } from "./ui/icon";
+import { BotActions } from "./bot-actions";
 
 // Only the bot's own draft gets a bar. Pins, child chats, quoted threads
 // and provider continuations never inherit another chat's call target.
@@ -37,18 +38,16 @@ function PinnedBot({owner}: {owner: DraftOwner}) {
 function BotBar({owner, target, title, working}: {owner: DraftOwner; target: CallTarget; title: string; working: boolean}) {
   const composer = useComposer();
   const {profiles} = useAssistants(target.id);
+  const primary = shortcutIds(useSettings().values?.assistantThreadId)[0] === target.id;
   if (!ownsDraft(composer, owner)) return null;
   const profile = profiles.get(target.id)?.profile ?? defaultProfile;
-  const label = profile.name || title;
+  const label = profile.name || (primary ? PRIMARY_BOT_LABEL : title);
   const accent = profile.color ? swatch(colorById(profile.color)) : "var(--primary)";
   const provider = providerLabel(target.providerId);
   return <div className="sp-bot-composer" data-sp-composer-glow={profile.color ?? "bot"}
     style={{"--sp-bot-tint":accent} as CSSProperties}>
     <div className="sp-bot-bar" role="group" aria-label={"Bot controls for " + label}>
-      <div className="sp-bot-identity" title={label + " · " + provider}>
-        <Icon name={profile.icon} className="size-4" />
-        <span className="truncate">{label}</span>
-      </div>
+      <BotActions owner={owner} label={label} providerId={target.providerId} icon={profile.icon}/>
       <ComposerTasks id={target.id} project={target.projectId} profile={profile} />
       <button type="button" className="sp-bot-brief" disabled={composer.isSubmitting}
         title="Request an inline brief" aria-label="Inline brief" aria-haspopup="dialog"

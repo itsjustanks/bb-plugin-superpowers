@@ -489,12 +489,13 @@ export function projectChannels(
   rows: readonly Chat[], projects: readonly PluginSidebarProject[], separate: boolean, locale: string,
   shortcuts: readonly Chat[] = [],
   mains?: ReadonlyMap<string, { thread: { id: string } }>,
+  filed?: ReadonlyMap<string, { destination: string }>,
 ): ProjectGroup[] {
   const known = new Map(projects.map(p => [p.id, p]));
   const pins: Chat[] = [];
   const groups = new Map<string, ProjectGroup>();
   for (const row of rows) {
-    const project = known.get(row.thread.projectId);
+    const project = known.get(filed?.get(row.thread.id)?.destination ?? row.thread.projectId);
     if (separate && row.thread.isPinned) {
       pins.push(row);
       if (!project) continue;

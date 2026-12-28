@@ -69,13 +69,13 @@ it("retains an uncertain creation without offering a second submit",async()=>{
   expect((screen.getByLabelText("Task title") as HTMLInputElement).value).toBe("Check before retry");
   expect(calls).toHaveBeenCalledTimes(2);
 });
-it("leaves decision and chat selection to the owner when a task has no board",async()=>{
+it("opens the first task draft without creating a board until Save",async()=>{
   const calls=respond(()=>Response.json({...tasks,boards:[],board:null,rows:[]}));
   open("proj_a/tasks");
-  fireEvent.click(await screen.findByRole("button",{name:"Create linked board"}));
-  expect(screen.getByLabelText(/Task prefix/)).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button",{name:"New task"}));
+  expect(screen.getByLabelText("Task title")).toBeTruthy();
   fireEvent.click(button("Cancel"));
-  await waitFor(()=>expect(document.activeElement).toBe(button("Create linked board")));
+  await waitFor(()=>expect(document.activeElement).toBe(button("New task")));
   expect(calls).toHaveBeenCalledTimes(1);
 });
 it("shows the Projects destination and refuses invalid project routes",async()=>{
@@ -92,11 +92,10 @@ it("shows the Projects destination and refuses invalid project routes",async()=>
   expect(calls).not.toHaveBeenCalled();
 });
 it("uses Overview for the main chat, live activity and open work without duplicating the chat browser",async()=>{
-  const calls=respond();
+  const calls=respond(({action})=>Response.json(action==="status"?{projectId,entries:[],revision:0}:tasks));
   const view=open();
   expect(await screen.findByText("Confirm dates")).toBeTruthy();
-  expect(calls).toHaveBeenCalledOnce();
-  expect(JSON.parse(String(calls.mock.calls[0]![1].body))).toEqual({action:"tasks",projectId});
+  expect(calls.mock.calls.map(([,req])=>JSON.parse(String(req.body)))).toEqual([{action:"status",projectId},{action:"tasks",projectId}]);
   expect(screen.queryByLabelText("Find a project chat")).toBeNull();
   expect(screen.queryByText("Design review")).toBeNull();
   expect(screen.getAllByText("Review")).toHaveLength(1);
@@ -137,7 +136,7 @@ it("opens exact chats and decisions under collapsed parents even with identical 
   fireEvent.click(button("New chat"));
   expect(view.inspection.navigateCalls).toMatchObject([
     {method:"toThread",threadId:"thr_leaf"},
-    {method:"toCompose",options:{projectId,focusPrompt:true}},
+    {method:"toCompose",options:{focusPrompt:false}},
   ]);
 });
 it("paginates and filters linked boards and refuses foreign responses", async()=>{
@@ -189,14 +188,16 @@ it("clears the stale inventory on a grant change without retrying a write",async
   expect(calls).toHaveBeenCalledTimes(2);
 });
 it("uses chat inspection for Personal without suggesting a project or global change",async()=>{
-  const calls=respond();
-  const thread_apps=vi.fn(async()=>({projectId:"proj_personal",threadId:"thr_personal",gateway:true,
-    provider:"ok",truncated:false,apps:[]}));
-  open("proj_personal/connections",{rpc:{thread_apps}});
-  select("Chat connections","thr_personal");
-  expect(await screen.findByText("No Gateway connections in this chat.")).toBeTruthy();
-  expect(thread_apps).toHaveBeenCalledOnce();
+  const calls=respond(()=>Response.json({projectId:"proj_personal",threadId:"thr_personal",
+    available:true,partial:false,rows:[]}));
+  open("proj_personal/connections");
   expect(calls).not.toHaveBeenCalled();
+  select("Chat connections","thr_personal");
+  expect(await screen.findByText("No Gateway connections available for this chat.")).toBeTruthy();
+  expect(calls).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(calls.mock.calls[0]![1].body))).toEqual({
+    action:"chat-mcp",projectId:"proj_personal",threadId:"thr_personal",
+  });
 });
 it("scopes cached disk measurements to the selected project, including active and archived views",async()=>{
   const calls=vi.fn(async()=>Response.json({policy:null,sizes:threads.map(t=>({
@@ -242,7 +243,7 @@ it("shows setup instructions instead of dead links on a fresh host",async()=>{
   open("proj_a/connections");
   expect(await screen.findByText("Open experiments")).toBeTruthy();
   expect(screen.queryByText("Apply to project")).toBeNull();
-  expect(calls).toHaveBeenCalledTimes(2);
+  expect(calls.mock.calls.map(([,req])=>JSON.parse(String(req.body)).action)).toEqual(["status","tasks","connections"]);
 });
 it.each([["tasks","Chat checklist"],["connections","Chat connections"]])("distinguishes chats with identical names in %s",async(tab,label)=>{
   respond(({action})=>Response.json(action==="connections"?{projectId,rows:[]}:tasks));

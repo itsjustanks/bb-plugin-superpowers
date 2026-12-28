@@ -17,12 +17,16 @@ async function setup(overrides: Parameters<typeof thread>[1] = {}, pin = id, sdk
   const profile = vi.fn(() => ({threadId:id, revision:1, profile:{...defaultProfile,name:"Studio"}}));
   const bot = thread(id, {isPinned:true, ...overrides});
   const view = renderSlot({component:banner.component}, {}, {
-    settings:{assistantThreadId:pin}, composer:{text, scope, attachmentCount:2},
+    settings:{assistantThreadId:pin}, composer:{text, scope, attachmentCount:2,
+      selection:{providerId:"claude-code",model:"start",reasoningLevel:"medium",serviceTier:"default"}},
     threads:{[id]:{status:"ready", thread:{
       ...bot, archivedAt:bot.isArchived ? 1 : null, deletedAt:null, visibility:bot.isHidden ? "hidden" : "visible",
       environmentId:null, workEnvironmentIds:[], runtime:{displayStatus:bot.status,failure:null},
     }}},
-    rpc:{assistant_get:profile},sdk,
+    rpc:{assistant_get:profile,thread_apps:()=>({
+      threadId:id,projectId:scope.projectId,gateway:true,provider:"ok",truncated:false,
+      apps:[{name:"Calendar",source:"gateway",on:true}],
+    })},sdk,
   });
   return {view,profile};
 }
@@ -32,6 +36,52 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   window.dispatchEvent(new StorageEvent("storage",{key:null}));
+});
+async function botActions() {
+  const {view}=await setup();
+  fireEvent.click(await screen.findByRole("button",{name:"Bot actions · Studio"}));
+  return view;
+}
+it("prepares a bounded check-in in the pinned bot's existing draft",async()=>{
+  const view=await botActions();
+  fireEvent.click(screen.getByRole("button",{name:/What needs me/}));
+  expect(view.composer.text).toMatch(/^Keep my draft and its files\n\nCheck my current priorities/);
+  expect(view.composer.text).toContain("permitted BB project");
+  expect(view.composer.submits).toEqual([]);
+});
+it("shows this bot's connections and stages an app request without calling a tool",async()=>{
+  const view=await botActions();
+  fireEvent.click(screen.getByRole("button",{name:/MCP Apps/}));
+  expect(await screen.findByText("Calendar")).toBeTruthy();
+  expect(screen.getByText("On for this chat")).toBeTruthy();
+  expect(view.composer.text).toBe(text);
+  fireEvent.click(screen.getByRole("button",{name:/Connect an app/}));
+  expect(view.composer.text).toContain(text+"\n\nHelp me connect an app");
+  expect(view.composer.submits).toEqual([]);
+});
+it.each([["claude-code","Use model"],["codex","Prepare handoff"]])(
+  "reviews the %s picker change before applying and never sends",async(providerId,action)=>{
+    const view=await botActions();
+    fireEvent.click(screen.getByRole("button",{name:/Model and provider/}));
+    const provider=screen.getByLabelText("Provider ID");
+    expect((provider as HTMLInputElement).disabled).toBe(false);
+    fireEvent.change(provider,{target:{value:providerId}});
+    fireEvent.change(screen.getByLabelText("Model"),{target:{value:"next"}});
+    fireEvent.click(screen.getByText("Apply execution selection"));
+    expect(view.composer.selections).toHaveLength(0);
+    if(providerId==="codex")expect(screen.getByText(/original bot keeps/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button",{name:action}));
+    await waitFor(()=>expect(view.composer.selections).toEqual([expect.objectContaining({providerId,model:"next"})]));
+    expect(view.composer.text).toBe(text);
+    expect(view.composer.submits).toEqual([]);
+  });
+it("dismisses the picker on a chat change before it can transfer any action",async()=>{
+  const view=await botActions();
+  fireEvent.click(screen.getByRole("button",{name:/Model and provider/}));
+  await view.setComposerScope({...scope,threadId:"thr_other"});
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(view.composer.selections).toHaveLength(0);
+  expect(view.composer.submits).toEqual([]);
 });
 it("binds the bot's own controls to the current draft and leaves the editor intact",async()=>{
   const {view}=await setup({}, "thr_other,"+id);

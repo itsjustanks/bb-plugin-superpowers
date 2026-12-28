@@ -1,3 +1,4 @@
+import { filings, fileRequest } from "./project-filing";
 import { z } from "zod";
 import { MAX_SWITCHES, threadIdPattern } from "./provider-sessions";
 import { projectKey } from "./project-home";
@@ -18,12 +19,14 @@ export const leadRpc={
   project_leads_get:{
     input:z.null(),
     output:leadState.extend({
+      filings:filings.optional(),
       replacements:z.array(z.object({
         from:thread,to:thread,replaced:z.literal(true),separate:z.boolean(),originAt:timestamp.optional(),
       }).strict()).max(MAX_SWITCHES),
     }),
     tags:()=>[PROJECT_LEADS_CHANNEL],
   },
+  project_place_set:{input:fileRequest,output:z.object({ok:z.boolean(),full:z.boolean().optional()}).strict()},
   project_lead_set:{
     input:z.object({revision,projectId:projectKey,threadId:thread.nullable()}).strict(),
     output:z.object({ok:z.boolean()}).strict(),

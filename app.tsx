@@ -35,6 +35,7 @@ import { AppDirective, AppFence } from "./components/mcp-apps";
 import { GatewayUserServers, UserServers } from "./components/user-mcp";
 import { SidebarSetup } from "./components/sidebar-setup";
 import { briefCommand, briefMenu, briefPopup, visualCommands } from "./components/inline-brief";
+import { swarmCommand, swarmMenu, swarmPopup } from "./components/agent-swarm";
 import { Sparkles, sparkleIcon } from "./components/ui/icon";
 import { DuoTools } from "./components/duo-tools";
 import { subthreadMenu } from "./lib/subthread-send";
@@ -42,6 +43,7 @@ import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
 import { MobileCallbacks } from "./components/phone-alerts";
+import { ProjectActionOverlay, organizeAction, childAction } from "./components/project-actions";
 import { HandoffOverlay, continueAction } from "./components/project-handoff";
 import { ProjectDraftFocus } from "./components/project-check-in";
 import { TopicGuide } from "./components/topic-guide";
@@ -93,6 +95,7 @@ export default definePluginApp((app) => {
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });
   app.slots.experimental_appOverlay({ id: "bot-callbacks", component: BotCallbacks });
+  app.slots.experimental_appOverlay({ id: "project-actions", component: ProjectActionOverlay });
   app.slots.experimental_appOverlay({ id: "project-handoff", component: HandoffOverlay });
   app.slots.settingsSection({ id:"preferences", component:SettingsIndex });
   app.slots.settingsSection({
@@ -104,9 +107,9 @@ export default definePluginApp((app) => {
   app.composer.customize({
     id: "duo-tools",
     scopes: ["thread"],
-    plusMenu: [briefMenu, artefactsMenu],
+    plusMenu: [briefMenu, artefactsMenu, swarmMenu],
     sendMenu: [subthreadMenu],
-    experimental_popups: [briefPopup],
+    experimental_popups: [briefPopup, swarmPopup],
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },
       { id: "work-so-far", chrome: "bare", component: WorkSoFar },
@@ -117,6 +120,7 @@ export default definePluginApp((app) => {
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);
+  app.composer.experimental_registerCommand(swarmCommand);
   for (const command of visualCommands) app.composer.experimental_registerCommand(command);
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",
@@ -184,6 +188,8 @@ export default definePluginApp((app) => {
   app.slots.experimental_threadAction(addToFolderAction);
   app.slots.experimental_threadAction(moveToSectionAction);
   app.slots.experimental_threadAction(continueAction);
+  app.slots.experimental_threadAction(organizeAction);
+  app.slots.experimental_threadAction(childAction);
   app.slots.experimental_threadList({
     id: "chats",
     title: "Superpowers",

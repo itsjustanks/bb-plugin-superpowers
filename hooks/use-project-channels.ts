@@ -17,6 +17,15 @@ export function useProjectChannels(groups: ProjectGroup[], threadId: string | nu
   const reveal = current ?? (groups.length === 1 ? groups[0]?.key : undefined);
   const selected = JSON.stringify([threadId, projectId, reveal]);
   useLayoutEffect(() => { dismiss(undefined); }, [threadId,projectId]);
+  useLayoutEffect(() => {
+    const revealPlaced = (event:Event) => {
+      const id=(event as CustomEvent<unknown>).detail;
+      if (typeof id!=="string" || !/^proj_[a-zA-Z0-9_-]{1,128}$/.test(id))return;
+      change(id,true);
+    };
+    window.addEventListener("superpowers:reveal-channel",revealPlaced);
+    return ()=>window.removeEventListener("superpowers:reveal-channel",revealPlaced);
+  },[open,reveal,selected]);
   const closed = new Set(groups.filter(group =>
     !open.has(group.key) && (group.key !== reveal || dismissed === selected)).map(group => group.key));
   function change(id: string, value: boolean) {

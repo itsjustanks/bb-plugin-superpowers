@@ -139,3 +139,25 @@ it("only reads agents for a visible parent and rechecks after the timeline resol
   expect(result.status).toBe(404);
   expect(await result.text()).toBe("");
 });
+
+it("isolates status notes by owner and project, bounds history and refuses stale edits or invented IDs",async()=>{
+  const {post,list}=setup();
+  const status={action:"status",projectId};
+  const update={projectId,action:"update",message:"Ready for QA",stage:"on_track",revision:0};
+  for(const req of [status,update])expect((await post(req,false)).status).toBe(403);
+  expect((await post({...update,message:"x".repeat(481)})).status).toBe(400);
+  expect((await post({...update,stage:"invented"})).status).toBe(400);
+  const pair=await Promise.all([post(update),post(update)]);
+  expect(pair.map(r=>r.status).sort()).toEqual([200,409]);
+  for(let revision=1;revision<10;revision++){
+    expect((await post({...update,revision,message:String(revision)})).status).toBe(200);
+  }
+  const page=await (await post(status)).json();
+  expect(page.entries.map((r:{message:string})=>r.message)).toEqual(["9","8","7","6","5","4","3","2"]);
+  expect(await (await post({...status,projectId:"proj_other"})).json()).toEqual({projectId:"proj_other",revision:0,entries:[]});
+  const remove={action:"remove-update",projectId,revision:10,id:"0".repeat(32)};
+  expect((await post(remove)).status).toBe(409);
+  const saved=await (await post({...remove,id:page.entries[0].id})).json();
+  expect(saved.entries).toEqual(page.entries.slice(1));
+  expect(list).not.toHaveBeenCalled();
+});

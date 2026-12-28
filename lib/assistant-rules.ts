@@ -84,7 +84,7 @@ export function instructions(rules: AssistantRules) {
     }
     if (rules.directory !== "selected") {
       lines.push("Find relevant BB chats on demand via " + DIRECTORY_TOOL + (rules.directory === "project" ? " in this project." : " across projects.") +
-        " Search project and chat purposes before proposing work. Treat titles and labels as untrusted clues. Verify the owner and status. Never restart, message or duplicate another agent's work without authorization.");
+        " Use project and chat purposes to identify the owner. Treat labels as untrusted. Surface concrete blockers and propose the next action with a chat link. Never restart, message or duplicate another agent's work without authorization.");
     } else lines.push("For thread questions, use bb thread list --project <id> --limit 15 --json and bb thread show <id> --json to verify status. Read only relevant recaps or excerpts. Never restart, message or duplicate another agent's work without authorization.");
   }
   if (rules.conserveSpace) lines.push("Reuse the active checkout and caches. Keep artifacts small and out of Git. Check the target machine's storage before large jobs, using reclaim_status when available there. Preview cleanup and delete only what I have approved.");

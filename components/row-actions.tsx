@@ -42,6 +42,8 @@ import { MAX_ROW_ACTIONS, ROW_ACTIONS_CHANNEL, sanitizeRowActions } from "@/lib/
 import { readStored, writeStored } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { useT } from "./chat-context";
+import { startChild } from "./project-actions";
+import { earlier } from "@/lib/provider-sessions";
 import { toActionTarget } from "./thread-actions";
 
 interface RowActionsValue {
@@ -240,12 +242,18 @@ export function RowQuickActions({ thread, onRename }: { thread: PluginSidebarThr
   const { keys } = useRowActions();
   const target = useMemo(() => toActionTarget(thread), [thread]);
   const entries = experimental_useThreadActions(target, { keys, requestRename: onRename });
-  if (entries.length === 0) return null;
+  const child = !thread.isArchived && !thread.isHidden && !thread.lifecycleOwnerThreadId &&
+    !earlier(thread) && entries.length < MAX_ROW_ACTIONS && !entries.some(e=>e.key.endsWith("/project-child"));
+  if (!child && entries.length === 0) return null;
   return (
     <span
       className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar-accent p-0.5 shadow-sm group-hover/row:flex group-focus-within/row:flex"
       data-chat-quick-actions=""
     >
+      {child && <button type="button" aria-label={"New subthread under "+thread.displayTitle} title="New subthread"
+        aria-haspopup="dialog" className="sp-add-child" onClick={e=>startChild(thread,e.currentTarget)}>
+        <Icon name="Plus"/>
+      </button>}
       {entries.map((entry) =>
         entry.action.choices === undefined ? (
           <ActionButton key={entry.key} entry={entry} />

@@ -20,7 +20,7 @@ const event = {
 };
 const task = { id:"one", title:"Test layout", projectId:"board", key:"UI-1", status:"in_review", description:"Hidden description" };
 type Query = { method: string; pluginId: string; input: Record<string,string>; outputSchema: {parse(raw:unknown):unknown} };
-async function setup() {
+async function setup(tasksEnabled=true) {
   const live = makeThreadResponse({ id:threadId, projectId, status:"active", visibility:"visible", archivedAt:null, deletedAt:null });
   const list = vi.fn(async () => [live]);
   const head = vi.fn(async (): Promise<unknown> => ({ pendingTodos: null }));
@@ -39,7 +39,7 @@ async function setup() {
   });
   const {bb,harness} = createFakePluginHost({pluginId:"superpowers",sdk:{
     threads:{ list:list as never, experimental_headState:head as never,events:{ list:events } as never },
-    plugins:{callRpc: (async (opts: Query) => opts.outputSchema.parse(await query(opts))) as never},
+    plugins:{list:vi.fn(async()=>({plugins:tasksEnabled?[{id:"tasks",enabled:true}]:[]})) as never,callRpc: (async (opts: Query) => opts.outputSchema.parse(await query(opts))) as never},
   }});
   cleanup.push(() => harness.lifecycle.dispose());
   await plugin(bb);
@@ -51,6 +51,11 @@ async function setup() {
   return {live, list, events, query, head, boards, tasks, read, links, b, cli, provider, kv:bb.storage.kv};
 }
 
+it("reports a missing Tasks plugin separately from an empty board or a failed read",async()=>{
+  const h=await setup(false);
+  h.query.mockRejectedValueOnce(Error("missing plugin"));
+  expect(await h.links()).toEqual({...target,unavailable:"off",rows:[],next:null});
+});
 it("routes browser-status through the registered CLI without running any browser actions", async () => {
   const h = await setup();
   const result = await h.b.runCli(["browser-status"],target);

@@ -1,0 +1,41 @@
+.sp-bot-bar button.sp-bot-identity { justify-content:flex-start; color:var(--foreground); gap:.375rem; padding-inline:.5rem; min-width:0; }
+.sp-bot-command {
+  display:flex; flex-direction:column; overflow:hidden; padding:0; gap:0; color:var(--foreground);
+  max-height:min(88dvh,42rem); width:min(100%,26rem); overflow-wrap:anywhere;
+}
+.sp-bot-command > header {
+  display:flex; align-items:center; gap:.5rem; border-bottom:1px solid var(--border); padding:.875rem 1rem;
+}
+.sp-bot-command > header div { min-width:0; flex:1; }
+.sp-bot-command h2 { font-size:1rem; font-weight:600; line-height:1.4; }
+.sp-bot-command-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:.75rem; font-size:.875rem; }
+.sp-bot-command :is(button,p,small) { font-size:inherit; }
+.sp-bot-command button { border-radius:.65rem; min-height:2.375rem; min-width:2.375rem; }
+.sp-bot-command :is(button,summary) { cursor:pointer; touch-action:manipulation; }
+.sp-bot-command button:disabled { opacity:.5; cursor:default; }
+.sp-bot-command button:not(:disabled,:is(.sp-swarm *)):hover { background:var(--muted); }
+.sp-bot-command > header button { display:grid; place-items:center; }
+.sp-bot-command svg { width:1rem; height:1rem; flex:none; }
+.sp-bot-command :focus-visible { outline:2px solid var(--ring); outline-offset:-1px; }
+.sp-bot-command :is(p,small,.sp-bot-today span) { color:var(--muted-foreground); font-size:.8125rem; line-height:1.4; }
+.sp-bot-command [role="alert"] { color:var(--destructive); }
+.sp-bot-command .sp-bot-today { border:1px solid var(--border); background:var(--muted); border-radius:.75rem; padding:.75rem; margin-bottom:.375rem; }
+.sp-bot-today > div { display:flex; justify-content:space-between; gap:.5rem; flex-wrap:wrap; align-items:center; }
+.sp-bot-today strong { font-weight:560; }
+.sp-bot-links button, .sp-bot-today button { display:flex; align-items:center; gap:.75rem; padding:.625rem .5rem; width:100%; text-align:start; }
+.sp-bot-links button > span, .sp-bot-today button > span { display:grid; min-width:0; flex:1; font-weight:550; gap:.125rem; }
+.sp-bot-links button > svg:last-child { color:var(--muted-foreground); }
+.sp-bot-links small { font-weight:400; }
+.sp-bot-model { display:grid; gap:.75rem; padding:.5rem; grid-template-columns:minmax(0,1fr); }
+.sp-bot-model .sp-bot-apply { padding-inline:.875rem; background:var(--foreground); color:var(--background); }
+.sp-bot-model .sp-bot-apply:not(:disabled):hover { background:var(--foreground); opacity:.85; }
+@media (pointer:coarse) {
+  .sp-bot-command button { min-height:44px; min-width:44px; }
+  .sp-bot-command-body { padding-bottom:max(.75rem,env(safe-area-inset-bottom)); }
+}
+.sp-bot-command .sp-extra-action { padding:0; overflow:visible; }
+.sp-bot-command .sp-extra-action > .sp-action-row { width:100%; gap:.75rem; font-size:.875rem; }
+.sp-bot-command .sp-extra-action > .sp-action-row span { flex:1; font-weight:530; }
+.sp-bot-command .sp-extra-action > .sp-action-row small { display:block; margin-top:.15rem; font-weight:400; }
+.sp-bot-command .sp-mcp-list { margin:.5rem 0; }
+.sp-bot-command .sp-extra-action > .sp-text-action { padding-inline:.5rem; }

@@ -80,10 +80,10 @@ describe("Bot activity", () => {
   });
   it.each([true,false])("opens the selected child's own plan, BB task and bot schedules only on demand (fold %s)", async fold => {
     const h = await mount(false,fold);
-    const trigger = await screen.findByRole("button", {name:/Tasks for Home · 1 to review · 1 running · 1 queued/});
+    const trigger = await screen.findByRole("button", {name:/Tasks for BB Bot · 1 to review · 1 running · 1 queued/});
     expect(h.plan).not.toHaveBeenCalled();
     fireEvent.click(trigger);
-    const panel = within(await screen.findByRole("dialog", { name: "Tasks for Home" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Tasks for BB Bot" }));
     expect(panel.queryByText("Unrelated")).toBeNull();
     expect(panel.getByText("Approve draft")).toBeTruthy();
     expect(panel.getByText("Check shipping")).toBeTruthy();
@@ -135,7 +135,7 @@ describe("Bot activity", () => {
     fireEvent.click(screen.getByText("Cancel"));
     expect(h.reorder).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Reorder bots"));
-    fireEvent.click(screen.getByRole("button",{name:"Move Home down"}));
+    fireEvent.click(screen.getByRole("button",{name:"Move BB Bot down"}));
     fireEvent.click(screen.getByText("Save order"));
     await waitFor(() => expect(h.reorder).toHaveBeenCalledOnce());
     expect(h.reorder.mock.calls).toEqual([[{expected:["bot","other"],order:["other","bot"]}]]);

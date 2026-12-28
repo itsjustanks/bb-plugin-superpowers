@@ -92,13 +92,13 @@ export function ChatMenu({
       key: "assistant-shortcut",
       group: GROUPS.organize,
       action: {
-        label: chosen ? "Remove bot shortcut" : "Pin as bot",
+        label: chosen ? "Remove bot shortcut" : ids.length ? "Add to bots" : "Pin as bot",
         icon: "Bot",
         run: async () => {
           try {
             if (!chosen && ids.length >= MAX_SHORTCUTS) return void toast.error("Remove a bot shortcut first.");
             await rpc.call("assistant_shortcut", { threadId: chosen || thread.id, add: !chosen, expected: ids });
-            toast.success(chosen ? "Bot shortcut removed" : "Pinned above chats");
+            toast.success(chosen ? "Bot shortcut removed" : ids.length ? "Added to Bots and inbox" : "Pinned above chats");
           } catch { toast.error("Couldn’t update bot shortcuts. Reopen the menu and try again."); }
         },
       },

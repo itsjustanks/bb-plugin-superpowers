@@ -31,7 +31,7 @@ export function ProjectDirectory() {
   const {projects,threads,status}=experimental_useSidebarThreads({experimental_lifecycles:["active"]});
   const {values}=useSettings();
   const active=useMemo(()=>threads.filter(t=>!t.isHidden && !t.isArchived && t.archivedAt==null),[threads]);
-  const {leads,error}=useProjectLeads(active,values?.assistantThreadId,status==="ready");
+  const {leads,error}=useProjectLeads(active,values?.assistantThreadId,status==="ready",projects);
   const counts=useMemo(()=>summarize(active),[active]);
   const [term,search]=useState("");
   const [filter,choose]=useState<Filter>("all");

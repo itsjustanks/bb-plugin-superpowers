@@ -76,7 +76,7 @@
 .superpowers[data-focus] .sp-bot-portrait + [data-chat-anchor] {
   padding-inline: calc(var(--sp-avatar-gap) - var(--sp-row-inset)) .125rem;
 }
-.superpowers[data-focus] .sp-assistant .sp-bot-tray {
+.superpowers .sp-assistant .sp-bot-tray {
   color: color-mix(in srgb, var(--sp-agent) 48%, var(--sidebar-foreground));
   display: flex; align-items: center; justify-content: center; flex: none;
   width: auto; padding-inline: min(.625rem, 7px);

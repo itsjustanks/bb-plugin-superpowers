@@ -1,3 +1,4 @@
+import { openProjectDraft } from "./project-actions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   experimental_ProviderModelPicker as ModelPicker, useBbNavigate, type PluginSidebarThread as Thread,
@@ -216,7 +217,7 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
       {!!workspace.parents.length && <label>Parent chat<select value={parentId??""} disabled={busy || !!error || released} onChange={e=>choose(e.target.value)}>
         <ProjectChatOptions threads={workspace.parents}/></select></label>}
       {!workspace.parents.length?<><p>The task is saved. Create a chat to own this work before delegating it.</p>
-        <button type="button" onClick={()=>nav.toCompose({projectId,focusPrompt:true})} className="sp-work-add">
+        <button type="button" onClick={()=>openProjectDraft(nav,projectId)} className="sp-work-add">
           <Icon name="Plus"/>Start a parent chat
         </button></>:
         !parentId?<p>Choose a parent for the new subthread.</p>:released?

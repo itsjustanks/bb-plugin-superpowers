@@ -89,7 +89,7 @@ export function BotOrder({ items, shortcuts, cancel, saved }: {
     }
   }
   return <div className="sp-bot-order">
-    <p ref={heading} tabIndex={-1}>Drag or use the arrows. The first visible bot sits at the top on all devices.</p>
+    <p ref={heading} tabIndex={-1}>The first visible bot is pinned on every device. Drag or use the arrows to change it.</p>
     {failed || (changed && !saving) ? <p role="alert">Couldn’t verify the bot order. Close and reopen Bots and inbox.</p> :
       <DndContext {...dnd.dndContextProps}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>

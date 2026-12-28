@@ -71,7 +71,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   const rows=useMemo(()=>threads.filter(t=>t.projectId===projectId && !t.isHidden && !t.isArchived && t.archivedAt==null),[threads,projectId]);
   const current=rows.find(t=>t.id===threadId);
   const eligible=status==="ready" && !!project && !!current && canLead(current);
-  const {leads,error}=useProjectLeads(rows,bots,eligible);
+  const {leads,error}=useProjectLeads(threads,bots,eligible,projects);
   // A drawer would cover the chat on a phone. Land on the conversation
   // with a visible tab strip, even if BB restored an unrelated file.
   useProjectOpen(threadId,projectId,eligible,()=>compact ? panel.close() : open("overview"));

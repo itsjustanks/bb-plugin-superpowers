@@ -1,3 +1,4 @@
+import { ProjectCompanion } from "./project-companion";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   MAX_DETAILS, MAX_SUMMARY, PROJECT_MEMORY, memoryDetail, memoryIndex, sharedAgreement,
@@ -154,6 +155,7 @@ function Collection({projectId,source,mode,setMode}:{
       </div>
       <p>{native?"BB can share these project summaries with agents. Changes here update BB Memory.":
         "Saved privately in Superpowers. Agents don’t receive these notes."}</p>
+      {native && !data && error && !busy && <ProjectCompanion id="memory" refresh={refresh}/>}
       {native && !data && !busy && <button type="button" className="sp-pr-link" onClick={refresh}>
         {error?"Retry BB Memory":"Show BB memories"} <Icon name="ChevronRight"/></button>}
       {busy && listing && <p role="status">Loading…</p>}

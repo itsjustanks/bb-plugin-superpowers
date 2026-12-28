@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dial
 import { Icon } from "./ui/icon";
 import "./project-handoff.css";
 
-type Request={id:string;projectId:string;anchor?:HTMLElement};
+type Request={id:string;projectId:string;anchor?:HTMLElement;destination?:string};
 const listeners=new Set<()=>void>();
 let request:Request|undefined;
 function subscribe(listener:()=>void) {
@@ -24,9 +24,9 @@ function setRequest(next?:Request) {
   listeners.forEach(fn=>fn());
 }
 
-export function reviewHandoff(chat:Pick<Thread,"id"|"projectId">,anchor?:HTMLElement) {
+export function reviewHandoff(chat:Pick<Thread,"id"|"projectId">,anchor?:HTMLElement,destination?:string) {
   // Never keep a draft, chat contents or destination in the action registry.
-  if(!request)setRequest({id:chat.id,projectId:chat.projectId,anchor});
+  if(!request)setRequest({id:chat.id,projectId:chat.projectId,anchor,destination});
 }
 
 export const continueAction:PluginThreadActionRegistration={
@@ -64,13 +64,14 @@ function HandoffDialog({origin}:{origin:Request}) {
       </header>
       {status==="loading" ? <p role="status">Checking the source chat…</p> :
         status!=="ready" || !chat || !source ? <p role="alert">The original chat is no longer available.</p> :
-        <Review key={chat.id} {...{chat,source,projects,close}}/>}
+        origin.destination && !projects.some(p=>p.id===origin.destination) ? <p role="alert">The destination is no longer available.</p> :
+        <Review initial={projects.find(p=>p.id===origin.destination)??source} key={chat.id} {...{chat,source,projects,close}}/>}
     </DialogContent>
   </Dialog>;
 }
 
 type Composers=ReturnType<typeof useComposers>;
-function onlyEmptyComposer(composers:Composers) {
+export function onlyEmptyComposer(composers:Composers) {
   const candidates=composers.filter(c=>c.scope.kind==="new-thread");
   const c=candidates[0];
   return candidates.length===1 && c && c.scope.projectId && c.isEmpty && !c.isSubmitting &&
@@ -78,7 +79,7 @@ function onlyEmptyComposer(composers:Composers) {
     !c.attachmentCount ? c : undefined;
 }
 
-async function emptyNewComposer(read:()=>Composers,signal:AbortSignal) {
+export async function emptyNewComposer(read:()=>Composers,signal:AbortSignal) {
   // Wait for the root composer and its initial draft. Reject ambiguity and
   // never wait for occupied drafts to become empty.
   const until=Date.now()+3500;
@@ -90,7 +91,8 @@ async function emptyNewComposer(read:()=>Composers,signal:AbortSignal) {
   }
 }
 
-function Review({chat,source,projects,close}:{
+function Review({chat,source,projects,close,initial}:{
+  initial:Project;
   chat:Thread;source:Project;projects:readonly Project[];close:()=>void;
 }) {
   const sdk=useSdk();
@@ -100,8 +102,8 @@ function Review({chat,source,projects,close}:{
   useLayoutEffect(()=>{activeComposers.current=composers;},[composers]);
   const started=useRef(chat).current;
   const brief=useHandoff(started);
-  const [destination,choose]=useState(source);
-  const [linked,link]=useState(true);
+  const [destination,choose]=useState(initial);
+  const [linked,link]=useState(initial.id===source.id);
   const [draft,write]=useState<string>();
   const [error,warn]=useState("");
   const [busy,setBusy]=useState(false);

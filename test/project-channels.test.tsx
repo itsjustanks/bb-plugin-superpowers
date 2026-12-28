@@ -121,7 +121,7 @@ it("starts only an unsent native draft in an empty project and can still reach i
   fireEvent.click(screen.getByText("Projects without chats"));
   fireEvent.click(screen.getByTitle("Start a chat in Launch"));
   fireEvent.click(button("Open Launch project"));
-  expect(view.inspection.navigateCalls).toMatchObject([{method:"toCompose",options:{projectId:"proj_a",focusPrompt:true}},
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toCompose",options:{focusPrompt:false}},
     {method:"toPluginPanel",path:"project",options:{subPath:"proj_a"}}]);
 });
 
@@ -143,7 +143,7 @@ it("keeps a surviving child browsable and offers an unsent lead draft if its par
   expect(ids(view.container)).toEqual(["thr_leaf"]);
   expect(view.inspection.navigateCalls).toEqual([]);
   fireEvent.click(button("Open Launch project"));
-  expect(view.inspection.navigateCalls).toMatchObject([{method:"toCompose",options:{projectId:"proj_a",focusPrompt:true}}]);
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toCompose",options:{focusPrompt:false}}]);
   expect(ids(view.container)).toEqual(["thr_leaf"]);
 });
 
