@@ -2,7 +2,7 @@
 
 Run several agents in [BB](https://getbb.app) and pick up where you left off. See **who needs a decision**, **what changed** and **where the work lives** without reading every thread again.
 
-[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Project homes](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Lead chats](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 [![Northstar opens from the sidebar with its pinned checkout chat, subthreads and project tools.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
 
@@ -12,6 +12,7 @@ A checkout test is running. The refund email is still a draft. Yesterday’s lau
 
 | I want to… | Open |
 | --- | --- |
+| Coordinate work across chats | [Project tools](#open-a-project) |
 | Answer the agent waiting on me | [Needs you](#go-straight-to-the-next-decision) |
 | Get back up to speed before replying | [Work so far](#pick-up-where-you-left-off) |
 | Reopen a dashboard, file or answer | [Artifacts](#open-a-dashboard-in-the-chat) |
@@ -81,9 +82,13 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 ## Open a project
 
-Click a project name to open its home. Use the arrow beside it to expand the chat tree while you keep reading your current chat. Pinned chats come first **inside each project**. Expand a parent to see its subthreads.
+Click a project name to open its **lead chat**. For example, keep a launch plan in one chat while the checkout review and release notes run in their own threads. The arrow beside the project lets you browse the tree without switching chats. Pins stay inside their projects by default.
+
+Open **Project tools** in a parent chat to bring up the project beside your conversation or in the phone drawer. Use the **Lead** menu to choose a different parent. **Replace** carries that choice across a provider switch. Your other chats, their children and your unsent draft stay where you left them.
 
 [![The Northstar project home shows a live chat tree, attention filters, linked tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
+
+Choose **Draft a project check-in** to mention up to five related chats in the current draft. Review and send it yourself. Opening a project never runs an agent or loads other conversations into the prompt.
 
 Open **Needs you** to find the exact chat waiting for a decision. Check a linked task, find a saved page or inspect recorded storage by chat. In **MCPs**, review a connection change for just this project, or check access in one chat.
 

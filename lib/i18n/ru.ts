@@ -2,6 +2,14 @@ import type { Messages } from "./en";
 
 export const ru: Messages = {
   "project.open": "Открыть проект {name}",
+  "project.role": "Ведущий",
+  "project.lead": "Открыть ведущий чат · {title}",
+  "project.overview": "Обзор проекта",
+  "project.makeLead": "Сделать ведущим чатом проекта",
+  "project.resetLead": "Выбирать ведущий чат автоматически",
+  "project.unused": "Проекты без чатов",
+  "project.startLead": "Начать ведущий чат",
+  "project.start": "Начать чат в проекте {name}",
   "project.outside": "Чаты в разделе «Закреплённые»",
   "project.unread": "Непрочитанных: {count}",
   "project.chats": { one:"{count} чат", few:"{count} чата", many:"{count} чатов", other:"{count} чата" },

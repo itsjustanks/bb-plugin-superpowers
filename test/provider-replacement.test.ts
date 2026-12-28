@@ -90,6 +90,7 @@ function setup() {
   };
   const listeners = new Map<string, (data: unknown) => unknown>();
   const flags = { enabled: true, automatic: true };
+  const inherit = vi.fn(async () => {});
   const api = createSwitchStore(
     {
       storage: { kv },
@@ -99,6 +100,7 @@ function setup() {
     } as never,
     async () => flags.enabled,
     async () => flags.automatic,
+    inherit,
   );
   const discover = async (duringStart?: () => void) => {
     state = undefined;
@@ -109,6 +111,7 @@ function setup() {
   const review = async () => ({ ...pair, mode: "confirmed" as const, key: (await api.preview(pair)).key });
   return {
     api,
+    inherit,
     rows,
     events,
     kv,
@@ -164,6 +167,8 @@ describe("replace a verified provider pair", () => {
       expect(h.reorderPinned.mock.invocationCallOrder[0]).toBeLessThan(h.unpin.mock.invocationCallOrder[0]!);
       expect(updated.links).toEqual([{ ...edge, replaced: true }]);
       expect(JSON.stringify(updated)).not.toContain(before.title);
+      expect(h.inherit).toHaveBeenCalledExactlyOnceWith(updated,from,to,before.createdAt);
+      expect(h.kv.set.mock.invocationCallOrder.at(-1)).toBeLessThan(h.inherit.mock.invocationCallOrder[0]!);
       await h.api.set({ ...edge, separate: true });
       await h.api.set(edge);
       await expect(h.api.preview(pair)).rejects.toThrow();

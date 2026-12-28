@@ -1,6 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { EMPTY_SWITCHES, MAX_SWITCHES, SWITCH_CHANNEL, sameLevel, threadIdPattern, type Pair, type ReplaceRequest, type Switches } from "./provider-sessions";
 import { eligible, matchesArrival, preview, readPair, replaceSession } from "./provider-replacement";
+import { PROJECT_LEADS_CHANNEL } from "./project-leads";
 import { switchesSchema } from "./rpc";
 
 const KEY = "provider-switches";
@@ -32,7 +33,8 @@ export function openingReference(payload: unknown) {
 
 /** Only IDs and choices persist. A handoff reference alone may group a pair
  * in the sidebar. It is never authority to edit a native thread. */
-export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolean>, automatic: () => Promise<boolean>) {
+export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolean>, automatic: () => Promise<boolean>,
+  inheritLead?: (state:Switches,from:string,to:string,createdAt:number)=>Promise<void>) {
   async function get(): Promise<Switches> {
     const value = await bb.storage.kv.get<unknown>(KEY);
     return value == null ? EMPTY_SWITCHES : switchesSchema.parse(value);
@@ -59,9 +61,17 @@ export function createSwitchStore(bb: BbPluginApi, enabled: () => Promise<boolea
         }
         await replaceSession(bb.sdk.threads,pair,commit);
         fresh.delete(request.to);
+        if (inheritLead && pair.before.parentThreadId===null) {
+          try { await inheritLead(next,request.from,request.to,pair.before.createdAt); }
+          catch { /* The verified switch still stands. Use the visible session dates. */ }
+        }
       } else await commit();
       // A notification failure cannot undo an already committed choice.
       try { bb.realtime.publish(SWITCH_CHANNEL, next); } catch { /* refreshed on reconnect */ }
+      if (request || old.links.length===MAX_SWITCHES ||
+          old.links.some((link,i)=>link.replaced && link.separate!==links[i]?.separate)) {
+        try { bb.rpc.experimental_invalidate([PROJECT_LEADS_CHANNEL]); } catch { /* refreshed on reconnect */ }
+      }
       return next;
     });
     queue = task.then(() => {}, () => {});

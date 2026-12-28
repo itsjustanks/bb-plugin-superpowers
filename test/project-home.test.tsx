@@ -25,7 +25,7 @@ const tasks={projectId,boards:[{id:"launch",name:"Milestones"}],board:"launch",n
 const row={id:"mc_01",name:"Calendar",slug:"cal",enabled:true,on:true,override:null,revision:"a".repeat(64)};
 function open(subPath=projectId, extra={}) {
   return renderSlot({component:ProjectHome},{subPath},{
-    sidebarThreads:{status:"ready",threads,projects,sections:[]},...extra,
+    sidebarThreads:{status:"ready",threads,projects,sections:[]},rpc:{project_leads_get:()=>({revision:0,picks:[],replacements:[]})},...extra,
   });
 }
 const button=(name:string|RegExp)=>screen.getByRole("button",{name});

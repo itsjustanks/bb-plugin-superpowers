@@ -1,3 +1,4 @@
+import { ProjectRibbon, projectTab } from "./components/project-thread";
 import { ProjectHome } from "./components/project-home";
 import { AllArtefacts, artefactsMenu, artefactsTab } from "./components/artefacts";
 // Superpowers owns a selectable chat list and an optional navigation slot.
@@ -37,6 +38,7 @@ import { ProviderHandoff } from "./components/provider-handoff";
 import { MentionBadges } from "./components/mention-badges";
 import { BotCallbacks } from "./components/bot-callbacks";
 import { MobileCallbacks } from "./components/phone-alerts";
+import { ProjectDraftFocus } from "./components/project-check-in";
 import { TopicGuide } from "./components/topic-guide";
 import { BotComposer } from "./components/bot-composer";
 import { mountComposerGlow } from "./components/composer-glow";
@@ -58,6 +60,7 @@ export default definePluginApp((app) => {
   app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artifacts",icon:"Layers",component:AllArtefacts});
   app.slots.navPanel({id:"project",path:"project",title:"Project",icon:"Folder",component:ProjectHome,experimental_hideFromNavigation:true});
   app.slots.experimental_tab(artefactsTab);
+  app.slots.experimental_tab(projectTab);
   app.slots.pendingInteraction?.({id:preferencesRenderer, component:BotPreferences});
   app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});
   app.slots.experimental_browserToolbarAction?.({
@@ -103,6 +106,7 @@ export default definePluginApp((app) => {
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
       { id: "pinned-bot", chrome: "bare", component: BotComposer },
       { id: "topic-guide", chrome: "bare", component: TopicGuide },
+      { id: "project-draft", chrome: "bare", component: ProjectDraftFocus },
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);
@@ -135,6 +139,9 @@ export default definePluginApp((app) => {
     id: "child-archive",
     order: 40,
     component: ChildArchiveBar,
+  });
+  app.slots.experimental_threadHeaderRow({
+    id: "project-context", order: 35, component: ProjectRibbon,
   });
   app.slots.experimental_threadContextItem?.({
     id: "child-work", title: "Child threads",

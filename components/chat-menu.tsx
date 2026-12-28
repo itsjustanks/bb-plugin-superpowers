@@ -25,6 +25,7 @@ import type { Chat } from "@/lib/model";
 import { earlier, nativeThread, sessionIds } from "@/lib/provider-sessions";
 import { laneOf } from "@/lib/status";
 import { mainCandidates } from "@/lib/main-chat";
+import { useSidebarLeads } from "@/hooks/use-project-leads";
 import { useChangeMainChat } from "./main-chats";
 import { useChat, useT } from "./chat-context";
 import { useChatIcons } from "./chat-icons";
@@ -63,6 +64,8 @@ export function ChatMenu({
   const chatIcons = useChatIcons();
   const { thread, project } = row;
   const changeMain = useChangeMainChat();
+  const directory=useSidebarLeads();
+  const lead=directory?.leads?.get(thread.projectId);
   const candidates = changeMain ? mainCandidates(row) : [];
 
   const inline: PluginThreadActionsInlineItem[] = [];
@@ -100,6 +103,14 @@ export function ChatMenu({
       key: "archive-child-threads",
       group: GROUPS.organize,
       action: { label: "Archive child threads", icon: "Archive", run: () => setReviewing(true) },
+    });
+  }
+  if (directory && lead?.candidates.some(t=>t.id===thread.id) && !earlier(thread)) {
+    const reset=!!lead.saved && lead.thread.id===thread.id && !lead.unavailable;
+    inline.push({
+      key:"project-lead", group:GROUPS.organize,
+      action:{label:t(reset?"project.resetLead":"project.makeLead"),icon:"Folder",
+        run:()=>directory.choose(thread.projectId,reset?null:thread.id)},
     });
   }
   const main = row.mainChat;

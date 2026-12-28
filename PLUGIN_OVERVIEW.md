@@ -10,7 +10,9 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 
 ## Keep work organised
 
-Click a project name for its home, or use the arrow to browse chats without leaving the one you’re reading. Project channels put pins inside their own project by default. Choose **Show pinned chats above projects** for a single pin group.
+Click a project name to open the lead chat. Pick the parent that coordinates your work from the **Lead** menu in **Project tools**. A provider switch with **Replace** keeps that role. Use the arrow beside a project to browse its chats without switching conversations.
+
+Open **Project tools** to keep the project beside a parent chat or in the phone drawer. **Draft a project check-in** adds the chats you choose as mentions to your unsent message. Project channels keep pins inside each project by default. Choose **Show pinned chats above projects** for a single pin group.
 
 Find a child chat that needs your reply, open a task on a linked board, browse saved artifacts and check storage by chat. Under **MCPs**, review changes to a project’s connection defaults and check an individual chat’s access.
 

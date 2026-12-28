@@ -76,7 +76,8 @@ import { FolderRail } from "./folder-rail";
 import { FolderTabs } from "./folder-tabs";
 import { useFolderLabel } from "./folder-menu";
 import { FoldersProvider, useFolders } from "./folders-context";
-import { ProjectChannel } from "./project-channel";
+import { useProjectLeads, ProjectLeadsProvider } from "@/hooks/use-project-leads";
+import { ProjectChannel, UnstartedProjects } from "./project-channel";
 import { GroupHeader } from "./group-header";
 import { NewChatButton } from "./new-chat-button";
 import { FolderImagesProvider } from "./folder-images";
@@ -384,6 +385,19 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
     ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
         [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)))
     : groupByProject(shown, projects);
+  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels);
+  const startLead=(projectId:string)=>{
+    navigate.toCompose({projectId,focusPrompt:true});
+    onNavigate();
+  };
+  const overview=(projectId:string)=>{
+    navigate.toPluginPanel("project",{subPath:projectId});
+    onNavigate();
+  };
+  const unused=useMemo(()=>{
+    const used=new Set(threads.filter(t=>!t.isHidden && !t.isArchived && t.archivedAt==null).map(t=>t.projectId));
+    return projects.filter(p=>!used.has(p.id)).sort((a,b)=>a.name.localeCompare(b.name,i18n.locale,{numeric:true}));
+  },[threads,projects,i18n.locale]);
   const channel = useProjectChannels(groups, activeThreadId, activeProjectId);
   const pages = grouped ? projectPages(groups, channels ? channel.closed : collapsed) : null;
   const pageKey = subView ? "focus/" + subView : (grouped ? settings.projects + "/" : "") + activeFolder;
@@ -452,8 +466,11 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       ? activity.previews.get(id) : undefined;
     const preview = isAssistant && !nested && !subView && profile.detail !== "minimal" &&
       workFor?.(id, muted);
+    const projectLead=channels && grouped && !isAssistant && !projectDirectory.error
+      ? projectDirectory.leads?.get(chat.thread.projectId) : undefined;
     const props = {
       row: chat,
+      projectLead: projectLead?.thread.id===id && projectLead.candidates.length>1,
       focused,
       waiting: !!waiting?.length,
       followUp: focused ? activity.followUps.get(id) : undefined,
@@ -575,6 +592,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   ) : null;
 
   return (
+    <ProjectLeadsProvider value={channels ? projectDirectory : null}>
     <MainChatProvider value={change}>
     <MutedRefreshProvider value={refreshMuted}>
       <ProjectColorsProvider projects={projectsInUse} threads={threads}>
@@ -671,11 +689,16 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                       <ProjectChannel key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
                         sticky={settings.stickyHeadings}
                         toggle={() => channel.change(group.key, channel.closed.has(group.key))}
+                        overview={()=>group.project && overview(group.project.id)}
                         open={() => {
                           if (!group.project) return;
                           channel.change(group.key, true);
-                          navigate.toPluginPanel("project", { subPath:group.project.id });
-                          onNavigate();
+                          const lead=projectDirectory.leads?.get(group.project.id);
+                          if (projectDirectory.error || !projectDirectory.leads) overview(group.project.id);
+                          else if (lead) open(lead.thread.id,false);
+                          // An active child can outlive its archived parent. Keep
+                          // the child intact and offer a fresh project draft.
+                          else startLead(group.project.id);
                         }}>
                         {!channel.closed.has(group.key) && group.chats.map(renderRow)}
                       </ProjectChannel>
@@ -706,6 +729,8 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                   {t("list.hiddenQuiet", { count: hiddenQuiet })}
                 </button>
               ) : null}
+              {channels && grouped && activeFolder==="all" && status==="ready" && !paging.hasMore &&
+                <UnstartedProjects projects={unused} overview={overview} start={startLead}/>}
               <ArchivedHits hits={archivedHits} projects={projects} now={now} onOpen={open} />
               {needle !== "" && (shown.length > 0 || archivedHits.length > 0) && messageSearch.error ? note(t("search.error")) : null}
               {needle !== "" && messageSearch.truncated ? note(t("search.truncated")) : null}
@@ -774,5 +799,6 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       </ProjectColorsProvider>
     </MutedRefreshProvider>
     </MainChatProvider>
+    </ProjectLeadsProvider>
   );
 }

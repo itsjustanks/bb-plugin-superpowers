@@ -12,6 +12,7 @@ import { CHAT_ICONS_CHANNEL, MAX_CHAT_ICONS, isChatIcon } from "./chat-icons";
 import { assistantDetails, assistantIcons, MAX_SHORTCUTS } from "./assistant";
 import { replyRpc } from "./reply-status";
 import { companionRpc } from "./companion-data";
+import { leadRpc } from "./project-lead-contract";
 import { taskRpc } from "./task-contract";
 import { assistantRpc } from "./assistant-contract";
 import { inboxRpc } from "./inbox-contract";
@@ -121,6 +122,7 @@ export const rpcContract = defineRpcContract({
   pin_places_get: { input: z.null(), output: pinPlaceState },
   pin_places_set: { input: pinPlaceState, output: pinPlaceState.extend({ ok: z.boolean() }) },
   ...assistantRpc,
+  ...leadRpc,
   ...taskRpc,
   ...companionRpc,
   ...replyRpc,

@@ -1,8 +1,10 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Icon } from "@/components/ui/icon";
 import { swatch } from "@/lib/colors";
 import { mostUrgentLane, type ProjectGroup } from "@/lib/model";
+import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
+import { useSidebarLeads } from "@/hooks/use-project-leads";
 import { useT } from "./chat-context";
 import { ProjectColorSubmenu, useProjectColors } from "./project-colors";
 
@@ -11,20 +13,25 @@ type ChannelProps = {
   collapsed: boolean;
   sticky: boolean;
   open: () => void;
+  overview: () => void;
   toggle: () => void;
   children: ReactNode;
 };
 
 // These rows belong to the sidebar, never to BB's chat or drag registries.
-export function ProjectChannel({group,collapsed,sticky,open,toggle,children}: ChannelProps) {
+export function ProjectChannel({group,collapsed,sticky,open,overview,toggle,children}: ChannelProps) {
   const t = useT();
   const tree = useId();
   const summary = useId();
   const { project, chats, key } = group;
+  const directory=useSidebarLeads();
+  const lead=directory?.error ? undefined : directory?.leads?.get(key);
   const pins = key === "pinned";
   const accent = swatch(useProjectColors().colorOf(project?.id ?? null, key));
   const name = pins ? t("folder.pinned") : project === null ? t("folder.other")
     : project.isPersonal ? t("folder.personal") : project.name;
+  const start=project && directory?.leads && !directory.error && !lead;
+  const destination=lead ? t("project.lead",{title:lead.thread.displayTitle}) : start ? t("project.start",{name}) : null;
   const members = group.shortcuts ? chats.concat(group.shortcuts) : chats;
   const unread = members.reduce((total,c) => total + c.unreadIds.length,0);
   const lane = mostUrgentLane(members);
@@ -36,19 +43,24 @@ export function ProjectChannel({group,collapsed,sticky,open,toggle,children}: Ch
   const button = (
     <button type="button" data-channel-name="" aria-label={project ? t("project.open",{name}) : label}
       aria-expanded={project ? undefined : !collapsed} aria-describedby={summary}
-      title={[project ? t("project.open",{name}) : label, count, unread && t("project.unread",{count:unread})].filter(Boolean).join(" · ")} onClick={project ? open : toggle}>
+      disabled={!!project && directory?.isLoading} aria-busy={!!project && directory?.isLoading || undefined}
+      title={[destination || (project ? t("project.open",{name}) : label), count, unread && t("project.unread",{count:unread})].filter(Boolean).join(" · ")} onClick={project ? open : toggle}>
       <span className="sp-channel-icon" aria-hidden="true">
         <Icon name={pins ? "Pin" : "Folder"}/>
         {busy && <span data-lane={lane} className="chat-lane-dot chat-pulse"/>}
       </span>
-      <span className="sp-channel-label">{name}</span>
+      <span className="sp-channel-label">{name}
+        {start && <span aria-hidden="true">{t("project.startLead")}</span>}
+        {lead && lead.candidates.length>1 && collapsed && lead.thread.displayTitle!==name &&
+          <span aria-hidden="true">{t("project.role")} · {lead.thread.displayTitle}</span>}
+      </span>
       <span className="sp-channel-count" data-unread={!!unread || undefined} aria-hidden="true">
         {total ? total : <Icon name="Pin"/>}
       </span>
       {(!project || !expands) && <span className="sp-channel-caret" aria-hidden="true">
           <Icon name={project || collapsed ? "ChevronRight" : "ChevronDown"}/>
         </span>}
-      <span id={summary} className="sr-only">{[count, unread && t("project.unread",{count:unread}),
+      <span id={summary} className="sr-only">{[destination, count, unread && t("project.unread",{count:unread}),
         busy && (lane === "working" ? t("status.working") : t("folder.hasWaiting"))].filter(Boolean).join(", ")}</span>
     </button>
   );
@@ -58,7 +70,10 @@ export function ProjectChannel({group,collapsed,sticky,open,toggle,children}: Ch
       <div className="sp-channel-row" data-sticky={sticky || undefined}>
         {project ? <ContextMenu>
           <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
-          <ContextMenuContent className="min-w-52"><ProjectColorSubmenu projectId={project.id}/></ContextMenuContent>
+          <ContextMenuContent className="min-w-52">
+            <ContextMenuItem onSelect={overview}><Icon name="Folder"/>{t("project.overview")}</ContextMenuItem>
+            <ProjectColorSubmenu projectId={project.id}/>
+          </ContextMenuContent>
         </ContextMenu> : button}
         {project && expands ? <button type="button" className="sp-channel-toggle" aria-label={label}
           aria-controls={collapsed ? undefined : tree} aria-expanded={!collapsed} onClick={toggle}>
@@ -68,4 +83,26 @@ export function ProjectChannel({group,collapsed,sticky,open,toggle,children}: Ch
       {!collapsed && expands && <ul id={tree} className="sp-channel-rows space-y-px">{children}</ul>}
     </section>
   );
+}
+
+// Keep projects without an active chat reachable without filling the list
+// with empty channels or launching an agent during sidebar hydration.
+export function UnstartedProjects({projects,start,overview}: {
+  projects:PluginSidebarProject[];start:(id:string)=>void;overview:(id:string)=>void;
+}) {
+  const t=useT();
+  if (!projects.length) return null;
+  return <details className="sp-unused-projects">
+    <summary><Icon name="ChevronRight"/><span>{t("project.unused")}</span>{projects.length}</summary>
+    {projects.map(project=>{
+      const name=project.isPersonal?t("folder.personal"):project.name;
+      return <div key={project.id}>
+        <button title={t("project.start",{name})} type="button" onClick={()=>start(project.id)}>
+          <Icon name="Folder"/><span>{name}</span>
+        </button>
+        <button aria-label={t("project.open",{name})} title={t("project.overview")} type="button"
+          onClick={()=>overview(project.id)}><Icon name="Layers"/></button>
+      </div>;
+    })}
+  </details>;
 }

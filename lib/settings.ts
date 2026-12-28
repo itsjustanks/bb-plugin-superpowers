@@ -101,7 +101,7 @@ export const SETTINGS = {
     type: "select",
     label: "Projects",
     description:
-      "Choose expandable project rows with a home, simple list headers, one folder per project or a flat list.",
+      "Project channels open the lead chat with project tools alongside it. Other options are list headers, a folder per project or a flat list.",
     options: [...PROJECT_OPTIONS] as string[],
     default: "Project channels",
   },

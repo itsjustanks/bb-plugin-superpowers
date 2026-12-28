@@ -79,8 +79,8 @@ export function ProjectTasks({projectId,more}:{projectId:string;more?:()=>void})
   </section>;
 }
 
-export function ProjectChecklist({threads}:{threads:Thread[]}) {
-  const [chosen,choose]=useState("");
+export function ProjectChecklist({threads,initial}:{threads:Thread[];initial?:string}) {
+  const [chosen,choose]=useState(initial??"");
   const thread=threads.find(t=>t.id===chosen);
   if(!threads.length)return null;
   return <section className="sp-pr-block">

@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.27** · [Project channels](#project-channels) · [Folder homes and briefs](#folder-homes) · [Pin placement](#folders-and-pins) · [Work so far](#work-so-far)
+- **Project navigation** · [Project channels](#project-channels) · [Folder homes and briefs](#folder-homes) · [Pin placement](#folders-and-pins) · [Work so far](#work-so-far)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
@@ -166,7 +166,15 @@ The hint uses English phrases and word overlap. After 800 ms it compares a singl
 
 Open **Settings → Plugins → Superpowers → Projects** and choose **Project channels**. This is the default for new installs. BB preserves saved layouts. The sidebar lists projects with chats in alphabetical order. The current chat’s project opens automatically. Use the arrow beside a project name to expand or collapse it. Superpowers remembers your manual choices on this device.
 
-Select the project name to open its home. This opens a BB panel, creates no extra thread and starts no agent. The home covers the whole BB project, even when you opened it from a custom folder. Use the gear for BB’s project settings or **New chat** to start a draft in that project.
+Select the project name to open its **lead chat**. The lead is an existing parent chat where you can coordinate the project. The arrow just opens the tree. Other parent chats keep their own children, workspaces and history.
+
+- **Choose a lead.** Open **Project tools → Overview** and use the **Lead** menu, or right-click a parent in the sidebar and choose **Make project lead**. This personal preference follows your BB user across devices. **Main** still chooses a child within a single parent.
+- **Automatic** prefers the oldest pinned parent, then the oldest remaining parent. Ordinary conversations take precedence over forks, plugin-created threads and pinned bots. A new message or reordered pin doesn’t change the choice. If a saved lead becomes unavailable, the overview shows a fallback and lets you keep it on automatic.
+- **Switch providers.** After a confirmed **Replace**, the successor carries the lead. Earlier sessions and their children remain reachable. Grouping a handoff or mentioning a thread leaves your choice alone. If the old chat is archived, following its successor depends on the saved replacement history, which holds up to 400 links.
+- **Start an empty project.** Open **All → Projects without chats** and choose a project. BB opens a project draft. The first normal parent becomes the lead when you send the first message. If only child chats remain, **Start a lead chat** opens the same draft and leaves them in place. Use the adjacent overview icon to browse archived work without starting a chat.
+- **Ask for a check-in.** In the project panel inside a chat, choose **Draft a project check-in**. Review the prompt and choose up to five active chats to reference. **Add to draft** appends BB mentions to the current composer. It leaves existing text and attachments in place. Only sending the draft asks your agent to consult other threads.
+
+Use **Project tools** to open project context alongside any parent chat, or in the phone drawer. From another parent, **Lead chat** returns to the project’s coordinator. Select the project name above the conversation or choose **Project overview** from the sidebar context menu to open the full page. Both views cover the whole BB project even when you opened it from a custom folder. Use the gear for project settings or **New chat** to start a draft.
 
 - **Overview** shows active chats, including bots and subthreads. Select a count to filter the list. **Needs you** includes decisions and errors. **Working** includes queued work. Expand a parent, or search by chat title to find a child directly. The archive button beside search opens older chats in pages.
 - **Tasks** shows tasks on BB Tasks boards linked to this BB project. Select a task to open it in BB Tasks. Choose a chat to inspect its own checklist. To create or edit tasks, use **Open BB Tasks**. Enable the Tasks plugin if the board is unavailable.

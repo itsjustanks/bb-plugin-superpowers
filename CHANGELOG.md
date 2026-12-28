@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A project name opens its lead chat. Choose a parent in the sidebar or project overview. Confirmed provider replacements pass the role on. Projects without an active chat open an unsent draft.
+- Open **Project tools** beside a parent chat or in BB’s phone drawer. The full project page remains available.
+- **Draft a project check-in** previews a short request and appends up to five selected chat mentions. You decide when to send it.
+
 ## 0.27.0
 
 Open a project directly from the BB sidebar. Click its name to see the whole project or use the arrow to browse parent chats and their subthreads in place.

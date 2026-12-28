@@ -1,15 +1,20 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  experimental_useSidebarThreads, UrlLink, useBbNavigate, type PluginNavPanelProps,
+  experimental_useSidebarThreads, UrlLink, useBbNavigate, useSettings, type PluginNavPanelProps,
   type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 import { isDecision, reasonFor, type Reason } from "@/lib/chat-activity";
 import { swatch } from "@/lib/colors";
 import { buildChats, childTree } from "@/lib/model";
 import { projectKey } from "@/lib/project-home";
-import { providerLabel } from "@/lib/provider-sessions";
+import { earlier, projectSessions, providerLabel } from "@/lib/provider-sessions";
+import { parseSettings } from "@/lib/settings";
 import { useChannelColor } from "./project-colors";
 import { ProjectLibrary } from "./artefacts";
+import { beforeOpen } from "@/lib/visits";
+import { LeadPicker } from "./project-lead";
+import { ProjectCheckIn } from "./project-check-in";
+import { useProjectLeads } from "@/hooks/use-project-leads";
 import { ProjectConnections } from "./project-connections";
 import { ProjectChecklist, ProjectTasks } from "./project-tasks";
 import { Icon } from "./ui/icon";
@@ -18,7 +23,9 @@ import { Input } from "./ui/input";
 const tabs = [
   ["overview","Overview"],["tasks","Tasks"],["artifacts","Artifacts"],["storage","Storage"],["connections","MCPs"],
 ] as const;
-type Tab = typeof tabs[number][0];
+export type ProjectSection = typeof tabs[number][0];
+type Tab=ProjectSection;
+type Side={threadId:string;select:(tab:Tab)=>void;close:()=>void};
 const filters = [
   ["all","Chats"],["needs","Needs you"],["working","Working"],["pinned","Pinned"],
 ] as const;
@@ -41,7 +48,7 @@ export function ProjectHome({subPath}:PluginNavPanelProps) {
     <p role="alert" className="p-4">Open a project from the chat sidebar.</p>;
 }
 
-function ProjectPage({projectId,tab}:{projectId:string;tab:Tab}) {
+export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?:Side}) {
   const {projects,threads,status}=experimental_useSidebarThreads({
     experimental_lifecycles:["active"],
   });
@@ -62,14 +69,17 @@ function ProjectPage({projectId,tab}:{projectId:string;tab:Tab}) {
   if (status==="loading") return <p role="status" className="p-4">Opening project…</p>;
   if (!project || status!=="ready") return <p role="alert" className="p-4">This project is unavailable. Reopen it from the sidebar.</p>;
   const name=project.isPersonal?"Personal":project.name;
-  const go=(view:Tab)=>nav.toPluginPanel("project",{subPath:projectId+(view==="overview"?"":"/"+view)});
-  return <section className="sp-project" data-section={tab} aria-label={name+" project"}
+  const expand=(view:Tab)=>nav.toPluginPanel("project",{subPath:projectId+(view==="overview"?"":"/"+view)});
+  const go=side?.select??expand;
+  return <section className="sp-project" data-section={tab} data-side={!!side||undefined} aria-label={name+" project"}
     style={{"--pr-accent":swatch(accent)} as CSSProperties}>
     <div className="sp-pr-head">
       <header>
         <span className="sp-pr-avatar"><Icon name="Folder"/></span>
         <div className="sp-pr-name"><span>Project</span><h2 title={name}>{name}</h2></div>
         <div className="sp-pr-actions">
+          {side && <button type="button" className="sp-pr-gear" title="Open full project" aria-label="Open full project"
+            onClick={()=>expand(tab)}><Icon name="ArrowUpRight"/></button>}
           {project.settingsHref && <UrlLink href={project.settingsHref} title="Project settings"
             className="sp-pr-gear"><Icon name="Settings"/><span className="sr-only">Project settings</span></UrlLink>}
           <button type="button" className="sp-pr-primary" aria-label="New chat"
@@ -86,14 +96,14 @@ function ProjectPage({projectId,tab}:{projectId:string;tab:Tab}) {
       <div className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
-            tab==="tasks" ? <div className="sp-pr-panels"><ProjectTasks projectId={projectId}/><ProjectChecklist threads={active}/></div> :
-            <Overview project={project} threads={active} go={go}/>}
+            tab==="tasks" ? <div className="sp-pr-panels"><ProjectTasks projectId={projectId}/><ProjectChecklist threads={active} initial={side?.threadId}/></div> :
+            <Overview project={project} threads={active} go={go} side={side}/>}
         </div>
       </div>}
   </section>;
 }
 
-function Overview({project,threads,go}:{project:Project;threads:Thread[];go:(view:Tab)=>void}) {
+function Overview({project,threads,go,side}:{project:Project;threads:Thread[];go:(view:Tab)=>void;side?:Side}) {
   const [selected,select]=useState<Filter>("all");
   const [term,search]=useState("");
   const [limit,more]=useState(36);
@@ -105,10 +115,33 @@ function Overview({project,threads,go}:{project:Project;threads:Thread[];go:(vie
     .sort((a,b)=>(b.archivedAt??0)-(a.archivedAt??0)) : [],[archive,history.status,history.threads,project.id]);
   const loading=archive && (history.status==="loading" || older?.status==="loading");
   const unavailable=archive && (history.status==="error" || older?.status==="error");
-  const [expanded,expand]=useState(new Set<string>());
+  const {values}=useSettings();
+  const settings=parseSettings(values);
+  const directory=useProjectLeads(threads,settings.assistantThreadId);
+  const fold=settings.groupProviderSwitches && settings.foldChildren;
+  const lead=directory.error?undefined:directory.leads?.get(project.id);
+  const [expanded,expand]=useState(()=>{
+    const count=side && threads.filter(t=>t.parentThreadId===side.threadId).length;
+    return new Set(side && count && count<=4 ? [side.threadId] : []);
+  });
   const nav=useBbNavigate();
-  const tree=useMemo(()=>buildChats(threads,[project]),[threads,project]);
+  function openChat(row:Thread) {
+    side?.close();
+    if (row.id===side?.threadId) return;
+    beforeOpen(row);
+    nav.toThread(row.id);
+  }
+  const tree=useMemo(()=>{
+    // Only a Replace folds the previous chat into its successor here. A
+    // mention or a group-only handoff preserves both parent choices.
+    const grouped=fold && directory.replacements ? projectSessions(threads,directory.replacements) : threads;
+    const all=buildChats(grouped,[project]);
+    const idx=all.findIndex(row=>row.thread.id===lead?.thread.id);
+    if (idx>0) all.unshift(...all.splice(idx,1));
+    return all;
+  },[threads,project,lead?.thread.id,fold,directory.replacements]);
   const byId=useMemo(()=>new Map(threads.map(t=>[t.id,t])),[threads]);
+  const current=side && byId.get(side.threadId);
   const state=useMemo(()=>new Map(threads.map(t=>[t.id,reasonFor(t)])),[threads]);
   const matches=(thread:Thread,id:Filter)=>{
     const value=state.get(thread.id)??null;
@@ -142,6 +175,11 @@ function Overview({project,threads,go}:{project:Project;threads:Thread[];go:(vie
             title={archive?"Back to active chats":"Show archived chats"} aria-pressed={archive}
             onClick={()=>{browseArchive(!archive);search("");more(36);}}><Icon name={archive?"ArrowLeft":"Archive"}/></button>
         </div>
+        {grouped && directory.error && <p role="alert">Couldn’t load the lead chat. <button type="button"
+          className="sp-pr-link" onClick={()=>void directory.refetch()}>Try again</button></p>}
+        {grouped && lead?.unavailable && <p role="status">Your saved lead is unavailable. Showing the automatic choice.{" "}
+          <button className="sp-pr-link" type="button" onClick={()=>void directory.choose(project.id,null)}>Keep automatic</button></p>}
+        {side && current && grouped && <ProjectCheckIn current={current} threads={threads} close={side.close}/>}
         {loading ? <p role="status">Loading archived chats…</p> :
           unavailable ? <p role="alert">The archive is unavailable.</p> :
           !rows.length && <p>{archive && older?.hasNextPage ? "No matching chats on these archive pages." :
@@ -152,18 +190,25 @@ function Overview({project,threads,go}:{project:Project;threads:Thread[];go:(vie
           const parent=archive?null:byId.get(t.parentThreadId??t.lifecycleOwnerThreadId??"");
           const open=expanded.has(t.id);
           const title=t.displayTitle;
-          return <li key={t.id} data-nested={!!depth || undefined} style={{"--depth":Math.min(depth,3)} as CSSProperties}>
-            <button type="button" className="sp-pr-chat" onClick={()=>nav.toThread(t.id)}>
+          const isLead=grouped && lead && t.id===lead.thread.id;
+          const here=side?.threadId===t.id;
+          return <li key={t.id} data-lead={isLead||undefined} data-nested={!!depth || undefined} style={{"--depth":Math.min(depth,3)} as CSSProperties}>
+            <button type="button" className="sp-pr-chat" aria-current={here?"page":undefined}
+              aria-label={isLead?(here?"Return to lead chat · ":"Open lead chat · ")+title:undefined}
+              aria-description={isLead?[providerLabel(t.providerId),flag && status[flag]].filter(Boolean).join(" · "):undefined}
+              onClick={()=>openChat(t)}>
               <span className="sp-pr-chat-icon" data-pinned={t.isPinned||undefined}>
                 <Icon name={archive?"Archive":t.isPinned?"Pin":depth?"CornerDownRight":"MessageSquare"}/>
               </span>
-              <span><strong>{title}</strong>{" "}<small>{providerLabel(t.providerId)}{parent&&!grouped && " · "+parent.displayTitle}
+              <span><strong>{title}</strong>{" "}<small>{earlier(t) && "Earlier session · "}{providerLabel(t.providerId)}{parent&&!grouped && " · "+parent.displayTitle}
+                {isLead && flag && " · "+status[flag]}
                 {archive && t.archivedAt!=null && " · "+new Date(t.archivedAt).toLocaleDateString()}</small></span>{" "}
-              {flag && <span className="sp-pr-flag" data-status={flag}>
+              {!isLead && flag && <span className="sp-pr-flag" data-status={flag}>
                 {flag==="working" && <span className="chat-spinner" aria-hidden="true"/>}
                 {status[flag]}
               </span>}
             </button>
+            {isLead && <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
             {!!count && <button type="button" className="sp-pr-children" aria-expanded={open}
               aria-label={(open?"Collapse ":"Expand ")+title+" subthreads"} onClick={()=>{
                 const ids=new Set(expanded);

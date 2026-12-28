@@ -12,6 +12,7 @@ import { assistantTarget } from "./lib/assistant-context";
 import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
 import { replyStatus } from "./lib/reply-status";
+import { createProjectLeadStore } from "./lib/project-lead-store";
 import { createPinPlaceStore } from "./lib/pin-place-store";
 import { registerProjectHome } from "./lib/project-access";
 import { registerArtifactStorage } from "./lib/artifact-storage";
@@ -281,12 +282,18 @@ export default function plugin(bb: BbPluginApi) {
     return task;
   };
 
+  const leads = createProjectLeadStore(bb);
   const switches = createSwitchStore(bb, async () => (await settings.get()).groupProviderSwitches !== false, async () => {
     const values = await settings.get();
     return values.replaceProviderSwitches === true && values.foldChildren !== false;
-  });
+  }, leads.inherit);
   const pinPlaces = createPinPlaceStore(bb);
   bb.rpc.register(rpcContract, {
+    project_leads_get: async (_, ctx) => {
+      const [state,replacements]=await Promise.all([leads.get(ctx.experimental_user.id),switches.get().then(leads.replacements)]);
+      return {...state,replacements};
+    },
+    project_lead_set: (input, ctx) => leads.set(ctx.experimental_user.id, input),
     pin_places_get: (_, ctx) => pinPlaces.get(ctx.experimental_user.id),
     pin_places_set: (input, ctx) => pinPlaces.set(ctx.experimental_user.id, input),
     ...assistants.handlers,
