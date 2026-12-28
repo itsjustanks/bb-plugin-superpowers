@@ -50,7 +50,8 @@ function setup(){
     }
   });
   const child={id:"thr_worker",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new",
-    visibility:"visible",parentNotifications:"auto"};
+    visibility:"visible",parentNotifications:"auto",originPluginId:"superpowers",status:"active",
+    runtime:{displayStatus:"active",failure:null as string|null},queuedMessageCount:0};
   const spawn=vi.fn(async()=>child);
   const provider={id:"worker",available:true,capabilities:{permissionModes:["accept-edits","full"]},placement:"host"};
   const model={model:"draft",id:"draft",defaultReasoningEffort:"medium",routeProviderId:undefined as string|undefined,
@@ -63,9 +64,13 @@ function setup(){
   const list=vi.fn(async({archived,offset=0,limit}:{archived:boolean;offset?:number;limit:number})=>
     knownWorkers.filter(row=>(row.archivedAt!==null)===archived).slice(offset,offset+limit));
   const getProject=vi.fn(async()=>project);
+  const getEnvironment=vi.fn(async({environmentId:id}:{environmentId:string})=>id===environmentId?env:{
+    ...env,id,path:"/worktree",isWorktree:true,managed:true,
+  });
+  const getThread=vi.fn(async({threadId}:{threadId:string})=>threadId===child.id?child:parent);
   const sdk={
-    projects:{get:getProject},plugins:{callRpc:rpc},environments:{get:async()=>env},
-    threads:{get:async({threadId}:{threadId:string})=>threadId===child.id?child:parent,list,spawn,defaultExecutionOptions:defaults},
+    projects:{get:getProject},plugins:{callRpc:rpc},environments:{get:getEnvironment},
+    threads:{get:getThread,list,spawn,defaultExecutionOptions:defaults},
     providers:{models},
   };
   const harness=()=>createFakePluginHost({pluginId:"superpowers",sdk:sdk as never});
@@ -87,7 +92,7 @@ function setup(){
     return launch((await response.json()).token);
   }
   return {post,prepare,rpc,boards,task,env,project,parent,models,model,provider,spawn,links,attach,child,defaults,list,knownWorkers,
-    restart:start,database,getProject};
+    restart:start,database,getProject,getEnvironment,getThread};
 }
 
 it("allows only a reviewed owner command with the expected fields",async()=>{
@@ -452,10 +457,10 @@ it("expires only confirmed direct submissions after ten minutes",async()=>{
   expect((await post(uncertain)).status).toBe(503);
   const confirmed=await prepare();
   expect((await post(confirmed.command)).status).toBe(200);
-  expect(database().prepare("SELECT child_id, confirmed_at FROM project_subthread_receipts").all())
+  expect(database().prepare("SELECT child_id, confirmed_at FROM project_subthread_attempts WHERE state='confirmed'").all())
     .toEqual([{child_id:"thr_worker",confirmed_at:Date.now()}]);
   vi.advanceTimersByTime(599_999);
-  expect((await post((await prepare()).command)).status).toBe(412);
+  expect(await (await post((await prepare()).command)).json()).toMatchObject({childId:"thr_worker",existing:true});
   vi.advanceTimersByTime(1);
   expect((await post((await prepare()).command)).status).toBe(200);
   expect((await post({...((await prepare()).command),title:uncertain.title})).status).toBe(412);
@@ -682,7 +687,7 @@ it("opens a provisioning direct child without expiring the uncertain launch",asy
   expect(await (await post((await prepare()).command)).json()).toMatchObject({childId:child.id});
   vi.advanceTimersByTime(86_400_000);
   expect((await post((await prepare()).command)).status).toBe(412);
-  expect(database().prepare("SELECT child_id FROM project_subthread_uncertain").get()).toEqual({child_id:child.id});
+  expect(database().prepare("SELECT child_id FROM project_subthread_attempts WHERE state='pending'").get()).toEqual({child_id:child.id});
   expect(spawn).toHaveBeenCalledTimes(1);
 });
 
@@ -710,8 +715,7 @@ it("permits explicit release only for a verified failed start and rechecks it be
   expect(spawn).toHaveBeenCalledTimes(1);
   knownWorkers[0]!.queuedWork="none";
   const next=await (await fresh(review)).json();
-  spawn.mockResolvedValueOnce({id:"thr_new",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new",
-    visibility:"visible",parentNotifications:"auto"});
+  spawn.mockResolvedValueOnce({...child,id:"thr_new",environmentId:"env_new",status:"active",runtime:{displayStatus:"active",failure:null}});
   expect((await fresh(launch(next.token))).status).toBe(200);
   expect(attach).toHaveBeenCalledExactlyOnceWith({taskId,threadId:"thr_new"});
 });
@@ -872,4 +876,139 @@ it("rechecks parent eligibility after resolving a different provider’s model",
   });
   expect((await post({...command,selection:otherSelection})).status).toBe(409);
   expect(spawn).not.toHaveBeenCalled();
+});
+
+it("accepts a deliberate same-brief provider switch only after confirming the first child",async()=>{
+  const {child,prepare,post,spawn,models,alternate,alternateModel,getThread,restart}=crossProviderSetup();
+  const first={...child,id:"thr_first",providerId:"parent"};
+  const fetchThread=getThread.getMockImplementation()!;
+  getThread.mockImplementation(async args=>args.threadId===first.id?first:fetchThread(args));
+  const {command}=await prepare();
+  models.mockResolvedValueOnce({providers:[{...alternate,id:"parent"}],models:[{...alternateModel,
+    model:command.selection.model,id:command.selection.model,routeProviderId:"parent"}]});
+  spawn.mockResolvedValueOnce(first);
+  expect(await (await post(command)).json()).toMatchObject({childId:first.id});
+  const fresh=restart();
+  const token=(await (await fresh(directReview)).json()).token;
+  const other={...command,token,selection:otherSelection};
+  expect(await (await fresh(other)).json()).toMatchObject({childId:child.id});
+  expect(spawn).toHaveBeenCalledTimes(2);
+  const retry=(await (await fresh(directReview)).json()).token;
+  expect(await (await fresh({...other,token:retry})).json()).toMatchObject({childId:child.id,existing:true});
+  expect(spawn).toHaveBeenCalledTimes(2);
+});
+
+it("recovers a pending worker from a new registration without launching a replacement",async()=>{
+  const {child,prepare,post,spawn,restart}=crossProviderSetup();
+  Object.assign(child,{environmentId:null,status:"pending",runtime:{displayStatus:"provisioning",failure:null}});
+  const launch={...(await prepare()).command,selection:otherSelection};
+  expect(await (await post(launch)).json()).toMatchObject({childId:child.id,pending:true});
+  const fresh=restart();
+  const retry=async()=>({...launch,token:(await (await fresh(directReview)).json()).token});
+  expect((await fresh(await retry())).status).toBe(412);
+  Object.assign(child,{environmentId:"env_new",status:"active",runtime:{displayStatus:"active",failure:null}});
+  expect(await (await fresh(await retry())).json()).toMatchObject({childId:child.id,existing:true});
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it.each(["queued","provider","project","parent","checkout","visibility","parent checkout","unreadable"] as const)(
+  "blocks second launches if the preceding child is %s",async change=>{
+    const {child,prepare,post,spawn,models,alternate,alternateModel,getThread,getEnvironment,env}=crossProviderSetup();
+    const first={...child,id:"thr_first",providerId:"parent"};
+    const fetchThread=getThread.getMockImplementation()!;
+    getThread.mockImplementation(async args=>{
+      if(args.threadId!==first.id)return fetchThread(args);
+      if(change==="unreadable")throw Error("Missing child");
+      return first;
+    });
+    const {command}=await prepare();
+    models.mockResolvedValueOnce({providers:[{...alternate,id:"parent"}],models:[{...alternateModel,
+      model:command.selection.model,id:command.selection.model,routeProviderId:"parent"}]});
+    spawn.mockResolvedValueOnce(first);
+    expect((await post(command)).status).toBe(200);
+    if(change==="queued")first.queuedMessageCount=1;
+    if(change==="provider")first.providerId="unknown";
+    if(change==="project")first.projectId="proj_other";
+    if(change==="parent")first.parentThreadId="thr_other";
+    if(change==="checkout")getEnvironment.mockImplementation(async({environmentId:id})=>id===environmentId?env:
+      {...env,id,path:"/other",isWorktree:true,managed:true,hostId:"host_other"});
+    if(change==="visibility")first.visibility="hidden";
+    if(change==="parent checkout")env.branchName="moved";
+    const retry=await prepare();
+    const response=await post({...retry.command,selection:otherSelection});
+    expect(response.status).toBe(412);
+    expect(await response.text()).toBe("");
+    expect(spawn).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("preserves legacy locks and honors expired legacy confirmations",async()=>{
+  const {prepare,post,spawn,database}=directSetup();
+  vi.useFakeTimers({toFake:["Date"]});
+  const db=database();
+  let command=(await prepare()).command;
+  const {createHash}=await import("node:crypto");
+  const intent=createHash("sha256").update(JSON.stringify([command.projectId,command.parentId,command.title,command.instructions])).digest("hex");
+  db.exec(`CREATE TABLE project_subthread_launches (intent TEXT PRIMARY KEY);
+    CREATE TABLE project_subthread_receipts (intent TEXT PRIMARY KEY, child_id TEXT, confirmed_at INTEGER)`);
+  db.prepare("INSERT INTO project_subthread_launches VALUES (?)").run(intent);
+  expect((await post(command)).status).toBe(412);
+  db.prepare("INSERT INTO project_subthread_receipts VALUES (?,?,?)").run(intent,"thr_legacy",Date.now());
+  command=(await prepare()).command;
+  expect((await post(command)).status).toBe(412);
+  vi.advanceTimersByTime(600_000);
+  expect((await post((await prepare()).command)).status).toBe(200);
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it("blocks concurrent same-brief launches across registrations and after losing the receipt",async()=>{
+  const {post,prepare,spawn,restart}=crossProviderSetup();
+  const fresh=restart();
+  const token=(await (await fresh(directReview)).json()).token;
+  const original={...(await prepare()).command,selection:otherSelection};
+  let reject:(error:Error)=>void=()=>{};
+  spawn.mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;}));
+  const launching=post(original);
+  await vi.waitFor(()=>expect(spawn).toHaveBeenCalledTimes(1));
+  expect((await fresh({...original,token})).status).toBe(412);
+  reject(Error("Lost receipt"));
+  expect((await launching).status).toBe(503);
+  expect((await post({...(await prepare()).command,selection:otherSelection})).status).toBe(412);
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it.each(["supported","unknown effort","placement","permission"] as const)(
+  "revalidates %s for a task assigned to a different provider",async result=>{
+    const {post,prepare,provider,models,model,spawn,child}=setup();
+    child.environmentId=environmentId;
+    const cmd=await prepare();
+    model.reasoningDiscovery="unknown";
+    provider.placement=result==="placement"?"server":"host";
+    if(result==="permission")provider.capabilities.permissionModes=["full"];
+    const picked={...selection,reasoningLevel:result==="unknown effort"?"unverified":selection.reasoningLevel};
+    const response=await post({...cmd,workspace:"reuse",selection:picked});
+    expect(models).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({environmentId,providerId:picked.providerId,preferCached:false}));
+    expect(response.status).toBe(result==="supported"?200:422);
+    expect(spawn).toHaveBeenCalledTimes(result==="supported"?1:0);
+  },
+);
+
+it("returns the pending worker before allowing a reviewed switch on a later request",async()=>{
+  const {child,prepare,post,spawn,models,alternate,alternateModel,getThread}=crossProviderSetup();
+  const first={...child,id:"thr_first",providerId:"parent",environmentId:"env_first",status:"starting",
+    runtime:{displayStatus:"starting",failure:null}};
+  const fetchThread=getThread.getMockImplementation()!;
+  getThread.mockImplementation(async args=>args.threadId===first.id?first:fetchThread(args));
+  const {command}=await prepare();
+  models.mockResolvedValueOnce({providers:[{...alternate,id:"parent"}],models:[{...alternateModel,
+    model:command.selection.model,id:command.selection.model,routeProviderId:"parent"}]});
+  spawn.mockResolvedValueOnce(first);
+  expect(await (await post(command)).json()).toMatchObject({childId:first.id,pending:true});
+  const switchProvider=async()=>post({...(await prepare()).command,selection:otherSelection});
+  expect(await (await switchProvider()).json()).toMatchObject({childId:first.id,pending:true,existing:true});
+  Object.assign(first,{status:"active",runtime:{displayStatus:"active",failure:null}});
+  expect(await (await switchProvider()).json()).toMatchObject({childId:first.id,existing:true});
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(await (await switchProvider()).json()).toMatchObject({childId:child.id});
+  expect(spawn).toHaveBeenCalledTimes(2);
 });

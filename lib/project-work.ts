@@ -38,7 +38,8 @@ const workResults=z.discriminatedUnion("action",[
   z.object({action:z.literal("release"),...assignment}),
   z.object({action:z.literal("subthread-review"),...subthread,token,parent:title,
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
-  z.object({action:z.literal("subthread-launch"),...subthread,childId:parentId}),
+  z.object({action:z.literal("subthread-launch"),...subthread,childId:parentId,
+    existing:z.literal(true).optional(),pending:z.literal(true).optional()}),
 ]);
 const recovery=z.object({action:z.literal("review"),...assignment,existing:workThreadId.nullable(),
   releaseToken:token.optional(),failed:z.literal(true).optional()}).strict()
