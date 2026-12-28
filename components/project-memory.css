@@ -1,0 +1,22 @@
+.sp-memory { --pr-hit:max(44px,2.75rem); overflow-wrap:anywhere; }
+.sp-memory .sp-pr-actions { flex-wrap:wrap; }
+.sp-memory .sp-pr-link { min-height:var(--pr-hit); }
+.sp-memory li + li { border-top:1px solid var(--pr-line); }
+.sp-memory-row {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  width:100%; min-height:var(--pr-hit); padding:.75rem .375rem;
+  text-align:start; font-size:.875rem; border-radius:.5rem;
+}
+.sp-memory-row svg { color:var(--muted-foreground); }
+.sp-memory-row small { margin-bottom:.25rem; }
+.sp-memory-row:hover { background:var(--pr-surface); }
+.sp-memory-detail { display:grid; gap:.875rem; grid-template-columns:minmax(0,1fr); border-radius:.5rem; }
+.sp-memory-detail .sp-pr-actions { justify-content:flex-end; }
+.sp-memory-detail .sp-pr-actions button:first-child { margin-inline-end:auto; }
+.sp-memory-text { white-space:pre-wrap; line-height:1.55; font-size:.8125rem; }
+.sp-memory-rules .sp-memory-text { margin-top:.375rem; }
+.sp-memory [role=alert] { color:var(--pr-warm); }
+@container sp-project (width > 47rem) {
+  .sp-memory-private,.sp-memory-bb { grid-column:1; }
+  .sp-memory-rules { grid-column:2; grid-row:1 / span 2; }
+}
