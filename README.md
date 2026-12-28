@@ -2,9 +2,9 @@
 
 Run several agents in [BB](https://getbb.app) and pick up where you left off. See **who needs a decision**, **what changed** and **where the work lives** without reading every thread again.
 
-[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Project homes](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![The Store launch chat contains Cart emails and its own subthread, Review receipt copy.](screenshots/showcase/threads.png)](docs/guide.md#child-chats)
+[![Northstar opens from the sidebar with its pinned checkout chat, subthreads and project tools.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
 
 ## Where do I start?
 
@@ -79,9 +79,17 @@ Open **Since your last visit** to see recent replies, supporting files and a sav
 
 For a written handover, choose **+ → Inline brief → Catch me up**. Review the request in the composer and send it when ready. It asks the agent to flag decisions first, then cover progress, blockers and the next step.
 
-**Start with your pins.** New installations group the remaining chats by project in **All** and inside each custom folder. Click a project heading to collapse it. In **Settings → Plugins → Superpowers → Projects**, choose **List headers** for this view, **Folders** for project tabs or **Off** for a flat list.
+## Open a project
 
-**Give a project its own home.** Create a custom folder in **View options → Edit folders**. Drag a chat onto its name below the tabs, or open the folder and choose **Add chats**. The folder brings the chats, work counts and a short brief together. Sharing the brief is optional. [Choose which chats inherit it](docs/guide.md#folder-homes)
+Click a project name to open its home. Use the arrow beside it to expand the chat tree while you keep reading your current chat. Pinned chats come first **inside each project**. Expand a parent to see its subthreads.
+
+[![The Northstar project home shows a live chat tree, attention filters, linked tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
+
+Open **Needs you** to find the exact chat waiting for a decision. Check a linked task, find a saved page or inspect recorded storage by chat. In **MCPs**, review a connection change for just this project, or check access in one chat.
+
+New installations use **Project channels**. If you already chose a layout, switch in **Settings → Plugins → Superpowers → Projects**. Turn on **Show pinned chats above projects** for one separate pin group. [Project settings and limits](docs/guide.md#project-channels)
+
+**Group chats across projects.** Create a custom folder in **View options → Edit folders**. Drag a chat onto its name below the tabs, or open the folder and choose **Add chats**. The folder brings the chats, work counts and a short brief together. Sharing the brief is optional. [Choose which chats inherit it](docs/guide.md#folder-homes)
 
 **Group related chats.** In **All**, hover over an avatar to reveal its grip. On a phone, press and hold the avatar. Drag onto another chat and slide right to preview the tree. Select **Move chat** to confirm. Its children follow it, and each chat keeps its workspace. BB can notify the new parent and start a turn.
 

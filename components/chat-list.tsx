@@ -33,6 +33,7 @@ import { useMessageSearch } from "@/hooks/use-message-search";
 import { MutedRefreshProvider, useMutedThreads } from "@/hooks/use-muted";
 import { usePaging } from "@/hooks/use-paging";
 import { usePinnedOrder } from "@/hooks/use-pinned-order";
+import { useProjectChannels } from "@/hooks/use-project-channels";
 import { useChatTree } from "@/hooks/use-chat-tree";
 import { useScrollArea } from "@/hooks/use-scroll-area";
 import { useThreadDrag } from "@/hooks/use-thread-drag";
@@ -40,6 +41,7 @@ import {
   buildChats,
   buildFolders,
   groupByProject,
+  projectChannels,
   projectPages,
   isQuiet,
   projectsByUse,
@@ -74,6 +76,7 @@ import { FolderRail } from "./folder-rail";
 import { FolderTabs } from "./folder-tabs";
 import { useFolderLabel } from "./folder-menu";
 import { FoldersProvider, useFolders } from "./folders-context";
+import { ProjectChannel } from "./project-channel";
 import { GroupHeader } from "./group-header";
 import { NewChatButton } from "./new-chat-button";
 import { FolderImagesProvider } from "./folder-images";
@@ -135,7 +138,7 @@ export function ChatList(props: PluginThreadListProps) {
   );
 }
 
-function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimental_scrollElement: scroller }: PluginThreadListProps) {
+function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNavigate, experimental_scrollElement: scroller }: PluginThreadListProps) {
   const touch = useTouchLayout() || isCompactViewport;
   const { settings, i18n } = useChat();
   const { t } = i18n;
@@ -375,9 +378,15 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const shownIds = new Set(shown.map((chat) => chat.thread.id));
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
-  const grouped = settings.projects === "headers" && !subView && !archiveMode && needle === "";
-  const pages = grouped ? projectPages(groupByProject(shown, projects), collapsed) : null;
-  const pageKey = subView ? "focus/" + subView : (grouped ? "grouped/" : "") + activeFolder;
+  const channels = settings.projects === "channels";
+  const grouped = (channels || settings.projects === "headers") && !subView && !archiveMode && needle === "";
+  const groups = !grouped ? [] : channels
+    ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
+        [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)))
+    : groupByProject(shown, projects);
+  const channel = useProjectChannels(groups, activeThreadId, activeProjectId);
+  const pages = grouped ? projectPages(groups, channels ? channel.closed : collapsed) : null;
+  const pageKey = subView ? "focus/" + subView : (grouped ? settings.projects + "/" : "") + activeFolder;
   const listSize = subView === "needs" && !followUpsOpen ? activity.required
     : subView ? activity[subView].length : pages?.size ?? shown.length;
   const paging = usePaging(listSize,
@@ -398,6 +407,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
   const [recentParent, setRecentParent] = useState<string>();
   const drag = useThreadDrag({
     rows:visible, bots:assistants, list:listRef, order:movePin,
+    localPins: grouped && channels && !settings.pinsOutsideProjects,
     enabled:status === "ready" && !archiveMode && !subView && !needle,
     tree:!search,
     folders:custom.map(item => item.id),
@@ -454,7 +464,7 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
       } : null,
       now,
       provider: providerById.get(chat.thread.providerId) ?? null,
-      showProject: showProject || (grouped && chat.thread.isPinned),
+      showProject: showProject || (grouped && chat.thread.isPinned && (!channels || settings.pinsOutsideProjects)),
       showHost,
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
@@ -654,10 +664,22 @@ function ChatListView({ activeThreadId, isCompactViewport, onNavigate, experimen
                     <FocusList snapshot={activity} view={subView} active={activeThreadId} open={open}
                       projects={projects} followUpsOpen={followUpsOpen} toggleFollowUps={() => setFollowUpsOpen(v => !v)}
                       more={() => selectView("activity")} now={now} limit={paging.limit} />
-                  ) : shown.length === 0 ? (
+                  ) : shown.length === 0 && !page?.groups.length ? (
                     note(emptyText)
                   ) : page ? (
-                    page.groups.map((group) => (
+                    page.groups.map((group, index) => channels ? (
+                      <ProjectChannel key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
+                        sticky={settings.stickyHeadings}
+                        toggle={() => channel.change(group.key, channel.closed.has(group.key))}
+                        open={() => {
+                          if (!group.project) return;
+                          channel.change(group.key, true);
+                          navigate.toPluginPanel("project", { subPath:group.project.id });
+                          onNavigate();
+                        }}>
+                        {!channel.closed.has(group.key) && group.chats.map(renderRow)}
+                      </ProjectChannel>
+                    ) : (
                       <section key={group.key} className="mb-1">
                         <GroupHeader
                           group={group}

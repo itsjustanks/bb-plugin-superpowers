@@ -1,9 +1,11 @@
+import { ProjectHome } from "./components/project-home";
 import { AllArtefacts, artefactsMenu, artefactsTab } from "./components/artefacts";
 // Superpowers owns a selectable chat list and an optional navigation slot.
 // BB retains ownership of the drawer, destinations, pane layout and composer.
 import "./app.css";
 import "./bot-callbacks.css";
 import "./experience.css";
+import "./components/project-home.css";
 import "./chat-tasks.css";
 import "./thread-context.css";
 import "./child-work.css";
@@ -54,6 +56,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artifacts",icon:"Layers",component:AllArtefacts});
+  app.slots.navPanel({id:"project",path:"project",title:"Project",icon:"Folder",component:ProjectHome,experimental_hideFromNavigation:true});
   app.slots.experimental_tab(artefactsTab);
   app.slots.pendingInteraction?.({id:preferencesRenderer, component:BotPreferences});
   app.slots.pendingInteraction?.({id:reviewId, component:BrowserApproval});

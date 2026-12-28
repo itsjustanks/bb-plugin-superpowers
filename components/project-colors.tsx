@@ -132,6 +132,17 @@ function usePicks(memory: PickMemory, method: "colors_get" | "thread_colors_get"
   return { picks, setPicks, rpcRef };
 }
 
+// Use the same active project set as the sidebar. A project page has no
+// thread swatches, so it only subscribes to project color changes.
+export function useChannelColor(projectId: string, threads: readonly PluginSidebarThread[]) {
+  const { picks } = usePicks(PROJECT_MEMORY, "colors_get", COLORS_CHANNEL);
+  return useMemo(() => {
+    const ids = new Set(threads.filter(t => !t.isHidden && !t.isArchived && t.archivedAt == null).map(t => t.projectId));
+    ids.add(projectId);
+    return assignProjectColors([...ids], picks).get(projectId) ?? colorForKey(projectId);
+  }, [projectId, threads, picks]);
+}
+
 export function ProjectColorsProvider({
   projects,
   threads,

@@ -1,6 +1,6 @@
 # Superpowers user guide
 
-- **New in 0.26** · [Folder homes and briefs](#folder-homes) · [Project groups and pins](#folders-and-pins) · [Work so far](#work-so-far)
+- **New in 0.27** · [Project channels](#project-channels) · [Folder homes and briefs](#folder-homes) · [Pin placement](#folders-and-pins) · [Work so far](#work-so-far)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
@@ -162,6 +162,20 @@ The two send buttons start work immediately with your selected model and permiss
 
 The hint uses English phrases and word overlap. After 800 ms it compares a single line of 26–800 characters with the chat title and up to four recent user previews BB already has open. It skips pinned bots, mentions, attachments and commands. It makes no model call, requests no older history and saves no prompt. Turn off **Suggest a separate thread** under **Settings → Plugins → Superpowers → This device** to hide the hint.
 
+### Project channels
+
+Open **Settings → Plugins → Superpowers → Projects** and choose **Project channels**. This is the default for new installs. BB preserves saved layouts. The sidebar lists projects with chats in alphabetical order. The current chat’s project opens automatically. Use the arrow beside a project name to expand or collapse it. Superpowers remembers your manual choices on this device.
+
+Select the project name to open its home. This opens a BB panel, creates no extra thread and starts no agent. The home covers the whole BB project, even when you opened it from a custom folder. Use the gear for BB’s project settings or **New chat** to start a draft in that project.
+
+- **Overview** shows active chats, including bots and subthreads. Select a count to filter the list. **Needs you** includes decisions and errors. **Working** includes queued work. Expand a parent, or search by chat title to find a child directly. The archive button beside search opens older chats in pages.
+- **Tasks** shows tasks on BB Tasks boards linked to this BB project. Select a task to open it in BB Tasks. Choose a chat to inspect its own checklist. To create or edit tasks, use **Open BB Tasks**. Enable the Tasks plugin if the board is unavailable.
+- **Artifacts** brings together saved pages and pinned outputs from the project. Search the loaded chats, load more or include archived work using the filters. Opening a result takes you to its original source.
+- **Storage** shows the known subtotal and how many chats have a measurement. BB’s Storage & Retention report covers up to 20 of the largest chats per machine. Missing sizes stay unmeasured. The panel reads cached reports and leaves files in place. [Storage details](#storage-and-handoffs)
+- **MCPs** shows BB Gateway connections available to this project. Choose **On**, **Off** or **Use default**, check the named project and connection, then select **Apply to project**. Chats with an explicit override keep it. Global defaults and other projects stay as they were. For a particular chat, use **Check a chat**. Provider settings can be incomplete and a configured server may still need sign-in.
+
+Project access changes require the BB owner and MCP Gateway. If it’s disabled, open **Settings → Experiments**. BB’s Personal project has per-chat inspection only. Use BB to manage credentials. Superpowers keeps credentials out of the panel.
+
 ### Folder homes
 
 Choose **View options → Edit folders → New folder** to create a custom folder. Its shortcut appears below **All**, **Needs you** and **Activity**. Scroll sideways for more folders. Select a shortcut to open its home and select it again to return to **All**. Hidden folders stay out of this strip.
@@ -181,7 +195,9 @@ Open **Folder brief** and write up to 400 characters. For example, “This relea
 
 ### Folders and pins
 
-Use the gear beside the folders to edit the list. New installations use **Projects → List headers**. In **All** and custom folders, pinned chats come first. Click a heading to collapse its chats. Search spans projects, and **Needs you** and **Activity** keep their own order. Choose **Folders** for a separate tab or rail icon per project, or **Off** for a flat list. An explicit preference survives an upgrade. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
+**Project channels** puts pinned chats first inside their own project in **All** and custom folders. To give them a single group above the projects, enable **Show pinned chats above projects** in Superpowers settings. Each chat appears once in the list. A project that has only pins or bot shortcuts still opens its home. Search spans projects. **Needs you** and **Activity** keep their own order.
+
+Use **Projects → List headers** for simple headings with one pinned block, **Folders** for a tab or rail icon per project, or **Off** for a flat list. Use the gear beside the folders to edit the list. **Folder layout** offers tabs above the list or a rail to the left. There’s a separate layout choice for phones.
 
 Start in **All** with search closed. Hover a chat to reveal the grip in place of the avatar. On a phone, hold the avatar briefly before dragging. You can still scroll normally from the title.
 

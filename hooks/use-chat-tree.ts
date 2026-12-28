@@ -63,10 +63,10 @@ export function useChatTree(scroller: HTMLElement, inset: number) {
 
   function onTreeKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const row = event.target;
-    if (!(row instanceof HTMLElement) || !row.matches("[data-chat-anchor]") ||
+    if (!(row instanceof HTMLElement) || !row.matches("[data-chat-anchor], [data-channel-name]") ||
         event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey ||
         !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    const rows = anchors(event.currentTarget);
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>("[data-chat-anchor], [data-channel-name]")];
     const index = rows.indexOf(row);
     if (index < 0) return;
     event.preventDefault();
@@ -74,11 +74,21 @@ export function useChatTree(scroller: HTMLElement, inset: number) {
       rows[index + (event.key === "ArrowUp" ? -1 : 1)]?.focus();
       return;
     }
+    const channel = row.closest("[data-sp-channel]");
+    if (channel && row.hasAttribute("data-channel-name")) {
+      const disclosure = channel.querySelector<HTMLButtonElement>(".sp-channel-toggle, [data-channel-name][aria-expanded]");
+      if (!disclosure) return;
+      const right = event.key === "ArrowRight";
+      if ((disclosure.getAttribute("aria-expanded") === "true") !== right) disclosure.click();
+      else if (right) channel.querySelector<HTMLElement>("[data-chat-anchor]")?.focus();
+      return;
+    }
     const button = row.closest("[data-chat-row], .sp-child-row")?.querySelector<HTMLButtonElement>(".sp-disclosure");
     const right = event.key === "ArrowRight";
     if (button && (button.getAttribute("aria-expanded") === "true") !== right) button.click();
     else if (right && button && rows[index + 1]?.dataset.chatParent === idOf(row)) rows[index + 1]?.focus();
     else if (!right && row.dataset.chatParent) rows.find(el => idOf(el) === row.dataset.chatParent)?.focus();
+    else if (!right) channel?.querySelector<HTMLElement>("[data-channel-name]")?.focus();
   }
   return { treeRef, expanded, folded, toggleChat, toggleBranch, onTreeKeyDown };
 }

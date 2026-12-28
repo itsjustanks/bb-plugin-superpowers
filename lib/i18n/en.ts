@@ -9,6 +9,10 @@ export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & { other
 
 export const en = {
   // Folders
+  "project.open": "Open {name} project",
+  "project.outside": "Chats listed under Pinned",
+  "project.unread": "{count} unread",
+  "project.chats": { one:"{count} chat", other:"{count} chats" },
   "main.label": "Main",
   "main.open": "Open main chat",
   "main.choose": "Choose main chat",

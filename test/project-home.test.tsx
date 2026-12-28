@@ -1,0 +1,196 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
+import app from "../app";
+import { ProjectHome } from "../components/project-home";
+import { project, thread, NOW } from "./fixtures";
+
+afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+const projectId="proj_a";
+const projects=[project(projectId,"Launch"),project("proj_b","Store"),project("proj_personal","Private",true)];
+const threads=[
+  thread("thr_rollout",{title:"Rollout",isPinned:true}),
+  thread("thr_leaf",{title:"Review",parentThreadId:"thr_rollout",hasPendingInteraction:true}),
+  thread("thr_second",{title:"Copy",status:"active"}),
+  thread("thr_other",{title:"Review",projectId:"proj_b",hasPendingInteraction:true}),
+  thread("thr_hidden",{title:"Hidden",isHidden:true}),
+  thread("thr_old",{title:"Previous",isArchived:true,archivedAt:NOW}),
+  thread("thr_foreign",{title:"Foreign",projectId:"proj_b",isArchived:true,archivedAt:NOW}),
+  thread("thr_personal",{title:"Notes",projectId:"proj_personal"}),
+];
+const tasks={projectId,boards:[{id:"launch",name:"Milestones"}],board:"launch",next:null,
+  rows:[{id:"launch3",key:"SHIP-3",title:"Confirm dates",status:"in_progress"},
+    {id:"launch8",key:"SHIP-8",title:"Design review",status:"done"}]};
+const row={id:"mc_01",name:"Calendar",slug:"cal",enabled:true,on:true,override:null,revision:"a".repeat(64)};
+function open(subPath=projectId, extra={}) {
+  return renderSlot({component:ProjectHome},{subPath},{
+    sidebarThreads:{status:"ready",threads,projects,sections:[]},...extra,
+  });
+}
+const button=(name:string|RegExp)=>screen.getByRole("button",{name});
+const select=(name:string,value:string)=>fireEvent.change(screen.getByLabelText(name),{target:{value}});
+function respond(handler:(args:Record<string,unknown>)=>Response=()=>Response.json(tasks)){
+  const calls=vi.fn(async (_url:string,{body}:RequestInit)=>handler(JSON.parse(String(body))));
+  vi.stubGlobal("fetch",calls);
+  return calls;
+}
+it("opens a hidden native project route, with no empty or invalid fallbacks to other projects",async()=>{
+  const calls=respond();
+  const loaded=await loadPluginApp(app);
+  expect(loaded.navPanels.find(p=>p.path==="project")).toMatchObject({experimental_hideFromNavigation:true});
+  for (const bad of ["","missing","proj_a/../connections","proj_a%2Ftasks","proj_missing","%","proj_a/unknown"]) {
+    const v=open(bad);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    v.unmount();
+  }
+  expect(calls).not.toHaveBeenCalled();
+});
+it("opens exact chats and decisions under collapsed parents even with identical titles in another project",async()=>{
+  const calls=respond();
+  const view=open();
+  expect(await screen.findByText("Confirm dates")).toBeTruthy();
+  expect(calls).toHaveBeenCalledOnce();
+  expect(JSON.parse(String(calls.mock.calls[0]![1].body))).toEqual({action:"tasks",projectId});
+  expect(screen.queryByText("Review")).toBeNull();
+  expect(screen.queryByText("Hidden")).toBeNull();
+  expect(screen.queryByText("Previous")).toBeNull();
+  expect(screen.queryByText("Design review")).toBeNull();
+  expect(button(/Chats 3/)).toBeTruthy();
+  fireEvent.click(button("Expand Rollout subthreads"));
+  expect(screen.getAllByText("Review")).toHaveLength(1);
+  fireEvent.click(button("Collapse Rollout subthreads"));
+  fireEvent.click(button(/Needs you 1/));
+  fireEvent.click(button(/Review.*Rollout/));
+  fireEvent.click(button(/Working 1/));
+  expect(screen.queryByText("Review")).toBeNull();
+  expect(screen.getByText("Copy")).toBeTruthy();
+  fireEvent.click(button(/Pinned 1/));
+  expect(screen.getByText("Rollout")).toBeTruthy();
+  fireEvent.click(button(/Chats 3/));
+  fireEvent.change(screen.getByLabelText("Find a project chat"),{target:{value:"rev"}});
+  expect(screen.getAllByText("Review")).toHaveLength(1);
+  fireEvent.click(button("New chat"));
+  fireEvent.click(button("All tasks"));
+  expect(view.inspection.navigateCalls).toMatchObject([
+    {method:"toThread",threadId:"thr_leaf"},
+    {method:"toCompose",options:{projectId,focusPrompt:true}},
+    {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/tasks"}},
+  ]);
+});
+it("paginates and filters linked boards and refuses foreign responses", async()=>{
+  const calls=respond(({page})=>Response.json(page ? {...tasks,rows:[{...tasks.rows[0],key:"SHIP-5",id:"launch5",title:"Send build"}]} :
+    {...tasks,next:{board:"launch",cursor:"next"}}));
+  const view=open("proj_a/tasks");
+  const link=await screen.findByText("Confirm dates");
+  expect(link.closest("a")?.getAttribute("href")).toBe("/plugins/tasks/tasks/task/SHIP-3");
+  select("Task filter","all");
+  expect(screen.getByText("Design review")).toBeTruthy();
+  fireEvent.click(button("Load more tasks"));
+  expect(await screen.findByText("Send build")).toBeTruthy();
+  expect(screen.getAllByText("Confirm dates")).toHaveLength(1);
+  expect(JSON.parse(String(calls.mock.calls[1]![1].body)).page).toEqual({board:"launch",cursor:"next"});
+  view.unmount();
+  open("proj_b/tasks");
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Confirm dates")).toBeNull();
+});
+it("requires explicit review for a single MCP change and restores the control on cancel", async()=>{
+  const calls=respond(({action})=>Response.json({projectId,rows:[action==="set"?{...row,on:false,override:"off"}:row]}));
+  open("proj_a/connections");
+  const name="Calendar project access";
+  const control=await screen.findByLabelText(name);
+  select(name,"off");
+  const review=screen.getByRole("group",{name:"Review access change"});
+  expect(document.activeElement).toBe(review);
+  expect(within(review).getByText("Launch")).toBeTruthy();
+  fireEvent.click(button("Cancel"));
+  await waitFor(()=>expect(document.activeElement).toBe(control));
+  expect(calls).toHaveBeenCalledOnce();
+  select(name,"off");
+  fireEvent.click(button("Apply to project"));
+  expect(await screen.findByText("Calendar is off for Launch.")).toBeTruthy();
+  expect(calls).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(calls.mock.calls[1]![1].body))).toEqual({
+    action:"set",connection:row.id,expected:row.revision,override:"off",projectId,
+  });
+});
+it("clears the stale inventory on a grant change without retrying a write",async()=>{
+  const calls=respond(({action})=>action==="set" ? new Response(null,{status:409}) : Response.json({projectId,rows:[row]}));
+  open("proj_a/connections");
+  const name="Calendar project access";
+  await screen.findByLabelText(name);
+  select(name,"off");
+  fireEvent.click(button("Apply to project"));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Refresh/);
+  expect(screen.queryByLabelText(name)).toBeNull();
+  expect(calls).toHaveBeenCalledTimes(2);
+});
+it("uses chat inspection for Personal without suggesting a project or global change",async()=>{
+  const calls=respond();
+  const thread_apps=vi.fn(async()=>({projectId:"proj_personal",threadId:"thr_personal",gateway:true,
+    provider:"ok",truncated:false,apps:[]}));
+  open("proj_personal/connections",{rpc:{thread_apps}});
+  select("Chat connections","thr_personal");
+  expect(await screen.findByText("No Gateway connections in this chat.")).toBeTruthy();
+  expect(thread_apps).toHaveBeenCalledOnce();
+  expect(calls).not.toHaveBeenCalled();
+});
+it("scopes cached disk measurements to the selected project, including active and archived views",async()=>{
+  const calls=vi.fn(async()=>Response.json({policy:null,sizes:threads.map(t=>({
+    threadId:t.id,projectId:t.projectId,hostId:"host_1",bytes:1024,scannedAt:NOW,
+  }))}));
+  vi.stubGlobal("fetch",calls);
+  open("proj_a/storage");
+  expect(await screen.findByText("3 KiB measured")).toBeTruthy();
+  expect(screen.queryByLabelText("Project")).toBeNull();
+  select("Chat status","archived");
+  expect(await screen.findByText("1 KiB measured")).toBeTruthy();
+  expect(screen.getByText("Previous")).toBeTruthy();
+  expect(screen.queryByText("Foreign")).toBeNull();
+  expect(calls).toHaveBeenCalledWith(expect.stringContaining("archived=1&projectId=proj_a"),expect.anything());
+});
+it("loads the archive on demand and never crosses project or lifecycle boundaries",async()=>{
+  respond();
+  const fetchNextPage=vi.fn(async()=>{});
+  const view=open(projectId,{
+    sidebarThreads:{status:"ready",threads,projects,sections:[],experimental_archived:{
+      status:"ready",hasNextPage:true,isFetchNextPageError:false,isFetchingNextPage:false,fetchNextPage,
+    }},
+  });
+  expect(await screen.findByText("Confirm dates")).toBeTruthy();
+  expect(screen.queryByText("Previous")).toBeNull();
+  fireEvent.click(button("Show archived chats"));
+  expect(screen.queryByText("Rollout")).toBeNull();
+  expect(screen.queryByText("Foreign")).toBeNull();
+  fireEvent.click(button("Load older archived chats"));
+  expect(fetchNextPage).toHaveBeenCalledOnce();
+  fireEvent.click(button(/Previous/));
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_old"}]);
+  fireEvent.click(button("Back to active chats"));
+  expect(screen.queryByText("Previous")).toBeNull();
+  expect(screen.getByText("Rollout")).toBeTruthy();
+});
+it("shows setup instructions instead of dead links on a fresh host",async()=>{
+  const calls=respond(()=>new Response(null,{status:424}));
+  const view=open();
+  expect(await screen.findByText("Open Plugins")).toBeTruthy();
+  expect(screen.queryByText("Open BB Tasks")).toBeNull();
+  view.unmount();
+  open("proj_a/connections");
+  expect(await screen.findByText("Open experiments")).toBeTruthy();
+  expect(screen.queryByText("Apply to project")).toBeNull();
+  expect(calls).toHaveBeenCalledTimes(2);
+});
+it.each([["tasks","Chat checklist"],["connections","Chat connections"]])("distinguishes chats with identical names in %s",async(tab,label)=>{
+  respond(({action})=>Response.json(action==="connections"?{projectId,rows:[]}:tasks));
+  open(projectId+"/"+tab,{sidebarThreads:{status:"ready",projects,sections:[],threads:[
+    thread("thr_top",{title:"Shipping"}),thread("thr_a",{title:"Review",parentThreadId:"thr_top"}),
+    thread("thr_b",{title:"Review"}),thread("thr_other",{title:"Review",projectId:"proj_b"}),
+  ]}});
+  const opts=within(screen.getByLabelText(label!)).getAllByRole("option");
+  expect(opts.map(o=>o.textContent)).toContain("Shipping");
+  expect(opts.some(o=>o.textContent?.includes("thr_a"))).toBe(true);
+  expect(opts.some(o=>o.textContent?.includes("thr_b"))).toBe(true);
+  expect(opts.some(o=>o.textContent?.includes("thr_other"))).toBe(false);
+});

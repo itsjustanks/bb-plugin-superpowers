@@ -448,6 +448,8 @@ export interface ProjectGroup {
   key: string;
   project: PluginSidebarProject | null;
   chats: Chat[];
+  /** Visible in the bot strip. Count them without rendering a second chat. */
+  shortcuts?: Chat[];
 }
 
 /**
@@ -477,18 +479,59 @@ export function groupByProject(rows: readonly Chat[], projects: readonly PluginS
 }
 
 /**
+ * Channel order stays stable while a reply streams. Keep the incoming pin
+ * order (including custom placements) within each project. If pins are
+ * separated, keep a way into a project whose only chats are pinned.
+ */
+export function projectChannels(
+  rows: readonly Chat[], projects: readonly PluginSidebarProject[], separate: boolean, locale: string,
+  shortcuts: readonly Chat[] = [],
+): ProjectGroup[] {
+  const known = new Map(projects.map(p => [p.id, p]));
+  const pins: Chat[] = [];
+  const groups = new Map<string, ProjectGroup>();
+  for (const row of rows) {
+    const project = known.get(row.thread.projectId);
+    if (separate && row.thread.isPinned) {
+      pins.push(row);
+      if (!project) continue;
+    }
+    const key = project?.id ?? "";
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, project: project ?? null, chats: [] };
+      groups.set(key, group);
+    }
+    if (!separate || !row.thread.isPinned) group.chats.push(row);
+  }
+  for (const shortcut of shortcuts) {
+    const project = known.get(shortcut.thread.projectId);
+    if (!project) continue;
+    const key = project.id;
+    const group: ProjectGroup = groups.get(key) ?? { key, project, chats: [] };
+    (group.shortcuts ??= []).push(shortcut);
+    groups.set(key, group);
+  }
+  const collator = new Intl.Collator(locale, { numeric:true, sensitivity:"base" });
+  const ordered = [...groups.values()].sort((a,b) =>
+    !a.project ? 1 : !b.project ? -1 : collator.compare(a.project.name, b.project.name) || a.key.localeCompare(b.key));
+  if (pins.length) ordered.unshift({ key:"pinned", project:null, chats:pins });
+  return ordered;
+}
+
+/**
  * Form complete groups before paging. Growing the page then appends rows
  * instead of inserting older chats above the reader. A collapsed project
  * costs one heading, retains its full status and has no drag destinations.
  */
 export function projectPages(groups: readonly ProjectGroup[], collapsed: ReadonlySet<string>) {
-  const size = groups.reduce((total, group) => total + (collapsed.has(group.key) ? 1 : group.chats.length), 0);
+  const size = groups.reduce((total, group) => total + (collapsed.has(group.key) ? 1 : Math.max(1, group.chats.length)), 0);
   function page(limit: number) {
     const shown: ProjectGroup[] = [];
     const rows: Chat[] = [];
     for (const group of groups) {
       if (limit <= 0) break;
-      if (collapsed.has(group.key)) {
+      if (!group.chats.length || collapsed.has(group.key)) {
         shown.push(group);
         limit--;
         continue;

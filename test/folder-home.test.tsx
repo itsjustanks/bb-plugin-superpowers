@@ -84,6 +84,7 @@ describe("Folder home", () => {
     expect(document.querySelector('[data-chat-row="thr_cut"]')).toBeNull();
     fireEvent.click(screen.getByRole("button",{name:"All"}));
     expect(home.isConnected).toBe(false);
+    fireEvent.click(screen.getByRole("button",{name:"Expand Design"}));
     expect(document.querySelector('[data-chat-row="thr_cut"]')).toBeTruthy();
   });
   it.each([false,true])("files only selected chats across searches and confirms sharing separately (shared %s)",async shared=>{

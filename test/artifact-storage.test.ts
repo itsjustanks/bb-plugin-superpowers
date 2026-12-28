@@ -50,6 +50,11 @@ describe("Artifact storage review",()=>{
     expect(h.callRpc).not.toHaveBeenCalled();
     caller.mockReturnValue({kind:"owner"});
     expect((await request("?threadId=bad")).status).toBe(400);
+    expect((await request("?projectId=bad")).status).toBe(400);
+    expect((await request("?projectId=proj_b&projectId=proj_a")).status).toBe(400);
+    expect((await (await request("?projectId=proj_b")).json()).sizes).toEqual([]);
+    expect(h.list).not.toHaveBeenCalled();
+    expect((await (await request("?projectId=proj_a")).json()).sizes).toHaveLength(1);
     const ok=await request("?threadId="+id);
     expect(ok.status).toBe(200);
     expect(ok.headers.get("cache-control")).toContain("no-store");

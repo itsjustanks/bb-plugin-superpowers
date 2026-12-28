@@ -9,7 +9,7 @@
 import { normalizeLayout, type EntryKind, type FolderLayout } from "./folders";
 
 export interface LegacyFolderSettings {
-  /** "Folders" (or the 0.1 label "Folder tabs"), "List headers", or "Off". */
+  /** "Project channels", "Folders" (or the 0.1 label "Folder tabs"), "List headers", or "Off". */
   projects: string;
   sectionFolders: boolean;
   archiveFolder: boolean;
@@ -30,7 +30,7 @@ export function settingsPatchFor(
 ): Partial<LegacyFolderSettings> | null {
   const patch: Partial<LegacyFolderSettings> = {};
   const projects = visible(layout, "projects");
-  // Hidden project folders keep "List headers" if that was the choice; only "Folders" turns off.
+  // Hidden project folders keep project rows or "List headers" if that was the choice; only "Folders" turns off.
   if (projects && !showsProjectFolders(current.projects)) patch.projects = "Folders";
   if (!projects && showsProjectFolders(current.projects)) patch.projects = "Off";
   if (visible(layout, "sections") !== current.sectionFolders) patch.sectionFolders = visible(layout, "sections");

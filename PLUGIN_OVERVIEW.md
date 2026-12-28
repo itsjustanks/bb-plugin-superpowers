@@ -10,7 +10,9 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 
 ## Keep work organised
 
-Pinned chats come first. On new installs, the rest sit under collapsible project headings. You can change this in **Projects**.
+Click a project name for its home, or use the arrow to browse chats without leaving the one you’re reading. Project channels put pins inside their own project by default. Choose **Show pinned chats above projects** for a single pin group.
+
+Find a child chat that needs your reply, open a task on a linked board, browse saved artifacts and check storage by chat. Under **MCPs**, review changes to a project’s connection defaults and check an individual chat’s access.
 
 Put related chats in a custom folder. Drag them onto its shortcut or open **Add chats** to select several. The folder home shows what needs attention and what’s running. Keep a short project brief there and choose which chats receive it when their next session starts. Each chat keeps its own history.
 

@@ -18,7 +18,7 @@ afterEach(() => {
   window.dispatchEvent(new StorageEvent("storage", { key: null }));
 });
 
-async function setup(touch = true, errors = false) {
+async function setup(touch = true, errors = false, projects = "Project channels") {
   const loaded = await loadPluginApp(app);
   const onNavigate = vi.fn();
   const parent = thread("parent", { title: "Checkout review", isPinned: true });
@@ -31,7 +31,7 @@ async function setup(touch = true, errors = false) {
   );
   const list = renderSlot(loaded.threadLists[0]!, { activeThreadId: parent.id, activeProjectId: null,
     onNavigate, isCompactViewport: touch, experimental_scrollElement: document.createElement("div") }, {
-    settings: { language: "English", expandChildren: true, foldChildren: true },
+    settings: { projects, language: "English", expandChildren: true, foldChildren: true },
     sidebarThreads: { status: "ready", threads: data, projects: [project("proj_a", "Northstar"), project("proj_b", "Studio")], sections: [] },
     rpc: { folders_get: () => ({ layout: null, revision: 0 }) },
   });
@@ -39,8 +39,8 @@ async function setup(touch = true, errors = false) {
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 describe("Focused sidebar", () => {
-  it.each([false, true])("starts with pins and collapsible projects, leaving Needs you independent (phone %s)", async touch => {
-    await setup(touch);
+  it.each([false, true])("still supports List headers with separate pins, leaving Needs you independent (phone %s)", async touch => {
+    await setup(touch, false, "List headers");
     const pins = button("Collapse Pinned");
     const project = button("Collapse Northstar");
     expect(pins.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

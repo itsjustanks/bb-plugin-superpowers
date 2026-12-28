@@ -24,7 +24,7 @@ beforeAll(() => {
   } as unknown as typeof IntersectionObserver;
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); localStorage.removeItem("superpowers/open-channels"); });
 
 const threads = [
   thread("thr_wait", { title: "Deploy fix", hasPendingInteraction: true, updatedAt: NOW }),
@@ -103,7 +103,7 @@ async function render(
 
 describe("chat list", () => {
   it("renders one row per root with bb's shortcut contract", async () => {
-    const { view } = await render({ language: "English" });
+    const { view } = await render({ language: "English", projects:"Off" });
     const anchors = view.container.querySelectorAll("a[data-sidebar-thread-shortcut-target]");
     expect([...anchors].map((anchor) => anchor.getAttribute("data-sidebar-thread-id"))).toEqual([
       "thr_wait",
@@ -114,7 +114,8 @@ describe("chat list", () => {
   });
 
   it("opens through bb's navigation and closes the mobile drawer", async () => {
-    const { view, onNavigate } = await render();
+    const { view, onNavigate } = await render({language:"English"});
+    fireEvent.click(screen.getByRole("button", {name:"Expand Beta"}));
     const anchor = view.container.querySelector<HTMLAnchorElement>('a[data-sidebar-thread-id="thr_calm"]');
     if (anchor === null) throw new Error("row missing");
     fireEvent.click(anchor, { button: 0 });
@@ -360,6 +361,7 @@ describe("chat list", () => {
           ]
         : [],
     );
+    fireEvent.click(screen.getByRole("button", {name:"Expand Beta"}));
     const muted = screen.getAllByLabelText("Notifications off");
     expect(muted).toHaveLength(1);
     expect(muted[0]?.closest("li")?.getAttribute("data-chat-row")).toBe("thr_calm");

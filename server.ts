@@ -13,6 +13,7 @@ import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
 import { replyStatus } from "./lib/reply-status";
 import { createPinPlaceStore } from "./lib/pin-place-store";
+import { registerProjectHome } from "./lib/project-access";
 import { registerArtifactStorage } from "./lib/artifact-storage";
 import { createAssistantStore } from "./lib/assistant-store";
 import { userMcpServers } from "./lib/user-mcp";
@@ -51,6 +52,7 @@ const IMAGE_PREFIX = "folder-image:";
 export default function plugin(bb: BbPluginApi) {
   registerApps(bb);
   registerArtifactStorage(bb);
+  registerProjectHome(bb);
   const settings = bb.settings.define(SETTINGS);
 
   const readColors = async (key: string): Promise<ProjectColorMap> => {

@@ -13,6 +13,7 @@ type Props = {
   chats: CatalogueChat[];
   projects: Map<string,string>;
   threadId?: string;
+  projectId?: string;
   archived: boolean;
 };
 
@@ -174,7 +175,7 @@ function StorageDetail({chat,local}:{chat:CatalogueChat; local:boolean}) {
   </div>;
 }
 
-export function ArtifactStorage({chats,projects,threadId,archived}:Props) {
+export function ArtifactStorage({chats,projects,threadId,projectId,archived}:Props) {
   const [data,setData]=useState<Usage|null>();
   const [picked,choose]=useState<string>();
   const [count,more]=useState(20);
@@ -184,6 +185,7 @@ export function ArtifactStorage({chats,projects,threadId,archived}:Props) {
     const {signal}=ctl;
     const params=new URLSearchParams({archived:archived?"1":"0"});
     if (threadId) params.set("threadId",threadId);
+    if (projectId) params.set("projectId",projectId);
     void (async()=>{
       try {
         const result=await fetch("/api/v1/plugins/superpowers/http"+storagePath+"?"+params,{
@@ -195,7 +197,7 @@ export function ArtifactStorage({chats,projects,threadId,archived}:Props) {
       } catch { if (!signal.aborted) setData(null); }
     })();
     return ()=>ctl.abort();
-  },[threadId,archived]);
+  },[threadId,projectId,archived]);
   const rows=chats.map(chat=>{
     const matches=data?.sizes.filter(row=>row.threadId===chat.id && row.projectId===chat.projectId &&
       (!chat.host || chat.host.id===row.hostId));
@@ -205,7 +207,8 @@ export function ArtifactStorage({chats,projects,threadId,archived}:Props) {
   const measured=rows.filter(r=>r.size).length;
   return <div className="sp-art-sizes">
     <div className="sp-art-size-help">
-      <h3>{threadId ? "Thread storage" : "Storage by chat"}</h3>
+      <h3>{projectId ? measured ? formatSize(rows.reduce((sum,row)=>sum+(row.size?.bytes??0),0)) + " measured"
+        : "Chat storage" : threadId ? "Thread storage" : "Storage by chat"}</h3>
       {data===undefined ? <p role="status">Checking the last BB report…</p> : data===null ?
         <p role="status">No storage report available. Check BB’s Storage &amp; Retention plugin as the owner.</p> :
         <p>BB reports up to 20 of the largest chats per machine. {threadId?"":"Sizes available for "+measured+" of "+rows.length+" chats here. "}

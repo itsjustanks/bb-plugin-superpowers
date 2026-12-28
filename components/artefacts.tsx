@@ -65,15 +65,21 @@ const active = {experimental_lifecycles:["active" as const]};
 const archive = {experimental_lifecycles:["archived" as const]};
 const match = (value: string, needle: string) => value.toLocaleLowerCase().includes(needle);
 
-function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
+type ProjectShelf = {projectId:string; section:"artifacts" | "storage"};
+export function ProjectLibrary(props: ProjectShelf) {
+  return <Library key={props.projectId + "/" + props.section} scope={props}/>;
+}
+
+function Library({threadId,shown=true,scope}:{threadId?:string;shown?:boolean;scope?:ProjectShelf}) {
   const [archived,setArchived] = useState(false);
-  const {threads,projects,status} = experimental_useSidebarThreads(archived ? archive : active);
+  const {threads,projects,status,experimental_archived:older} = experimental_useSidebarThreads(archived ? archive : active);
   const navigate = useBbNavigate();
   const [term,search] = useState("");
-  const [project,filter] = useState("");
+  const [chosen,filter] = useState("");
+  const project = scope?.projectId ?? chosen;
   const [limit,more] = useState(SHELF_BATCH);
   const [kind,select] = useState<Filter>("all");
-  const [view,setView] = useState<View>("library");
+  const [view,setView] = useState<View>(scope?.section==="storage" ? "storage" : "library");
   const [list,setList] = useState(false);
   const [options,showOptions] = useState(false);
   const [version,reload] = useState(0);
@@ -140,17 +146,19 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
     toast.error("BB couldn’t open this file. Check the original chat.");
   }
   const remaining = visible.length - complete;
-  return <section className="sp-art" aria-label={threadId ? "Chat artifacts" : "All artifacts"} data-thread={!!threadId || undefined}>
+  return <section className="sp-art" aria-label={scope ? (library ? "Project artifacts" : "Project storage") : threadId ? "Chat artifacts" : "All artifacts"} data-thread={!!threadId || undefined}>
     <div className="sp-art-scroll" hidden={!!choice}>
       <div className="sp-art-content">
         <header>
+          {scope ? <div><h2>{library ? "Saved work" : "Storage by chat"}</h2>
+            <p>{archived ? "From archived chats in this project" : library ? "Pages, files and pinned messages in this project" : "BB’s latest available measurements"}</p></div> :
           <div><h2>{threadId ? "This chat" : "Artifacts"}</h2>
             <p>{threadId ? current?.displayTitle : archived
-              ? "From archived chats" : "Your pages, files and saved messages"}</p></div>
+              ? "From archived chats" : "Your pages, files and saved messages"}</p></div>}
           <div className="sp-art-actions">
-            {!threadId && <button type="button" className="sp-art-button sp-art-options" aria-label="Project and chat filters"
-              aria-expanded={options} data-active={!!project || archived || undefined} onClick={()=>showOptions(!options)}>
-              <Icon name="SlidersHorizontal"/>{(!!project || archived) && <span>{Number(!!project)+Number(archived)}</span>}
+            {!threadId && <button type="button" className="sp-art-button sp-art-options" aria-label={scope ? "Chat filters" : "Project and chat filters"}
+              aria-expanded={options} data-active={!!chosen || archived || undefined} onClick={()=>showOptions(!options)}>
+              <Icon name="SlidersHorizontal"/>{(!!chosen || archived) && <span>{Number(!!chosen)+Number(archived)}</span>}
             </button>}
             <button type="button" className="sp-art-button sp-art-refresh" aria-label="Refresh" title="Refresh" onClick={()=>{
               if (library) reset();
@@ -163,11 +171,11 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
               All artifacts<Icon name="ArrowUpRight"/></button>}
           </div>
         </header>
-        <div className="sp-art-nav" role="group" aria-label="Artifact view">
+        {!scope && <div className="sp-art-nav" role="group" aria-label="Artifact view">
           <button type="button" aria-pressed={library} onClick={()=>setView("library")}>Library</button>
           {threadId && <button type="button" aria-pressed={view==="handoff"} onClick={()=>setView("handoff")}>Handoff</button>}
           <button type="button" aria-pressed={view==="storage"} onClick={()=>setView("storage")}>Storage</button>
-        </div>
+        </div>}
         {status === "error" || (threadId && !current && status === "ready") ?
           <p role="alert">This chat list is unavailable. Reopen it in BB.</p> : <>
           {(!threadId || (library && (rows.length > 5 || term))) && <div className="sp-art-search" data-options={options||undefined}>
@@ -175,7 +183,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
               placeholder={library ? "Find an artifact or chat" : "Find a chat"}
               aria-label={library ? "Find an artifact or chat" : "Find a chat"}
               value={library ? term : chatSearch} onChange={e=>(library ? search : findChat)(e.target.value)}/></label>
-            {!threadId && <select aria-label="Project" value={project} onChange={e=>{
+            {!threadId && !scope && <select aria-label="Project" value={project} onChange={e=>{
               filter(e.target.value); more(SHELF_BATCH);
             }}><option value="">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
             {!threadId && <select aria-label="Chat status" value={archived ? "archived" : "active"} onChange={e=>{
@@ -184,7 +192,7 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
           </div>}
           {view === "storage" ? shown && status==="ready" && <ArtifactStorage
             key={JSON.stringify([version,archived,threadId,current && threadId ? current.projectId : null])}
-            chats={needle ? byTitle : visible} projects={names} threadId={threadId} archived={archived}/>
+            chats={needle ? byTitle : visible} projectId={scope?.projectId} projects={names} threadId={threadId} archived={archived}/>
             : view === "handoff" ? shown && current && threadId && <Handoff
               key={JSON.stringify([version,current.id,current.projectId,current.environment?.id])} chat={current}/>
             : <>
@@ -231,6 +239,9 @@ function Library({threadId,shown=true}:{threadId?:string;shown?:boolean}) {
             {pages==="unavailable" && <Companion/>}
           </div>}
           </>}
+          {scope && archived && older?.hasNextPage && <button type="button" className="sp-art-button"
+            disabled={older.isFetchingNextPage} onClick={()=>void older.fetchNextPage()}>
+            {older.isFetchingNextPage ? "Loading older chats…" : "Load older archived chats"}</button>}
         </>}
       </div>
     </div>

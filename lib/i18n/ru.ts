@@ -1,6 +1,10 @@
 import type { Messages } from "./en";
 
 export const ru: Messages = {
+  "project.open": "Открыть проект {name}",
+  "project.outside": "Чаты в разделе «Закреплённые»",
+  "project.unread": "Непрочитанных: {count}",
+  "project.chats": { one:"{count} чат", few:"{count} чата", many:"{count} чатов", other:"{count} чата" },
   "main.label": "Главный",
   "main.open": "Открыть главный чат",
   "main.choose": "Выбрать главный чат",

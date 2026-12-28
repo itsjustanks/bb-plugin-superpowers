@@ -10,7 +10,7 @@
 import { shortcutIds } from "./assistant";
 
 export const LANGUAGE_OPTIONS = ["Auto", "English", "Русский"] as const;
-export const PROJECT_OPTIONS = ["Folders", "List headers", "Off"] as const;
+export const PROJECT_OPTIONS = ["Project channels", "List headers", "Folders", "Off"] as const;
 export const FOLDER_LAYOUT_OPTIONS = ["Tabs above the list", "Rail on the left"] as const;
 export const PHONE_LAYOUT_OPTIONS = ["Tabs above the list", "Same as on wider screens"] as const;
 export const DENSITY_OPTIONS = ["Comfortable", "Compact"] as const;
@@ -101,9 +101,15 @@ export const SETTINGS = {
     type: "select",
     label: "Projects",
     description:
-      "List headers groups chats by project inside All and custom folders. Folders gives each project a tab or rail icon. Off keeps one continuous list.",
+      "Choose expandable project rows with a home, simple list headers, one folder per project or a flat list.",
     options: [...PROJECT_OPTIONS] as string[],
-    default: "List headers",
+    default: "Project channels",
+  },
+  pinsOutsideProjects: {
+    type: "boolean",
+    label: "Show pinned chats above projects",
+    description: "In Project channels, keep pins in a separate Pinned group. By default each project shows its own pins first.",
+    default: false,
   },
   folderLayout: {
     type: "select",
@@ -144,7 +150,7 @@ export const SETTINGS = {
   stickyHeadings: {
     type: "boolean",
     label: "Keep project headings in view",
-    description: "With list headers, the current project's heading stays under the tabs while you scroll.",
+    description: "Keep the current project row or heading under the tabs while you scroll.",
     default: true,
   },
   sectionFolders: {
@@ -183,7 +189,7 @@ export const SETTINGS = {
 } as const;
 
 export type Language = "auto" | "en" | "ru";
-export type ProjectGrouping = "tabs" | "headers" | "off";
+export type ProjectGrouping = "channels" | "tabs" | "headers" | "off";
 export type FolderLayout = "tabs" | "rail";
 export type PhoneFolderLayout = "tabs" | "same";
 export type Density = "comfortable" | "compact";
@@ -208,6 +214,7 @@ export interface ChatSettings {
   childProviders: boolean;
   language: Language;
   projects: ProjectGrouping;
+  pinsOutsideProjects: boolean;
   folderLayout: FolderLayout;
   phoneFolderLayout: PhoneFolderLayout;
   folderNames: boolean;
@@ -244,9 +251,10 @@ export function parseSettings(values: Readonly<Record<string, unknown>> | undefi
     projects: pick<ProjectGrouping>(
       source.projects,
       // "Folder tabs" is the 0.1 label of "Folders".
-      { Folders: "tabs", "Folder tabs": "tabs", "List headers": "headers", Off: "off" },
-      "headers",
+      { "Project channels": "channels", Folders: "tabs", "Folder tabs": "tabs", "List headers": "headers", Off: "off" },
+      "channels",
     ),
+    pinsOutsideProjects: bool(source.pinsOutsideProjects, SETTINGS.pinsOutsideProjects.default),
     folderLayout: pick<FolderLayout>(
       source.folderLayout,
       { "Tabs above the list": "tabs", "Rail on the left": "rail" },

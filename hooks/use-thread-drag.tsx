@@ -14,11 +14,12 @@ type Review = RootPair & { childProject: string; parentProject: string };
 type Drag = {from: string; to: string; dx: number; indent: boolean; keys: boolean};
 const stay = () => null;
 
-export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal,folders,file}: {
+export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal,folders,file,localPins}: {
   rows: readonly Chat[];
   bots: ReadonlyMap<string,unknown>;
   enabled: boolean;
   tree: boolean;
+  localPins?: boolean;
   folders?: readonly string[];
   file?: (row:Chat, folderId:string) => void;
   list: RefObject<HTMLDivElement | null>;
@@ -36,7 +37,8 @@ export function useThreadDrag({rows,bots,enabled,tree,list,order,reveal,folders,
   const ids = useMemo(()=>[...choices.keys()],[choices]);
   const row = (id:string)=>choices.get(id)?.thread;
   const intent = (d:Drag)=>dropIntent(row(d.from),row(d.to),d.dx,d.indent,tree);
-  const canOrder = (from:string,to:string)=>row(from)?.isPinned && row(to)?.isPinned;
+  const canOrder = (from:string,to:string)=>row(from)?.isPinned && row(to)?.isPinned &&
+    (!localPins || row(from)?.projectId === row(to)?.projectId);
   const {dndContextProps:base} = useReorderDnd({
     axis:"vertical", requireRow:true, hasHandles:ids.length>0,
     onMove:(from,to,place)=>{ if (canOrder(from,to)) order(from,to,place); },

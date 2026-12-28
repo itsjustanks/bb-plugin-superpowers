@@ -4,8 +4,9 @@ import { parseSettings, SETTINGS } from "../lib/settings";
 
 describe("parseSettings", () => {
   it("starts grouped by project and keeps the user’s explicit folder or flat list choice", () => {
-    expect(SETTINGS.projects.default).toBe("List headers");
-    expect(parseSettings({}).projects).toBe("headers");
+    expect(SETTINGS.projects.default).toBe("Project channels");
+    expect(parseSettings({}).projects).toBe("channels");
+    expect(parseSettings({pinsOutsideProjects:true}).pinsOutsideProjects).toBe(true);
     expect(parseSettings({projects:"Folders"}).projects).toBe("tabs");
     expect(parseSettings({projects:"Off"}).projects).toBe("off");
   });
@@ -15,7 +16,8 @@ describe("parseSettings", () => {
       assistantThreadId: "",
       groupProviderSwitches: true,
       language: "auto",
-      projects: "headers",
+      projects: "channels",
+      pinsOutsideProjects: false,
       folderLayout: "tabs",
       phoneFolderLayout: "tabs",
       folderNames: true,

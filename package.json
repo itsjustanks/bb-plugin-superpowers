@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.26.0",
-  "description": "Group BB chats by project, share a brief with a folder, see who needs a reply and find saved work across chats.",
+  "version": "0.27.0",
+  "description": "Open a BB project from the sidebar to see its chats, tasks, artifacts, storage and MCP access. Keep pinned chats inside each project.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Group BB chats by project, share a brief with a folder, see who needs a reply and find saved work across chats.",
+    "description": "Open a BB project from the sidebar to see its chats, tasks, artifacts, storage and MCP access. Keep pinned chats inside each project.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {
@@ -175,7 +175,7 @@
       "thread-content"
     ],
     "screenshots": [
-      "./screenshots/showcase/threads.png",
+      "./screenshots/showcase/projects.png",
       "./screenshots/showcase/focus.png",
       "./screenshots/showcase/bots.png",
       "./screenshots/showcase/media.png",

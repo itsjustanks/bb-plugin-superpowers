@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import { projectKey } from "./project-home";
 import { retention, reviewId, storagePath, type Usage } from "./artifact-review";
 
 const pluginId="bb--storage-retention";
@@ -17,7 +18,7 @@ const reports=z.object({hosts:z.array(z.object({
 // Storage & Retention already measures files. Reading its cache must not
 // start a scan, leak other titles or forward machine paths. A missing
 // measurement is unknown, never a zero-sized or disposable directory.
-export async function readUsage(sdk:BbPluginApi["sdk"], scope:{threadId?:string; archived:boolean}, signal:AbortSignal):Promise<Usage> {
+export async function readUsage(sdk:BbPluginApi["sdk"], scope:{threadId?:string; projectId?:string; archived:boolean}, signal:AbortSignal):Promise<Usage> {
   signal.throwIfAborted();
   const [data,state]=await Promise.all([
     sdk.plugins.callRpc({pluginId,method:"hosts",input:null,outputSchema:reports}),
@@ -29,7 +30,7 @@ export async function readUsage(sdk:BbPluginApi["sdk"], scope:{threadId?:string;
     if (!report || report.hostId!==hostId) continue;
     for(const item of report.largestThreads.slice(0,20)) {
       const {threadId,projectId,hidden,archivedAt,sizeBytes}=item;
-      if (hidden || (archivedAt!==null)!==scope.archived || !reviewId.safeParse(threadId).success ||
+      if ((scope.projectId && scope.projectId!==projectId) || hidden || (archivedAt!==null)!==scope.archived || !reviewId.safeParse(threadId).success ||
         (scope.threadId && threadId!==scope.threadId)) continue;
       measures.push({threadId,projectId,hostId,bytes:sizeBytes,scannedAt:report.scannedAt});
       if (measures.length>=500) throw Error("Too many results");
@@ -58,9 +59,11 @@ export function registerArtifactStorage(bb:BbPluginApi) {
       const req=c.req.raw;
       const params=new URL(req.url).searchParams;
       const id=params.get("threadId");
+      const projectId=params.get("projectId");
+      if (projectId!==null && (!projectKey.safeParse(projectId).success || params.getAll("projectId").length!==1)) return empty(400);
       const lifecycle=params.get("archived")??"0";
       if ((id!==null&&!reviewId.safeParse(id).success) || !["0","1"].includes(lifecycle)) return empty(400);
-      const snapshot=await readUsage(bb.sdk,{archived:lifecycle==="1",threadId:id??undefined},req.signal);
+      const snapshot=await readUsage(bb.sdk,{archived:lifecycle==="1",threadId:id??undefined,projectId:projectId??undefined},req.signal);
       return Response.json(snapshot,{headers});
     } catch { return empty(503); }
   },{auth:"local"});

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
-import { artefactsMenu, artefactsTab, AllArtefacts } from "../components/artefacts";
+import { artefactsMenu, artefactsTab, AllArtefacts, ProjectLibrary } from "../components/artefacts";
 import { catalogue, pageRequest, pageUrl, pagePath, readShelf, SHELF_BATCH } from "../lib/artefacts";
 import { useArtefacts } from "../hooks/use-artefacts";
 import { makeHandoff } from "../lib/artifact-handoff";
@@ -81,7 +81,7 @@ it("registers a native tab, main menu page and plus action that does not send",a
   expect(panel.openTab).toHaveBeenCalledOnce();
   expect(composer.submit).not.toHaveBeenCalled();
 });
-function show({timeline=vi.fn(),updatePluginMetadata=vi.fn(),global=false,rows=[demo,other],off=false,foreign=false,tabVisible=true,bulk=undefined as undefined|((args:{threadIds:string[]})=>Promise<unknown>),
+function show({timeline=vi.fn(),updatePluginMetadata=vi.fn(),global=false,scope="",rows=[demo,other],off=false,foreign=false,tabVisible=true,bulk=undefined as undefined|((args:{threadIds:string[]})=>Promise<unknown>),
   files=async (args:{threadId:string})=>args.threadId===id?data(path,"index.html","proof/index.html"):data("artifacts/costs.html"),
   metadata=async (args:{threadId:string})=>args.threadId===id?meta:{}}={}) {
   const storagePaths=vi.fn(files),getPluginMetadata=vi.fn(metadata),openFilePreview=vi.fn(()=>true);
@@ -91,11 +91,35 @@ function show({timeline=vi.fn(),updatePluginMetadata=vi.fn(),global=false,rows=[
     sdk:sdk as never,openFilePreview,
     sidebarThreads:{status:"ready" as const,threads:rows,projects,sections:[]},
   };
-  const v=global?renderSlot({component:AllArtefacts},{},options):
+  const v=scope?renderSlot({component:ProjectLibrary},{projectId:scope,section:"artifacts"},options):
+    global?renderSlot({component:AllArtefacts},{},options):
     renderSlot({component:artefactsTab.component},{threadId:id,environment:null},options);
   return {...v,storagePaths,getPluginMetadata,openFilePreview};
 }
 const page = ()=>screen.findByRole("button",{name:/Weekly overview/});
+it("keeps project artifacts scoped across searches and archive reads",async()=>{
+  const old=thread("thr_old",{isArchived:true,archivedAt:NOW,title:"Archived",environment});
+  const outside=thread("thr_other",{isArchived:true,archivedAt:NOW,title:"Archived",projectId:"proj_b",environment});
+  const bulk=vi.fn(async({threadIds}:{threadIds:string[]})=>({threads:threadIds.map(threadId=>({threadId,metadata:{}}))}));
+  const v=show({scope:"proj_a",bulk,rows:[demo,other,old,outside],files:async({threadId})=>{
+    if(threadId===id)return data(path);
+    if(threadId===old.id)return data("pages/first-plan.html");
+    return data("artifacts/foreign.html");
+  }});
+  await page();
+  expect(screen.queryByLabelText("Project")).toBeNull();
+  const input=screen.getByLabelText("Find an artifact or chat");
+  fireEvent.change(input,{target:{value:"Budget"}});
+  expect(screen.queryByText("Budget")).toBeNull();
+  fireEvent.change(input,{target:{value:""}});
+  fireEvent.change(screen.getByLabelText("Chat status"),{target:{value:"archived"}});
+  await screen.findByRole("button",{name:/First plan/});
+  const allowed=new Set([id,old.id]);
+  const files=v.storagePaths.mock.calls.map(([args])=>args.threadId);
+  expect(new Set(files)).toEqual(allowed);
+  expect(bulk.mock.calls.flatMap(([args])=>args.threadIds).every(t=>allowed.has(t))).toBe(true);
+  expect(screen.queryByRole("button",{name:/Weekly overview/})).toBeNull();
+});
 it("a chat shows its own pages only and opens a document only on explicit selection",async()=>{
   const v=show();
   const button=await page();

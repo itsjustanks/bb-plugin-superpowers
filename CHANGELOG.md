@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0
+
+Open a project directly from the BB sidebar. Click its name to see the whole project or use the arrow to browse parent chats and their subthreads in place.
+
+- **Pins stay in their projects** by default. Turn on **Show pinned chats above projects** to keep them together at the top.
+- **Overview** filters active chats by attention, work in progress or pins. Find subthreads even when the parent is collapsed. Open archived chats separately.
+- **Tasks** opens linked BB Tasks and shows individual chat checklists. **Artifacts** and **Storage** keep saved work and cached size readings scoped to the project.
+- **MCPs** lets the owner review a connection change for the selected project. Other projects, global defaults and chat overrides keep their settings. Personal offers per-chat inspection.
+
+Choose **Settings → Plugins → Superpowers → Projects → Project channels** if you have an existing layout. New installations start there.
+
 ## 0.26.0
 
 - Keep pins at the top and collapse chats by project in **All** and custom folders. New installs start with **Projects → List headers**. Saved choices still apply. Loading more chats extends the list without reshuffling earlier groups.

@@ -46,6 +46,14 @@ export async function linkedRow(sdk: Sdk, task: z.infer<typeof nativeTask>, thre
   return row;
 }
 
+export async function listBoard(sdk: Sdk, board:string, cursor?:string) {
+  const { tasks, nextCursor } = await taskCall(sdk, "listTasks", {
+    projectId: board, limit: LINK_PAGE, ...(cursor ? { cursor } : {}),
+  }, list);
+  if (nextCursor && nextCursor === cursor) throw Error("Invalid cursor");
+  return { tasks, nextCursor };
+}
+
 // Tasks 0.1 exposes attachments by task only. Keep this join on the server,
 // page even when none match, and never send descriptions or other chats to a pane.
 export async function linkedTasks(sdk: Sdk, input: LinkedQuery): Promise<TaskPage> {
@@ -56,10 +64,7 @@ export async function linkedTasks(sdk: Sdk, input: LinkedQuery): Promise<TaskPag
   const board = boards[index]?.id;
   const result: TaskPage = { threadId, projectId, boards, rows: [], next: null };
   if (!board) return result;
-  const { tasks, nextCursor } = await taskCall(sdk, "listTasks", {
-    projectId: board, limit: LINK_PAGE, ...(page?.cursor ? { cursor: page.cursor } : {}),
-  }, list);
-  if (nextCursor && nextCursor === page?.cursor) throw Error("Invalid cursor");
+  const { tasks, nextCursor } = await listBoard(sdk, board, page?.cursor);
   const nextBoard = boards[index + 1]?.id;
   result.next = nextCursor ? { board, cursor: nextCursor } : nextBoard ? { board: nextBoard } : null;
   const candidates = tasks.filter(t => t.projectId === board);
