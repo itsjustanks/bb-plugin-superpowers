@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createHash, webcrypto } from "node:crypto";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -10,7 +11,7 @@ const current=thread("thr_colors"),projectId=current.projectId;
 const scope={kind:"thread" as const,threadId:current.id,projectId,environmentId:null};
 const props={current,projectId,inChat:true};
 const text="Ochre\n<img src=x>\n"+"a".repeat(EXCERPT_LIMIT);
-const file={id:"a".repeat(32),digest:"b".repeat(64),name:"Colours.md",bytes:byteLength(text)};
+const file={id:"a".repeat(32),digest:createHash("sha256").update(text).digest("hex"),name:"Colours.md",bytes:byteLength(text)};
 const index={projectId,files:[file]},detail={...file,text,projectId};
 const empty={projectId,files:[]};
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
@@ -214,4 +215,122 @@ it("discards a pending inventory on close and does not reuse it on reopening",as
   await act(async()=>finish(Response.json({index,more:false})));
   await screen.findByText("No files outside the current project list.");
   expect(screen.queryByText(file.name)).toBeNull();
+});
+
+function reference(name=file.name,value=text){
+  const data=new TextEncoder().encode(value);
+  const picked=new File([new Uint8Array(data)],name);
+  const read=vi.fn(async()=>data.buffer);
+  Object.defineProperty(picked,"arrayBuffer",{value:read});
+  return {picked,read};
+}
+const zone=()=>screen.findByRole("button",{name:/Drop a file or browse/});
+
+it("opens the picker from the drop button, previews a drop locally and announces confirmation",async()=>{
+  vi.stubGlobal("crypto",webcrypto);
+  let finish!:(response:Response)=>void;
+  const pending=new Promise<Response>(resolve=>{finish=resolve;});
+  const {calls,onWriting,view}=mount(cmd=>cmd.action==="upload"?pending:Response.json(empty));
+  const button=await zone();
+  const picker=screen.getByLabelText("Choose reference file");
+  const browse=vi.spyOn(picker,"click");
+  button.focus();
+  fireEvent.click(button);
+  expect(browse).toHaveBeenCalledOnce();
+  const dataTransfer={files:[reference().picked],dropEffect:"none"};
+  expect(fireEvent.dragOver(button,{dataTransfer})).toBe(false);
+  expect(dataTransfer.dropEffect).toBe("copy");
+  expect(button.hasAttribute("data-over")).toBe(true);
+  fireEvent.dragLeave(button);
+  expect(button.hasAttribute("data-over")).toBe(false);
+  expect(fireEvent.drop(button,{dataTransfer})).toBe(false);
+  await screen.findByLabelText("Review file before upload");
+  expect(onWriting).toHaveBeenLastCalledWith(true);
+  expect(calls).toHaveLength(1);
+  await click("Upload file");
+  expect(screen.getByRole("status").textContent).toContain("Uploading");
+  await click("Upload file");
+  expect(calls).toHaveLength(2);
+  await act(async()=>finish(Response.json(index)));
+  expect(screen.getByRole("status").textContent).toContain("Colours.md uploaded");
+  expect(onWriting).toHaveBeenLastCalledWith(false);
+  expect(view.composer.text).toBe("Draft");
+});
+
+it("rejects folders, multi-file drops, collisions, binary data and sensitive text before upload",async()=>{
+  vi.stubGlobal("crypto",webcrypto);
+  const {calls}=mount(respond);
+  const button=await zone();
+  const drop=(...files:File[])=>fireEvent.drop(button,{dataTransfer:{files}});
+  const {picked,read}=reference("COLOURS.md");
+  fireEvent.drop(button,{dataTransfer:{files:[picked],items:[{webkitGetAsEntry:()=>({isDirectory:true})}]}});
+  expect(screen.getByRole("alert").textContent).toContain("Folders");
+  drop(picked,picked);
+  expect(screen.getByRole("alert").textContent).toContain("one file");
+  drop(picked);
+  expect(screen.getByRole("alert").textContent).toContain("name is already");
+  expect(read).not.toHaveBeenCalled();
+  drop(reference("New.md").picked);
+  await screen.findByText(/content is already/);
+  for(const data of ["\0","api_key=synthetic"]){
+    drop(reference("New.md",data).picked);
+    await screen.findByText(/readable UTF-8/);
+  }
+  expect(screen.queryByText("Upload file")).toBeNull();
+  expect(calls).toHaveLength(1);
+});
+
+it("keeps a pending drop out of a different checkout and ignores further drops while checking",async()=>{
+  let finish!:(buffer:ArrayBuffer)=>void;
+  const pending=new Promise<ArrayBuffer>(resolve=>{finish=resolve;});
+  const environment={id:"env_a",name:null,path:"/sample/a",branchName:null,
+    isWorktree:true,providerId:null,workspaceDisplayKind:null};
+  const {calls,view,onWriting}=mount(()=>Response.json(empty),{...props,current:{...current,environment}});
+  const button=await zone();
+  const {picked,read}=reference();
+  read.mockImplementationOnce(()=>pending);
+  const drop=()=>fireEvent.drop(button,{dataTransfer:{files:[picked]}});
+  drop();drop();
+  expect(read).toHaveBeenCalledOnce();
+  expect(onWriting).toHaveBeenLastCalledWith(true);
+  expect(screen.getByRole("status").textContent).toContain("Checking");
+  view.rerender(<ProjectKnowledge {...props} current={{...current,environment:{...environment,path:"/sample/b"}}}
+    onWriting={onWriting}/>);
+  await zone();
+  await act(async()=>finish(new TextEncoder().encode(text).buffer));
+  expect(onWriting).toHaveBeenLastCalledWith(false);
+  expect(screen.queryByText("Upload file")).toBeNull();
+  expect(calls.map(c=>c.action)).toEqual(["list","list"]);
+});
+
+it("closes the library on owner denial and never confirms a missing upload",async()=>{
+  let lists=0;
+  mount(cmd=>cmd.action==="list" && ++lists>1?new Response(null,{status:403}):Response.json(empty));
+  await zone();
+  choose(new TextEncoder().encode(text));
+  await click("Upload file");
+  await screen.findByRole("alert");
+  expect(screen.queryByText(/uploaded\./)).toBeNull();
+  await click("Refresh");
+  await screen.findByText(/Only the BB owner/);
+  expect(screen.queryByLabelText("Choose reference file")).toBeNull();
+});
+
+it("checks remaining storage before reading and hides file selection at the file limit",async()=>{
+  const files=Array.from({length:16},(_,i)=>({
+    id:i.toString(16).repeat(32),digest:i.toString(16).repeat(64),name:"Note "+i+".md",bytes:1,
+  }));
+  const nearLimit=files.slice(0,8).map((f,i)=>({...f,bytes:FILE_BYTES-(i===0?1:0)}));
+  let full=false;
+  const {calls}=mount(()=>Response.json({projectId,files:full?files:nearLimit}));
+  const button=await zone();
+  const {picked,read}=reference("More.txt","ab");
+  fireEvent.drop(button,{dataTransfer:{files:[picked]}});
+  expect(screen.getByRole("alert").textContent).toContain("project limit");
+  expect(read).not.toHaveBeenCalled();
+  full=true;
+  await click("Refresh knowledge files");
+  await screen.findByText("Remove a file to make room.");
+  expect(screen.queryByLabelText("Choose reference file")).toBeNull();
+  expect(calls.map(c=>c.action)).toEqual(["list","list"]);
 });

@@ -34,8 +34,8 @@ it("keeps new entries and editable agreements private when BB Memory is unavaila
   await click("Save");
   await screen.findByText(row.summary);
   await click("Edit agreements");
-  change("Do’s","Record the batch");
-  change("Don’ts","Mix batches");
+  change("Do rule 1","Record the batch");
+  change("Don’t rule 1","Mix batches");
   await click("Save");
   expect(await screen.findByText("Record the batch")).toBeTruthy();
   expect(calls.map(c=>c.action)).toEqual(["list","add","agreements"]);
@@ -105,22 +105,22 @@ it("rejects an inventory returned for a different project",async()=>{
 it("preserves long private drafts and checks credentials before enabling sharing",async()=>{
   const writing=vi.fn();
   const {calls}=open(cmd=>Response.json(cmd.action==="agreements"?
-    {...local,dos:cmd.dos,donts:cmd.donts,enabled:cmd.enabled,revision:1}:local),writing);
+    {...local,dos:cmd.dos,donts:cmd.donts,enabled:cmd.enabled,revision:cmd.revision+1}:local),writing);
   await click("Edit agreements");
   expect(writing).toHaveBeenLastCalledWith(true);
   const share=screen.getByRole("checkbox",{name:"Share agreements with all project chats"}) as HTMLInputElement;
   expect(share.checked).toBe(false);
   const long="a".repeat(401);
-  change("Do’s",long);
+  change("Do rule 1",long);
   fireEvent.click(share);
   await click("Save");
   expect((await screen.findByRole("alert")).textContent).toContain("400");
-  expect((screen.getByLabelText("Do’s") as HTMLTextAreaElement).value).toBe(long);
-  change("Do’s","api_key=synthetic");
+  expect((screen.getByLabelText("Do rule 1") as HTMLTextAreaElement).value).toBe(long);
+  change("Do rule 1","api_key=synthetic");
   await click("Save");
   expect(screen.getByRole("alert").textContent).toContain("credentials");
   expect(calls).toHaveLength(1);
-  change("Do’s","Record weights");
+  change("Do rule 1","Record weights");
   await click("Save");
   await screen.findByText("Shared with agents in all project chats.");
   expect(calls.at(-1)).toMatchObject({enabled:true,dos:"Record weights"});
@@ -174,4 +174,101 @@ it("keeps oversized edits intact for correction instead of silently clipping the
   expect(field.hasAttribute("maxlength")).toBe(false);
   expect(field.value).toBe(text);
   expect(calls.map(c=>c.action)).toEqual(["list","inspect"]);
+});
+
+it("edits persistent rules with keyboard focus and preserves existing separators and duplicates",async()=>{
+  const dos="Mark trays\r\n\r\n  Keep labels\nMark trays";
+  const donts="Move labels\nSkip checks";
+  const {calls}=open(cmd=>Response.json(cmd.action==="agreements"?
+    {...local,dos:cmd.dos,donts:cmd.donts,revision:8}:{...local,dos,donts,revision:7}));
+  await screen.findByRole("list",{name:"Do’s"});
+  expect(screen.getAllByText("Mark trays")).toHaveLength(2);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await click("Edit agreements");
+  expect(document.activeElement).toBe(screen.getByLabelText("Do rule 1"));
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  change("Do rule 2","  Keep tags");
+  await click("Add Do rule");
+  expect(document.activeElement).toBe(screen.getByLabelText("Do rule 4"));
+  change("Do rule 4","Log weights");
+  await click("Remove Don’t rule 1");
+  expect(document.activeElement).toBe(screen.getByLabelText("Don’t rule 1"));
+  await click("Remove Don’t rule 1");
+  expect(document.activeElement).toBe(screen.getByRole("button",{name:"Add Don’t rule"}));
+  await click("Add Don’t rule");
+  change("Don’t rule 1","Lose tags");
+  fireEvent.keyDown(screen.getByLabelText("Don’t rule 1"),{key:"Enter"});
+  expect(document.activeElement).toBe(screen.getByLabelText("Don’t rule 2"));
+  change("Don’t rule 2","Skip checks");
+  expect(calls).toHaveLength(1);
+  await click("Save");
+  await screen.findByText("Working agreements saved.");
+  expect(calls[1]).toEqual({action:"agreements",source:"private",projectId,revision:7,
+    dos:"Mark trays\r\n\r\n  Keep tags\nMark trays\nLog weights",donts:"Lose tags\nSkip checks",enabled:false});
+});
+
+it("does not enable unavailable sharing or drop oversize drafts on validation and conflicts",async()=>{
+  const writing=vi.fn();
+  const {calls}=open(cmd=>cmd.action==="list"?Response.json({...local,canShare:false,dos:"Earlier"}):
+    new Response(null,{status:409}),writing);
+  await click("Edit agreements");
+  expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+  await click("Add Do rule");
+  change("Do rule 2","x".repeat(4000));
+  await click("Save");
+  expect(screen.getByRole("alert").textContent).toContain("4000");
+  expect(calls).toHaveLength(1);
+  change("Do rule 2","Later");
+  await click("Save");
+  await screen.findByText(/Memory changed/);
+  expect(calls.at(-1)).toMatchObject({enabled:false,dos:"Earlier\nLater"});
+  expect(screen.getByDisplayValue("Later")).toBeTruthy();
+  expect(writing).toHaveBeenLastCalledWith(true);
+  await click("Save");
+  expect(calls).toHaveLength(2);
+  await click("Refresh");
+  await screen.findByText("Earlier");
+  expect(writing).toHaveBeenLastCalledWith(false);
+});
+
+it("cancels list edits without saving and discards a late agreement response after a switch",async()=>{
+  let finish!:(r:Response)=>void;
+  const pending=new Promise<Response>(resolve=>{finish=resolve;});
+  const writing=vi.fn();
+  const {view,calls}=open(cmd=>cmd.action==="agreements"?pending:
+    Response.json({...local,projectId:cmd.projectId,dos:cmd.projectId===projectId?"First":"Other"}),writing);
+  await click("Edit agreements");
+  change("Do rule 1","Updated");
+  fireEvent.keyDown(screen.getByLabelText("Do rule 1"),{key:"Escape"});
+  await screen.findByText("First");
+  expect(calls).toHaveLength(1);
+  await click("Edit agreements");
+  change("Do rule 1","Updated");
+  await click("Save");
+  view.rerender(<ProjectMemory projectId="proj_ash" onWriting={writing}/>);
+  await screen.findByText("Other");
+  await act(async()=>finish(Response.json({...local,revision:1,dos:"Updated"})));
+  expect(screen.queryByText("Updated")).toBeNull();
+  expect(screen.queryByText("Working agreements saved.")).toBeNull();
+  expect(writing).toHaveBeenLastCalledWith(false);
+});
+
+it("counts separators in the shared limit and rejects a stale success without losing the draft",async()=>{
+  const {calls}=open(()=>Response.json(local));
+  await click("Edit agreements");
+  const first="a".repeat(200);
+  change("Do rule 1",first);
+  await click("Add Do rule");
+  change("Do rule 2",first);
+  fireEvent.click(screen.getByRole("checkbox"));
+  await click("Save");
+  expect(screen.getByRole("alert").textContent).toContain("400");
+  expect(calls).toHaveLength(1);
+  change("Do rule 2","b".repeat(199));
+  await click("Save");
+  await screen.findByText(/Couldn’t confirm/);
+  expect(calls[1]).toMatchObject({enabled:true,dos:first+"\n"+"b".repeat(199)});
+  expect(screen.getByDisplayValue(first)).toBeTruthy();
+  expect(screen.queryByText("Working agreements saved.")).toBeNull();
+  expect((screen.getByRole("button",{name:"Save"}) as HTMLButtonElement).disabled).toBe(true);
 });

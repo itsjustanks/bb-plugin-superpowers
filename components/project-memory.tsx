@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
-  MAX_AGREEMENT, MAX_DETAILS, MAX_SUMMARY, PROJECT_MEMORY, memoryDetail, memoryIndex,
-  sharedAgreement, type MemoryDetail, type MemoryIndex, type MemoryRequest,
+  MAX_DETAILS, MAX_SUMMARY, PROJECT_MEMORY, memoryDetail, memoryIndex, sharedAgreement,
+  type MemoryDetail, type MemoryIndex, type MemoryRequest,
 } from "@/lib/project-memory";
 import { Icon } from "./ui/icon";
-import { LESSON_LIMIT } from "@/lib/thread-context";
+import { projectKey } from "@/lib/project-home";
+import { AgreementEditor, AgreementList } from "./project-agreements";
 import "./project-memory.css";
 
 type Source = MemoryIndex["source"];
@@ -21,11 +22,17 @@ async function request(cmd:MemoryRequest,signal:AbortSignal) {
   const data=cmd.action==="inspect"?memoryDetail.parse(json):memoryIndex.parse(json);
   if(data.projectId!==cmd.projectId || data.source!==cmd.source)throw Error();
   if("id" in data && (cmd.action!=="inspect" || data.id!==cmd.id || data.version!==cmd.version))throw Error();
+  if(cmd.action==="agreements"){
+    const expected=cmd.enabled?sharedAgreement(cmd.dos,cmd.donts):cmd;
+    if(data.source!=="private" || !("revision" in data) || data.revision!==cmd.revision+1 ||
+      data.enabled!==cmd.enabled || data.dos!==expected.dos || data.donts!==expected.donts)throw Error();
+  }
   return data;
 }
 
 type Props={projectId:string;onWriting?:(editing:boolean)=>void};
 export function ProjectMemory(props:Props) {
+  if(!projectKey.safeParse(props.projectId).success)return null;
   // Key both inventories, drafts and pending reads together, even in a reused side panel.
   return <MemoryPanel key={props.projectId} {...props}/>;
 }
@@ -48,11 +55,11 @@ function Collection({projectId,source,mode,setMode}:{
   const native=source==="bb";
   const [data,setData]=useState<MemoryIndex>();
   const [entry,setEntry]=useState<MemoryDetail>();
-  const hintId=useId();
+  const editRules=useRef<HTMLButtonElement>(null);
   const [busy,setBusy]=useState(false);
   const [error,fail]=useState("");
   const [blocked,block]=useState(false);
-  const [notice,report]=useState("");
+  const [notice,report]=useState<"agreements"|"forget"|"saved"|"">("");
   const pending=useRef<AbortController|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const opener=useRef<HTMLButtonElement|null>(null);
@@ -67,7 +74,7 @@ function Collection({projectId,source,mode,setMode}:{
     setMode("list");setEntry(undefined);fail("");block(false);
     if(blocked)void run({action:"list",projectId,source});
     requestAnimationFrame(()=>{
-      const returnTo=opener.current;
+      const returnTo=editingRules?editRules.current:opener.current;
       (returnTo?.isConnected && !returnTo.disabled?returnTo:heading.current)?.focus();
     });
   }
@@ -86,7 +93,7 @@ function Collection({projectId,source,mode,setMode}:{
         setData(result);
         if(cmd.action!=="list"){
           close();
-          report(cmd.action==="forget"?"Memory forgotten.":cmd.action==="agreements"?"Working agreements saved.":"Memory saved.");
+          report(cmd.action==="forget" || cmd.action==="agreements"?cmd.action:"saved");
         }
       }
     } catch(e) {
@@ -107,7 +114,7 @@ function Collection({projectId,source,mode,setMode}:{
       if(!ctl.signal.aborted){pending.current=null;setBusy(false);}
     }
   }
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     // Opening the tab opts into Superpowers storage. BB's inventory is a separate opt-in.
     if(source==="private")void run({action:"list",source,projectId});
     return ()=>{pending.current?.abort();pending.current=null;};
@@ -122,7 +129,8 @@ function Collection({projectId,source,mode,setMode}:{
     if(row)void run({action:"inspect",source,projectId,id:row.id,version:row.version});
     else setMode("add");
   }
-  const message=error?<p role="alert">{error}</p>:notice?<p role="status">{notice}</p>:null;
+  const message=error?<p role="alert">{error}</p>:notice==="forget" || notice==="saved"?
+    <p role="status">{notice==="forget"?"Memory forgotten.":"Memory saved."}</p>:null;
   const actions=<div className="sp-pr-actions">
     <button type="button" disabled={busy} onClick={close}>{blocked?"Refresh":"Cancel"}</button>
     <button type="submit" className="sp-pr-primary" disabled={busy || blocked}>{busy?"Saving…":"Save"}</button>
@@ -204,41 +212,18 @@ function Collection({projectId,source,mode,setMode}:{
     {local && <section className="sp-pr-block sp-memory-rules" aria-label="Working agreements">
       <div className="sp-pr-title">
         <h3>Working agreements</h3>
-        {!editingRules && <button type="button" className="sp-pr-link" disabled={busy || !listing} onClick={e=>{
+        {!editingRules && <button type="button" ref={editRules} className="sp-pr-link" disabled={busy || !listing} onClick={e=>{
           opener.current=e.currentTarget;fail("");report("");setMode("agreements");
         }}>Edit agreements</button>}
       </div>
       {!editingRules && <p>{local.enabled?"Shared with agents in all project chats.":"Private to you."}</p>}
-      {editingRules?<form className="sp-work-form" aria-label="Edit agreements" onKeyDown={e=>{
-        if(e.key==="Escape" && !busy && !e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();close();}
-      }} onSubmit={e=>{
-        e.preventDefault();
-        if(blocked || busy)return;
-        const form=new FormData(e.currentTarget);
-        const dos=String(form.get("dos")),donts=String(form.get("donts"));
-        const enabled=form.has("enabled");
-        if(Math.max(dos.length,donts.length)>MAX_AGREEMENT){
-          fail(`Shorten each agreement to ${MAX_AGREEMENT} characters.`);return;
-        }
-        const issue=enabled && sharedAgreement(dos,donts).error;
-        if(issue){fail(issue);return;}
-        void run({action:"agreements",source:"private",projectId,revision:local.revision,dos,donts,enabled});
-      }}>
-        <label>Do’s<textarea name="dos" autoFocus rows={4} disabled={busy}
-          defaultValue={local.dos} placeholder="What works well here?"/></label>
-        <label>Don’ts<textarea name="donts" rows={4} disabled={busy}
-          defaultValue={local.donts} placeholder="What should we avoid?"/></label>
-        <div className="sp-memory-share">
-          <label><input type="checkbox" name="enabled" defaultChecked={local.enabled} disabled={busy || !local.canShare}
-            aria-describedby={hintId}/>Share agreements with all project chats</label>
-          <small id={hintId}>{local.canShare?
-            `Up to ${LESSON_LIMIT} characters per field. Omit credentials. Chats may retain earlier agreements.`:
-            "Sharing is unavailable. You can still save private agreements."}</small>
-        </div>
+      {editingRules?<AgreementEditor initial={local} busy={busy} blocked={blocked} cancel={close} fail={fail}
+        save={values=>void run({action:"agreements",source:"private",projectId,revision:local.revision,...values})}>
         {message}{actions}
-      </form>:<>
-        <div><strong>Do’s</strong>{local.dos?<div className="sp-memory-text">{local.dos}</div>:<p>None yet</p>}</div>
-        <div><strong>Don’ts</strong>{local.donts?<div className="sp-memory-text">{local.donts}</div>:<p>None yet</p>}</div>
+      </AgreementEditor>:<>
+        {notice==="agreements" && <p role="status">Working agreements saved.</p>}
+        <AgreementList kind="Do" value={local.dos}/>
+        <AgreementList kind="Don’t" value={local.donts}/>
       </>}
     </section>}
   </>;
