@@ -78,11 +78,13 @@ it("leaves decision and chat selection to the owner when a task has no board",as
   await waitFor(()=>expect(document.activeElement).toBe(button("Create linked board")));
   expect(calls).toHaveBeenCalledTimes(1);
 });
-it("opens a hidden native project route, with no empty or invalid fallbacks to other projects",async()=>{
+it("shows the Projects destination and refuses invalid project routes",async()=>{
   const calls=respond();
   const loaded=await loadPluginApp(app);
-  expect(loaded.navPanels.find(p=>p.path==="project")).toMatchObject({experimental_hideFromNavigation:true});
-  for (const bad of ["","missing","proj_a/../connections","proj_a%2Ftasks","proj_missing","%","proj_a/unknown"]) {
+  const panel=loaded.navPanels.find(p=>p.path==="project");
+  expect(panel?.title).toBe("Projects");
+  expect(panel?.experimental_hideFromNavigation).toBeFalsy();
+  for (const bad of ["missing","proj_a/../connections","proj_a%2Ftasks","proj_missing","%","proj_a/unknown"]) {
     const v=open(bad);
     expect(screen.getByRole("alert")).toBeTruthy();
     v.unmount();

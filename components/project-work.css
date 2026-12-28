@@ -21,11 +21,6 @@
 .sp-pr-mobile i { background:#d89017; border-radius:50%; width:.4rem; height:.4rem; }
 .sp-pr-mobile .sp-pr-full { color:var(--foreground); }
 .sp-pr-mobile .sp-pr-to-lead { color:var(--foreground); font-size:.75rem; }
-.sp-pr-head nav .sp-pr-back-chat {
-  position:sticky; left:0; z-index:1; background:var(--pr-soft);
-  padding-inline:.5rem; margin-left:-.5rem; padding-right:.625rem;
-  box-shadow:.45rem 0 .55rem -.55rem var(--pr-line);
-}
 .sp-pr-context { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:1.125rem; }
 .sp-pr-context[hidden],.sp-project .sp-pr-scroll[hidden],.sp-project .sp-work-add[hidden],.sp-pr-tasks[hidden] { display:none; }
 .sp-pr-context .sp-pr-panels { grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); }
@@ -103,7 +98,6 @@
   .sp-pr-source { padding:.625rem .75rem; gap:.4rem; }
   .sp-pr-source select { flex:1 0 100%; max-width:100%; order:1; }
   .sp-pr-head nav { gap:.875rem; }
-  .sp-pr-head:has(.sp-pr-back-chat) nav { scroll-padding-inline-start:3.75rem; }
   .sp-pr-context { gap:.75rem; }
   .sp-pr-tasks .sp-pr-icon { font-size:.75rem; }
 }

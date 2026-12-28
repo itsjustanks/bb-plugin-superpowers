@@ -17,18 +17,21 @@ type Entry=TaskRow & {board:string};
 type Results={ rows:Entry[]; boards:ProjectTaskPage["boards"]; next:ProjectTaskPage["next"] };
 type Page=NonNullable<ProjectTaskPage["next"]>;
 
-export function ProjectTasks({projectId,more,workspace,onWriting}:{
+export function ProjectTasks({projectId,more,workspace,onWriting,startNew=false,createTask}:{
+  startNew?:boolean;createTask?:()=>void;
   projectId:string;more?:()=>void;workspace?:TaskWorkspace;onWriting?:(open:boolean)=>void;
 }) {
   const [state,show]=useState<Results>();
+  const [busy,wait]=useState(true);
   const [form,edit]=useState<"new"|ProjectTask>();
+  const requested=useRef<string | boolean>(startNew);
   const [saved,confirm]=useState<Entry>();
   const [notice,notify]=useState("");
   const opener=useRef<HTMLButtonElement|null>(null);
   function begin(button:HTMLButtonElement,next:"new"|ProjectTask) {
     opener.current=button;
     notify("");
-    onWriting?.(next==="new");
+    onWriting?.(true);
     edit(next);
   }
   function close(){
@@ -39,7 +42,6 @@ export function ProjectTasks({projectId,more,workspace,onWriting}:{
   const [query,load]=useState<{page?:Page}>({});
   const [failure,fail]=useState<"off" | "unavailable">();
   const nav=useBbNavigate();
-  const [busy,wait]=useState(true);
   const [filter,select]=useState("open");
   const previous=useRef<Results | undefined>(undefined);
   useEffect(()=>{
@@ -56,6 +58,18 @@ export function ProjectTasks({projectId,more,workspace,onWriting}:{
       for(const row of result.rows) if (result.board) all.set(row.id,{...row,board:result.board});
       previous.current={...result,rows:[...all.values()].sort((a,b)=>rank[a.status]-rank[b.status])};
       show(previous.current);
+      // Consume the transition only against a fresh read. Rendering after
+      // board creation can still see the previous (empty) board inventory.
+      const wanted=requested.current;
+      if (wanted && workspace && !page) {
+        requested.current=false;
+        if (typeof wanted==="string" && (result.boards.length!==1 || result.boards[0]?.id!==wanted)) {
+          notify("The list of boards changed. Choose a board for the new task.");
+        } else {
+          onWriting?.(true);
+          edit("new");
+        }
+      }
     }).catch(error=>{
       if(!ctl.signal.aborted){
         fail(error instanceof Error && error.message==="424" ? "off":"unavailable");
@@ -77,10 +91,14 @@ export function ProjectTasks({projectId,more,workspace,onWriting}:{
           <button type="button" disabled={busy || !!form} aria-label="Refresh tasks" onClick={()=>{confirm(undefined);notify("");load({});}}><Icon name="ArrowReloadHorizontal"/></button>
         </div>}
     </div>}
+    {more && createTask && state && <button className="sp-pr-link" type="button" onClick={createTask}>
+      <Icon name="Plus"/>New task
+    </button>}
     {workspace && state && <button type="button" className="sp-work-add" disabled={busy} hidden={!!form}
       onClick={e=>begin(e.currentTarget,"new")}><Icon name="Plus"/>{state.boards.length?"New task":"Create linked board"}</button>}
     {writing && state && workspace && (writing==="new"?
-      <TaskForm workspace={workspace} projectId={projectId} boards={state.boards} close={close} created={task=>{
+      <TaskForm workspace={workspace} projectId={projectId} boards={state.boards} close={close} created={(task,board)=>{
+        if (board) requested.current=board;
         notify(task?task.key+" saved in BB Tasks.":"Board linked to this project.");
         onWriting?.(false);confirm(task);edit(undefined);load({});
       }}/>:
@@ -91,7 +109,7 @@ export function ProjectTasks({projectId,more,workspace,onWriting}:{
       <button type="button" className="sp-pr-link" onClick={()=>nav.experimental_toSettings({section:"plugins"})}>Open Plugins</button></p>}
     {failure==="unavailable" && <p role="alert">Couldn’t read the linked boards. <button type="button" className="sp-pr-link"
       onClick={()=>load({})}>Try again</button></p>}
-    {state && !state.boards.length && !writing && <p>Link a board to this project in BB Tasks to see its tasks here.</p>}
+    {state && !state.boards.length && !writing && <p>Your first task needs a linked BB Tasks board. Create one here or link an existing board in BB Tasks.</p>}
     {state && state.boards.length>0 && !writing && !tasks.length && <p>{state.next ? "No matching tasks in these results yet." :
       filter==="open" ? "No open tasks on the linked boards." : "No tasks on the linked boards yet."}</p>}
     {!!tasks.length && <ul className="sp-pr-tasks" hidden={!!writing}>{(more ? tasks.slice(0,4) : tasks).map(task=>

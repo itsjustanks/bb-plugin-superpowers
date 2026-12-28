@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.28.1",
+  "version": "0.29.0",
   "description": "Open a project in its lead chat. Keep tasks, artifacts, storage and MCPs beside the conversation, even when you switch providers.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",

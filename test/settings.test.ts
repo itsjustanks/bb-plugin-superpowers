@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { parseSettings, SETTINGS } from "../lib/settings";
 
 describe("parseSettings", () => {
-  it("starts grouped by project and keeps the user’s explicit folder or flat list choice", () => {
-    expect(SETTINGS.projects.default).toBe("Project channels");
-    expect(parseSettings({}).projects).toBe("channels");
+  it("starts with parent threads and keeps explicit project views", () => {
+    expect(SETTINGS.projects.default).toBe("Off");
+    expect(parseSettings({}).projects).toBe("off");
+    expect(parseSettings({projects:"Project channels"}).projects).toBe("channels");
     expect(parseSettings({pinsOutsideProjects:true}).pinsOutsideProjects).toBe(true);
     expect(parseSettings({projects:"Folders"}).projects).toBe("tabs");
     expect(parseSettings({projects:"Off"}).projects).toBe("off");
@@ -16,7 +17,7 @@ describe("parseSettings", () => {
       assistantThreadId: "",
       groupProviderSwitches: true,
       language: "auto",
-      projects: "channels",
+      projects: "off",
       pinsOutsideProjects: false,
       folderLayout: "tabs",
       phoneFolderLayout: "tabs",

@@ -39,8 +39,8 @@ it("keeps independent parent threads and provides a route back to their own lead
   fireEvent.click(button("Open project tools"));
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:lead.id},{method:"toPluginPanel",path:"project",options:{subPath:"proj_a"}}]);
 });
-it("does not add a second bar to children, unrelated panes, or opt-out layouts",async()=>{
-  for(const view of [await header(child),await header(parent,true,"Off"),await header(parent,true,"Project channels","proj_b")]) {
+it("does not add a second bar to children or unrelated panes",async()=>{
+  for(const view of [await header(child),await header(parent,true,"Project channels","proj_b")]) {
     expect(view.container.querySelector(".sp-pr-ribbon")).toBeNull();
     view.unmount();
   }
@@ -108,4 +108,10 @@ it("keeps replaced sessions and their own children under the new lead without tr
   expect(screen.getByText(/Earlier session/).closest("li")?.hasAttribute("data-nested")).toBe(true);
   expect(screen.getByText("Testing").closest("li")?.style.getPropertyValue("--depth")).toBe("2");
   expect(screen.getByText("Ideas").closest("li")?.hasAttribute("data-nested")).toBe(false);
+});
+
+it.each(["Off","Folders","List headers"])("also offers project tools for other parents in %s",async projects=>{
+  const view=await header(parent,true,projects);
+  fireEvent.click(await screen.findByRole("button",{name:"Open project tools"}));
+  expect(view.inspection.experimental_panelCalls).toHaveLength(1);
 });

@@ -29,7 +29,7 @@ async function setup(touch = false, options: Record<string, boolean | string> = 
     activeThreadId:active, activeProjectId:null, onNavigate, isCompactViewport:touch,
     experimental_scrollElement:document.createElement("div"),
   },{
-    settings:{ language:"English", ...options },
+    settings:{ language:"English", projects:"Project channels", ...options },
     sidebarThreads:{ status:"ready",threads,projects:[project("proj_b","Studio"),project("proj_a","Launch")],sections:[] },
     rpc:{project_leads_get:()=>({revision:0,replacements:[],picks:pick?[{projectId:"proj_a",threadId:pick}]:[]}),folders_get:()=>({layout:null,revision:0})},
   });
@@ -104,7 +104,7 @@ it("starts only an unsent native draft in an empty project and can still reach i
   const registration=(await loadPluginApp(app)).threadLists[0]!;
   const view=renderSlot(registration,{activeThreadId:null,activeProjectId:null,onNavigate:vi.fn(),isCompactViewport:true,
     experimental_scrollElement:document.createElement("div")},{
-    settings:{language:"English"},sidebarThreads:{status:"ready",threads:[thread("thr_old",{isArchived:true,archivedAt:1})],
+    settings:{language:"English",projects:"Project channels"},sidebarThreads:{status:"ready",threads:[thread("thr_old",{isArchived:true,archivedAt:1})],
       projects:[project("proj_a","Launch")],sections:[]},
     rpc:{folders_get:()=>({layout:null,revision:0}),project_leads_get:()=>({revision:0,picks:[],replacements:[]})},
   });
@@ -120,7 +120,7 @@ it("keeps a surviving child browsable and offers an unsent lead draft if its par
   const registration=(await loadPluginApp(app)).threadLists[0]!;
   const view=renderSlot(registration,{activeThreadId:null,activeProjectId:null,onNavigate:vi.fn(),isCompactViewport:false,
     experimental_scrollElement:document.createElement("div")},{
-    settings:{language:"English"},sidebarThreads:{status:"ready",
+    settings:{language:"English",projects:"Project channels"},sidebarThreads:{status:"ready",
       threads:[thread("thr_leaf",{parentThreadId:"thr_old",title:"Keep reviewing"})],
       projects:[project("proj_a","Launch")],sections:[]},
     rpc:{folders_get:()=>({layout:null,revision:0}),project_leads_get:()=>({revision:0,picks:[],replacements:[]})},

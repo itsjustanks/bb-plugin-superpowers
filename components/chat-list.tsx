@@ -62,6 +62,9 @@ import { laneOf } from "@/lib/status";
 import { providerLabel, sessionIds } from "@/lib/provider-sessions";
 import { useProviderSessions } from "@/hooks/use-provider-sessions";
 import { useDeviceToggle } from "./device-settings";
+import { SidebarViewPicker } from "./sidebar-view";
+import { requestProjectOpen, cancelProjectOpen } from "@/hooks/use-project-open";
+import { useSidebarView } from "@/hooks/use-sidebar-view";
 import { focusTabs } from "@/lib/device-toggle";
 import { chatActivity, type FocusView } from "@/lib/chat-activity";
 import { FocusList, FocusTabs, WaitingChild } from "./focus-views";
@@ -211,7 +214,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       writeStored(COLLAPSED_KEY, JSON.stringify([...next]));
       return next;
     });
-  const open = (threadId: string, split: boolean) => {
+  const open = (threadId: string, split: boolean, projectId?: string) => {
+    if (projectId) requestProjectOpen(threadId, projectId);
+    else cancelProjectOpen();
     beforeOpen(threads.find(t => t.id === threadId));
     navigate.toThread(threadId, { split });
     onNavigate();
@@ -379,8 +384,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const shownIds = new Set(shown.map((chat) => chat.thread.id));
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
-  const channels = settings.projects === "channels";
-  const grouped = (channels || settings.projects === "headers") && !subView && !archiveMode && needle === "";
+  const { grouping } = useSidebarView(settings.projects);
+  const channels = grouping === "channels";
+  const grouped = (channels || grouping === "headers") && !subView && !archiveMode && needle === "";
   const groups = !grouped ? [] : channels
     ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
         [...visibleAssistants.values()].map(item => item.chat).filter(chat => !currentFolder || currentFolder.matches(chat)))
@@ -400,7 +406,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   },[threads,projects,i18n.locale]);
   const channel = useProjectChannels(groups, activeThreadId, activeProjectId);
   const pages = grouped ? projectPages(groups, channels ? channel.closed : collapsed) : null;
-  const pageKey = subView ? "focus/" + subView : (grouped ? settings.projects + "/" : "") + activeFolder;
+  const pageKey = subView ? "focus/" + subView : (grouped ? grouping + "/" : "") + activeFolder;
   const listSize = subView === "needs" && !followUpsOpen ? activity.required
     : subView ? activity[subView].length : pages?.size ?? shown.length;
   const paging = usePaging(listSize,
@@ -644,6 +650,14 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                     if (optionsVisible && showSearch) closeSearch();
                     setOptions(!optionsVisible);
                   }} />}
+                {focused && options && <>
+                  <SidebarViewPicker shared={settings.projects} compact t={t}/>
+                  <button type="button" className="sp-view-projects" onClick={()=>{
+                    cancelProjectOpen();
+                    navigate.toPluginPanel("project");
+                    onNavigate();
+                  }}><Icon name="Folder"/>{t("view.directory")}<Icon name="ArrowUpRight"/></button>
+                </>}
                 {compactSearch ? null : searchTools}
                 {rail || (focused && !optionsVisible) ? null : (
                   <FolderTabs
@@ -695,7 +709,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                           channel.change(group.key, true);
                           const lead=projectDirectory.leads?.get(group.project.id);
                           if (projectDirectory.error || !projectDirectory.leads) overview(group.project.id);
-                          else if (lead) open(lead.thread.id,false);
+                          else if (lead) open(lead.thread.id,false,group.project.id);
                           // An active child can outlive its archived parent. Keep
                           // the child intact and offer a fresh project draft.
                           else startLead(group.project.id);

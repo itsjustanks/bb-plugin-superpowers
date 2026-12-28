@@ -39,6 +39,11 @@ export const layouts = ["adaptive", "comfortable", "compact"] as const;
 export type DeviceLayout = typeof layouts[number];
 export const deviceLayout = devicePreference<DeviceLayout>("layout", "adaptive",
   raw => layouts.find(layout => layout === raw));
+// A view is local to one browser. Keep BB's project setting (and the folders
+// derived from it) intact, even when the shared layout is headers or folders.
+export type SidebarView = "default" | "projects" | "threads";
+export const sidebarView = devicePreference<SidebarView>("sidebar-view", "default",
+  raw => raw === "projects" || raw === "threads" ? raw : undefined);
 export const focusTabs = deviceToggle("focus-tabs", true);
 export const topicGuide = deviceToggle("topic-guide", true);
 export const botComposer = deviceToggle("bot-composer", true);

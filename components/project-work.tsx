@@ -34,7 +34,7 @@ function useMounted() {
 }
 
 export function TaskForm({workspace,projectId,boards,close,created}:{
-  workspace:TaskWorkspace;projectId:string;boards:Boards;close:()=>void;created:(task?:ProjectTask)=>void;
+  workspace:TaskWorkspace;projectId:string;boards:Boards;close:()=>void;created:(task?:ProjectTask,board?:string)=>void;
 }){
   const boardOnly=boards.length===0;
   const [board,select]=useState(boards[0]?.id??"");
@@ -55,7 +55,8 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
       const result=boardOnly?await work({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
         await work({action:"create",projectId,nonce:nonce(),board,title:title.trim(),description,priority});
       if(!mounted.current){toast.success(result.action==="board"?"Board created":"Task saved in BB Tasks");return;}
-      created(result.action==="board"?undefined:{...result.task,board:result.board});
+      if(result.action==="board")created(undefined,result.board);
+      else created({...result.task,board:result.board});
     } catch(error) {
       const code=error instanceof Error?error.message:"";
       if(!mounted.current){toast.error("Check BB Tasks before saving again.");return;}
@@ -149,9 +150,12 @@ export function TaskReview({workspace,projectId,task,close}:{
       <div className="sp-pr-actions"><button className="sp-pr-primary" type="button" onClick={()=>nav.toThread(result.childId)}>
         Open subthread <Icon name="ArrowUpRight"/></button></div>
     </>:<>
-      <label>Parent chat<select value={parentId??""} disabled={busy || !!error} onChange={e=>choose(e.target.value)}>
-        <ProjectChatOptions threads={workspace.parents}/></select></label>
-      {!workspace.parents.length?<p>Start a parent chat in this project first.</p>:
+      {!!workspace.parents.length && <label>Parent chat<select value={parentId??""} disabled={busy || !!error} onChange={e=>choose(e.target.value)}>
+        <ProjectChatOptions threads={workspace.parents}/></select></label>}
+      {!workspace.parents.length?<><p>The task is saved. Create a chat to own this work before delegating it.</p>
+        <button type="button" onClick={()=>nav.toCompose({projectId,focusPrompt:true})} className="sp-work-add">
+          <Icon name="Plus"/>Start a parent chat
+        </button></>:
         !parentId?<p>Choose a parent for the new subthread.</p>:review===null?
         <p role="alert">Can’t dispatch this task. Check for an active worker or choose another parent with an available model.</p>:
         !ready?<p role="status">Checking task and parent…</p>:

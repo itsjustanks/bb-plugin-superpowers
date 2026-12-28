@@ -100,10 +100,11 @@ export const SETTINGS = {
   projects: {
     type: "select",
     label: "Projects",
+    experimental_optionLabels: {Off: "Threads", "Project channels": "Projects", Folders:"Project folders"},
     description:
-      "Project channels open the lead chat with project tools alongside it. Other options are list headers, a folder per project or a flat list.",
+      "Choose the shared sidebar layout. Every parent chat has project tools. View options on each device can override this layout.",
     options: [...PROJECT_OPTIONS] as string[],
-    default: "Project channels",
+    default: "Off",
   },
   pinsOutsideProjects: {
     type: "boolean",
@@ -252,7 +253,7 @@ export function parseSettings(values: Readonly<Record<string, unknown>> | undefi
       source.projects,
       // "Folder tabs" is the 0.1 label of "Folders".
       { "Project channels": "channels", Folders: "tabs", "Folder tabs": "tabs", "List headers": "headers", Off: "off" },
-      "channels",
+      "off",
     ),
     pinsOutsideProjects: bool(source.pinsOutsideProjects, SETTINGS.pinsOutsideProjects.default),
     folderLayout: pick<FolderLayout>(

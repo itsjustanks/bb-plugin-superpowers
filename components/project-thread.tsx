@@ -4,11 +4,12 @@ import {
   type ExperimentalThreadHeaderRowProps, type ExperimentalThreadTabProps,
 } from "@get-bb/plugin-sdk/app";
 import { useProjectLeads } from "@/hooks/use-project-leads";
+import { useProjectOpen } from "@/hooks/use-project-open";
 import { isDecision, reasonFor } from "@/lib/chat-activity";
 import { canLead } from "@/lib/project-leads";
 import { parseSettings } from "@/lib/settings";
 import { beforeOpen } from "@/lib/visits";
-import { ProjectPage, projectTabs, type ProjectSection } from "./project-home";
+import { ProjectPage, ProjectJump, projectTabs, type ProjectSection } from "./project-home";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { Icon } from "./ui/icon";
 
@@ -57,7 +58,7 @@ function ProjectSide({threadId,projectId}:{threadId:string;projectId:string}) {
 export function ProjectRibbon(props:ExperimentalThreadHeaderRowProps) {
   const {values}=useSettings();
   const settings=parseSettings(values);
-  if (settings.projects!=="channels") return null;
+
   return <ParentProject key={props.threadId} {...props} bots={settings.assistantThreadId}/>;
 }
 
@@ -71,6 +72,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   const current=rows.find(t=>t.id===threadId);
   const eligible=status==="ready" && !!project && !!current && canLead(current);
   const {leads,error}=useProjectLeads(rows,bots,eligible);
+  useProjectOpen(threadId,projectId,eligible,()=>open("overview"));
   if (!eligible || !project) return null;
   const lead=error?undefined:leads?.get(projectId)?.thread;
   const name=project.isPersonal?"Personal":project.name;
@@ -90,6 +92,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
     aria-label={"Go to project lead · "+lead.displayTitle}
     onClick={()=>{beforeOpen(lead);nav.toThread(lead.id);}}>Lead chat <Icon name="ArrowUpRight"/></button>;
   if(compact)return <div className="sp-pr-ribbon">
+    <div className="sp-pr-mobile-bar">
     <nav className="sp-pr-mobile" aria-label={name+" project views"}>
       <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={full}><Icon name="Folder"/></button>
@@ -99,6 +102,8 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
       </button>)}
       {toLead}
     </nav>
+    <ProjectJump go={open}/>
+    </div>
   </div>;
   return <div className="sp-pr-ribbon">
     <div role="group" aria-label="Project context">

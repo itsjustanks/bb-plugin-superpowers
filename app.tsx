@@ -1,3 +1,5 @@
+import { SettingsIndex, settingsPanel } from "./components/settings-index";
+import "./components/view-settings.css";
 import { ProjectRibbon, projectTab } from "./components/project-thread";
 import { ProjectHome } from "./components/project-home";
 import { AllArtefacts, artefactsMenu, artefactsTab } from "./components/artefacts";
@@ -8,6 +10,7 @@ import "./bot-callbacks.css";
 import "./experience.css";
 import "./components/project-home.css";
 import "./components/project-work.css";
+import "./components/project-space.css";
 import "./chat-tasks.css";
 import "./thread-context.css";
 import "./child-work.css";
@@ -59,7 +62,7 @@ import { addToFolderAction, moveToSectionAction, registerMenuIcons } from "./com
 export default definePluginApp((app) => {
   registerMenuIcons(app);
   app.slots.navPanel({id:"artefacts",path:"artefacts",title:"Artifacts",icon:"Layers",component:AllArtefacts});
-  app.slots.navPanel({id:"project",path:"project",title:"Project",icon:"Folder",component:ProjectHome,experimental_hideFromNavigation:true});
+  app.slots.navPanel({id:"project",path:"project",title:"Projects",icon:"Folder",component:ProjectHome});
   app.slots.experimental_tab(artefactsTab);
   app.slots.experimental_tab(projectTab);
   app.slots.pendingInteraction?.({id:preferencesRenderer, component:BotPreferences});
@@ -89,10 +92,11 @@ export default definePluginApp((app) => {
   app.slots.experimental_appOverlay({ id: "thread-mentions", component: MentionBadges });
   app.slots.experimental_appOverlay({ id: "gateway-user-servers", component: GatewayUserServers });
   app.slots.experimental_appOverlay({ id: "bot-callbacks", component: BotCallbacks });
+  app.slots.settingsSection({ id:"preferences", component:SettingsIndex });
   app.slots.settingsSection({
     id: "user-servers", title: "MCP connections",
     description: "Check provider settings on a machine and manage BB connections.",
-    component: UserServers,
+    component: settingsPanel("tools", UserServers),
   });
   // Bare banners take no space while the device shortcut is off.
   app.composer.customize({
@@ -115,19 +119,19 @@ export default definePluginApp((app) => {
   app.slots.settingsSection({
     id: "sidebar-setup", title: "Sidebar setup",
     description: "Choose your sidebar, check child chats and connect optional plugins.",
-    component: SidebarSetup,
+    component: settingsPanel("setup", SidebarSetup),
   });
   app.slots.settingsSection({
     id: "phone-spacing", title: "This device",
     description: "Preview and change this device’s layout. Your shared BB settings, folders and bot profiles stay intact.",
-    component: DeviceSettings,
+    component: settingsPanel("device", DeviceSettings),
   });
   // BB's Mobile page mounts sections belonging to machine route providers.
   // This check belongs to Superpowers, with native pairing one click away.
   app.slots.settingsSection({
     id: "bot-alerts", title: "Bot callbacks",
     description: "Check phones registered on this server and try a Lock Screen alert.",
-    component: MobileCallbacks,
+    component: settingsPanel("bots", MobileCallbacks),
   });
   app.slots.experimental_sidebarNavigation({
     id: "adaptive",

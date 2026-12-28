@@ -1,0 +1,145 @@
+import { useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { createPortal } from "react-dom";
+import { version } from "../package.json";
+import { SETTINGS } from "@/lib/settings";
+import { usePortalScopeProps } from "@/lib/portal-scope";
+import { Icon } from "./ui/icon";
+
+const groups = {
+  device: "This device", chats: "Chats", projects: "Projects & pins", bots: "Bots", tools: "Tools", setup: "Setup",
+};
+type Group = keyof typeof groups;
+const buckets = {
+  projects:"projects", pinsOutsideProjects:"projects", stickyHeadings:"projects", alphabeticalPins:"projects",
+  sectionFolders:"projects", archiveFolder:"projects", folderLayout:"projects", phoneFolderLayout:"projects", folderNames:"projects",
+  assistantThreadId:"bots", agentMailApiKey:"bots",
+  preferMcpViews:"tools", suggestTaskPlans:"tools", mediaStudioSkill:"tools",
+  groupProviderSwitches:"chats", replaceProviderSwitches:"chats", childArchiveBar:"chats", mainChats:"chats",
+  foldChildren:"chats", expandChildren:"chats", childProviders:"chats", hideQuietAfterDays:"chats",
+  language:"chats", compactSearch:"chats", density:"chats", avatar:"chats",
+} satisfies Record<keyof typeof SETTINGS, Group>;
+
+// BB owns the form, including its native secret field. Only map our own known
+// settings labels to groups. Never inspect inputs, saved values or credentials.
+const fields = new Map(Object.entries(SETTINGS).map(([key, field]) => {
+  const group = buckets[key as keyof typeof buckets];
+  return [field.label as string, { group, text: [field.label, field.description, groups[group]].join(" ").toLowerCase() }];
+}));
+const keywords = {
+  device:"sidebar threads projects compact scale size density spacing work so far composer since visit history shortcuts topic brief browser mentions",
+  bots:"phone mobile device notifications alerts messages voicemail callbacks",
+  tools:"providers host user servers mcp gateway connections",
+  setup:"appearance sidebar navigation extensions plugins skills gen ui setup install",
+};
+
+export function settingsPanel(group: keyof typeof keywords, Panel: ComponentType) {
+  return function PanelSlot() {
+    return <div data-sp-settings-panel={group}><Panel/></div>;
+  };
+}
+
+const custom = '[data-testid="plugin-settings-sections"]';
+const detail = '[data-testid="plugin-detail-superpowers"]';
+
+// BB 0.52 puts the generated fields above plugin slots. Project a small
+// navigator before that form. If the host changes, leave its full form usable.
+export function SettingsIndex() {
+  const marker = useRef<HTMLSpanElement>(null);
+  const [mount, setMount] = useState<HTMLElement>();
+  const scope = usePortalScopeProps();
+  useLayoutEffect(() => {
+    const slot = marker.current?.closest(custom);
+    const root = slot?.parentElement;
+    if (!slot || !root?.matches(detail) || root.querySelector("[data-sp-settings-index]")) return;
+    const target = document.createElement("div");
+    target.setAttribute("data-sp-settings-index", "");
+    root.prepend(target);
+    setMount(target);
+    return () => target.remove();
+  }, []);
+  return <><span hidden ref={marker}/>
+    {mount && createPortal(<div {...scope}><IndexControls host={mount}/></div>, mount)}
+  </>;
+}
+
+function IndexControls({ host }: { host: HTMLElement }) {
+  const [group, select] = useState<Group|"all">(() => location.hash || location.search ? "all" : "device");
+  const [term, search] = useState("");
+  const [count, total] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const query = term.trim().toLowerCase();
+  useLayoutEffect(() => {
+    const root = host.parentElement;
+    if (!root?.matches(detail)) return;
+    const hidden = new Set<HTMLElement>();
+    function restore() {
+      for (const el of hidden) el.hidden = false;
+      hidden.clear();
+    }
+    const hide = (el: HTMLElement) => {
+      if (!el.hidden) { el.hidden = true; hidden.add(el); }
+    };
+    function filter() {
+      restore();
+      if (!root || !host.isConnected) return;
+      let found = 0;
+      const matches = (item: Group, text: string) => query ? query.split(/\s+/).every(word=>text.includes(word))
+        : group === "all" || item === group;
+      for (const block of root.children) {
+        if (!(block instanceof HTMLElement) || block === host) continue;
+        if (block.matches(custom)) {
+          for (const section of block.children) {
+            if (!(section instanceof HTMLElement)) continue;
+            const own = section.querySelector("[data-sp-settings-panel]");
+            const kind = own?.getAttribute("data-sp-settings-panel");
+            if (!kind || !Object.hasOwn(keywords,kind)) continue;
+            const key = kind as keyof typeof keywords;
+            if (matches(key, groups[key].toLowerCase()+" "+keywords[key])) found++;
+            else hide(section);
+          }
+        } else {
+          const rows = block.querySelectorAll<HTMLElement>("[data-settings-anchor]");
+          if (!rows.length) continue;
+          let allHidden = true;
+          for (const row of rows) {
+            const field = fields.get(row.getAttribute("data-settings-anchor") ?? "");
+            if (!field) { allHidden = false; continue; }
+            if (matches(field.group, field.text)) { allHidden = false; found++; }
+            else hide(row);
+          }
+          // Only collapse the entire card for a known field-only wrapper.
+          const list = rows[0]?.parentElement;
+          if (allHidden && list?.parentElement === block && block.children.length === 1 &&
+              list.children.length === rows.length && [...rows].every(row=>row.parentElement === list)) hide(block);
+        }
+      }
+      total(found);
+    }
+    filter();
+    // A delayed plugin slot can mount after the form. Never watch text,
+    // field attributes or changes inside a control.
+    const observer = new MutationObserver(changes => {
+      if (changes.some(change=>[...change.addedNodes,...change.removedNodes].some(n=>
+        n instanceof HTMLElement && (n.matches("[data-settings-anchor],[data-sp-settings-panel]") ||
+        n.querySelector("[data-settings-anchor],[data-sp-settings-panel]"))))) filter();
+    });
+    observer.observe(root,{childList:true,subtree:true});
+    return () => { observer.disconnect(); restore(); };
+  },[group, query, host]);
+  return <div className="sp-pref-index">
+    <div className="sp-pref-search">
+      <label><Icon name="Search"/><input ref={input} type="search" value={term} aria-label="Find a Superpowers setting"
+        placeholder="Find a setting" maxLength={80} onChange={e=>search(e.target.value)}
+        onKeyDown={e=>{if(e.key==="Escape" && term){e.preventDefault();e.stopPropagation();search("");}}}/></label>
+      <span title="Loaded Superpowers version">v{version}</span>
+    </div>
+    <div role="group" aria-label="Superpowers settings">
+      {([...Object.keys(groups),"all"] as (Group|"all")[]).map(id=><button key={id} type="button"
+        aria-pressed={!query && group===id} onClick={()=>{select(id);search("");}}>
+        {id==="all"?"All settings":groups[id]}
+      </button>)}
+    </div>
+    {query && <p role="status">{!count?"No matching settings":count===1?"1 matching setting or section":count+" matching settings and sections"}
+      <button type="button" onClick={()=>{search("");input.current?.focus();}}>Clear search</button></p>}
+  </div>;
+}

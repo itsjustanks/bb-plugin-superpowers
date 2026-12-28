@@ -74,7 +74,7 @@ export function Rules({ rules, change, fresh, pinned }: Controls & { fresh: bool
           <option value="all">All projects</option>
         </select>
       </div>
-      <small>Let this bot find chats by title or ID and suggest what each is for. The directory returns status and titles. Only linked chats share saved recaps. BB’s other tools keep their own permissions.</small>
+      <small>The directory shares project names, chat titles, status and the purposes you save in Context. Only linked chats share saved recaps. BB’s other tools keep their own permissions.</small>
     </div>}
     <fieldset className="sp-rule-list">
       <legend>Reply style</legend>

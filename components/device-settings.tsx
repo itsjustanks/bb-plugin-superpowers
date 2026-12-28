@@ -1,8 +1,10 @@
 import { useState, useSyncExternalStore } from "react";
 import { useSettings } from "@get-bb/plugin-sdk/app";
+import { SidebarViewPicker } from "./sidebar-view";
+import { useSidebarView } from "@/hooks/use-sidebar-view";
 import { parseSettings } from "@/lib/settings";
 import {
-  botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, focusTabs, historyLoading, layouts,
+  botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, sidebarView, focusTabs, historyLoading, layouts,
   phoneChatTools, phoneSpacing, returnBrief, workSoFar, threadMentionBadges, topicGuide, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
@@ -39,31 +41,47 @@ const explanations = {
   compact: "Fits more conversations by showing one line per chat.",
 };
 
-function LayoutSample({ layout, focus }: { layout: DeviceLayout; focus: boolean }) {
-  return <div className="sp-layout-sample" aria-hidden data-size={layout}>
+function LayoutSample({ layout, focus, projects }: { layout: DeviceLayout; focus: boolean; projects:boolean }) {
+  return <div className="sp-layout-sample" aria-hidden data-size={layout} data-projects={projects||undefined}>
     <div><b>All</b>{focus ? <><span>Needs you <em>1</em></span><span>Activity</span></> :
       <><span>Attention</span><span>Archive</span></>}<Icon name="Settings" className="size-4" /></div>
+    {projects && <div className="sp-sample-group"><Icon name="Folder"/><b>Northstar</b><Icon name="ChevronDown"/></div>}
     <div><span className="sp-sample-avatar">N</span>
-      <span><b>Checkout review</b><small>Northstar</small></span><span>3 ›</span></div>
+      <span><b>Checkout review</b><small>{projects?"Lead chat":"Northstar"}</small></span><span>3 ›</span></div>
     {focus && <div className="sp-sample-wait"><span>↳</span><b>Receipt copy</b><span>Needs you</span></div>}
-    <div><span className="sp-sample-avatar">S</span>
-      <span><b>Accessibility pass</b><small>Studio</small></span><span>3m</span></div>
+    {projects ? <div className="sp-sample-group"><Icon name="Folder"/><b>Studio</b><Icon name="ChevronRight"/></div> :
+      <div><span className="sp-sample-avatar">S</span>
+        <span><b>Accessibility pass</b><small>Studio</small></span><span>3m</span></div>}
+  </div>;
+}
+
+export function LayoutControls({ preview = false, changed }: { preview?:boolean; changed?:()=>void }) {
+  const size = useSyncExternalStore(deviceLayout.subscribe, deviceLayout.get, deviceLayout.defaultValue);
+  const focus = useDeviceToggle(focusTabs);
+  const { values } = useSettings();
+  const { projects, density, folderLayout } = parseSettings(values);
+  const { grouping } = useSidebarView(projects);
+  return <div className="sp-layout-config" data-preview={preview||undefined}>
+    <div>
+      <h3>Sidebar view</h3>
+      <SidebarViewPicker shared={projects} onChange={changed}/>
+      <h3>Row size</h3>
+      <div className="sp-size-choices" role="group" aria-label="Row size on this device">
+        {layouts.map(mode => <button key={mode} type="button" aria-pressed={size === mode}
+          onClick={() => { changed?.(); deviceLayout.set(mode); }}>{sizeNames[mode]}</button>)}
+      </div>
+      <p aria-live="polite">{explanations[size]}</p>
+    </div>
+    {preview && <LayoutSample layout={size === "adaptive" ? density : size}
+      focus={focus && folderLayout!=="rail"} projects={grouping==="channels"} />}
   </div>;
 }
 
 export function DeviceSettings() {
-  const size = useSyncExternalStore(deviceLayout.subscribe, deviceLayout.get, deviceLayout.defaultValue);
-  const focus = useDeviceToggle(focusTabs);
-  const { values } = useSettings();
   const [reset, setReset] = useState(false);
   return <div className="sp-device-settings" onChange={() => setReset(false)}>
-    <div className="sp-size-choices" role="group" aria-label="Row size on this device">
-      {layouts.map(mode => <button key={mode} type="button" aria-pressed={size === mode}
-        onClick={() => { setReset(false); deviceLayout.set(mode); }}>{sizeNames[mode]}</button>)}
-    </div>
-    <LayoutSample layout={size === "adaptive" ? parseSettings(values).density : size} focus={focus} />
-    <p aria-live="polite">{explanations[size]}</p>
-    <fieldset><legend>Sidebar</legend>
+    <LayoutControls preview changed={()=>setReset(false)}/>
+    <fieldset><legend>Navigation</legend>
       <DeviceSwitch toggle={focusTabs} label="Needs you and Activity tabs" />
       <small>Folders stay under View options. Turn this off to keep the original folder tabs.</small>
       <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
@@ -75,6 +93,8 @@ export function DeviceSettings() {
       <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
       <PhoneComposerSetting />
       <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
+    </fieldset>
+    <fieldset><legend>Reading and history</legend>
       <DeviceSwitch toggle={workSoFar} label="Work so far above the desktop composer" />
       <small>Expand for the current step and source messages. Phones use Since your last visit and Recent activity.</small>
       <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
@@ -86,6 +106,7 @@ export function DeviceSettings() {
     </fieldset>
     <div className="sp-setup-actions">
       <button type="button" onClick={() => {
+        sidebarView.set(sidebarView.defaultValue());
         deviceLayout.set(deviceLayout.defaultValue());
         for (const t of [focusTabs, botComposer, topicGuide, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
           returnBrief, workSoFar, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());

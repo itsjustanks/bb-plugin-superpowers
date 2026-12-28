@@ -24,6 +24,7 @@ import type { ChatSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 import { entryFolderId } from "@/lib/folder-images";
 import { useChat, useT } from "../chat-context";
+import { SidebarViewPicker } from "../sidebar-view";
 import { FolderGlyph } from "../folder-glyph";
 import { useFolderLabel } from "../folder-menu";
 import { useFolderDnd, useFolders } from "../folders-context";
@@ -194,6 +195,7 @@ function FolderLook() {
   return (
     <>
       <SectionTitle>{t("folders.look")}</SectionTitle>
+      <div className="px-4 pb-2"><SidebarViewPicker shared={settings.projects} t={t}/></div>
       <Field title={t("folders.layout")}>
         <Chip active={!rail} onClick={() => set({ folderLayout: "tabs" })}>
           {t("folders.layoutTabs")}

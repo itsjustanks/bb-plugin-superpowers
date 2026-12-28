@@ -116,10 +116,10 @@
 /* The app panel can be narrower than the window in a split. Size the
    dashboard against that panel and keep a single scroller in each view. */
 .sp-project {
-  --pr-ink:color-mix(in srgb,var(--pr-accent) 70%,var(--foreground));
+  --pr-ink:color-mix(in srgb,var(--pr-accent) 14%,var(--foreground));
   --pr-line:color-mix(in srgb,var(--foreground) 11%,transparent);
   --pr-surface:color-mix(in srgb,var(--foreground) 3%,var(--background));
-  --pr-soft:color-mix(in srgb,var(--pr-accent) 7%,var(--background));
+  --pr-soft:color-mix(in srgb,var(--foreground) 4.2%,var(--background));
   --pr-warm:color-mix(in srgb,#dc8a1f 54%,var(--foreground));
   --pr-cool:color-mix(in srgb,#4294e9 61%,var(--foreground));
   --pr-pad:clamp(.875rem,3.5cqi,2.25rem);
@@ -142,9 +142,9 @@
 .sp-pr-head {
   flex:none;
   border-bottom:1px solid var(--pr-line);
-  background:linear-gradient(112deg,var(--pr-soft),var(--background) 65%);
+  background:var(--background);
 }
-.sp-pr-head > :is(header,nav),.sp-pr-inner,.sp-project .sp-art-content {
+.sp-pr-head > :is(header,.sp-pr-tabbar),.sp-pr-inner,.sp-project .sp-art-content {
   width:100%; max-width:var(--pr-max); margin-inline:auto;
   padding-inline:var(--pr-pad);
 }
@@ -375,7 +375,7 @@
   outline:2px solid var(--ring); outline-offset:-2px;
 }
 .sp-pr-chats li[data-lead] {
-  background:var(--pr-soft); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pr-accent) 15%,var(--pr-line));
+  background:var(--pr-soft); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--foreground) 3%,var(--pr-line));
   padding-inline-end:.25rem;
 }
 .sp-pr-chats li[data-lead] .sp-pr-chat { background:none; }
@@ -409,11 +409,10 @@
 @container sp-project (max-width:32rem) {
   .sp-project[data-side] .sp-pr-name > span { display:none; }
   .sp-project[data-side] .sp-pr-head header { gap:.4rem; padding-block:.5rem .3rem; }
-  .sp-project[data-side] .sp-pr-head .sp-pr-avatar { width:1.875rem; border-radius:.5rem; }
+  .sp-project[data-side] .sp-pr-head .sp-pr-avatar { width:var(--pr-hit); border-radius:.65rem; }
   .sp-project[data-side] .sp-pr-inner { padding-block-start:.75rem; gap:.875rem; }
 }
 @container sp-project (max-width:21rem) {
-  .sp-project[data-side] .sp-pr-head .sp-pr-avatar { display:none; }
   .sp-pr-chats li .sp-pr-pick { padding-inline:.375rem; }
 }
 @container sp-context (max-width:37rem) {

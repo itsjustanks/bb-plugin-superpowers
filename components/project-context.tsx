@@ -4,9 +4,10 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import {
-  checkout, editableText, projectFiles, projectSkillPath, projectSkills, readProjectDoc, saveProjectDoc,
+  checkout, createProjectGuide, editableText, projectFiles, projectSkillPath, projectSkills, readProjectDoc, saveProjectDoc,
   type Checkout, type DocumentTarget, type ProjectDoc,
 } from "@/lib/project-context";
+import { ProjectNotes } from "./project-notes";
 import { Input } from "./ui/input";
 import { Icon } from "./ui/icon";
 
@@ -31,21 +32,25 @@ type Open=(target:DocumentTarget)=>void;
 const basename=(path:string)=>path.split(/[/\\]/).filter(Boolean).at(-1);
 const label=(s:Checkout)=>[basename(s.root),s.branch].filter(Boolean).join(" · ");
 
-export function ProjectContext({project,threads,current,onReading}:{
-  project:Project;threads:Thread[];current?:Thread;onReading?:(open:boolean)=>void;
-}){
+type GuideTab = "context" | "skills" | "files";
+type GuideProps = {
+  project: Project; threads: Thread[]; current?: Thread; onReading?: (open: boolean) => void;
+  tab: GuideTab | null; selected?: string; select: (id: string) => void; inChat: boolean;
+};
+
+export function ProjectContext({project,threads,current,onReading,tab,selected,select,inChat}:GuideProps) {
   const sources=new Map<string,Thread>();
   for(const t of current?[current,...threads]:threads){
     const env=t.environment;
     if(t.projectId===project.id && env?.id && !sources.has(env.id))sources.set(env.id,t);
   }
-  const [selected,select]=useState<string>();
+  const [writing, keepNotes] = useState(false);
   const [attempt,refresh]=useState(0);
   const sdk=useSdk();
   const choice=selected??current?.environment?.id??"";
   const row=sources.get(choice);
   const key=JSON.stringify([project.id,choice,row?.environment?.path,row?.environment?.branchName,attempt]);
-  const [doc,open]=useState<{source:Checkout;target:DocumentTarget}>();
+  const [doc,open]=useState<{source:Checkout;target:DocumentTarget;tab:GuideTab}>();
   const scroll=useRef<HTMLDivElement>(null);
   const opener=useRef<HTMLElement|null>(null);
   const source=useRead(key,async signal=>{
@@ -54,8 +59,9 @@ export function ProjectContext({project,threads,current,onReading}:{
     if(row?.environment?.path && row.environment.path!==s.root)throw Error();
     return s;
   });
-  const reading=doc && doc.source===source;
-  useLayoutEffect(()=>{onReading?.(!!reading);},[reading,onReading]);
+  const reading = !!doc && doc.tab===tab;
+  const inProgress = !!doc || writing;
+  useLayoutEffect(()=>{onReading?.(inProgress);},[inProgress,onReading]);
   function back(saved:boolean){
     open(undefined);
     if(saved)refresh(a=>a+1);
@@ -65,11 +71,18 @@ export function ProjectContext({project,threads,current,onReading}:{
   }
   function inspect(target:DocumentTarget) {
     opener.current=document.activeElement as HTMLElement;
-    if(source)open({source,target});
+    if (doc) {
+      toast.message("Finish the open document in "+doc.tab+" first.");
+      return;
+    }
+    if (source && tab) open({source,target,tab});
   }
   return <>
-  {reading && <Reader source={doc.source} target={doc.target} close={back}/>}
-  <div className="sp-pr-context" hidden={!!reading} ref={scroll} tabIndex={-1}>
+  {doc && <div hidden={!reading}><Reader source={doc.source} target={doc.target} close={back} origin={doc.tab}/></div>}
+  {(writing || tab==="context") && <div hidden={tab!=="context" || reading}>
+    <ProjectNotes projectId={project.id} threads={threads} current={current} inChat={inChat} onWriting={keepNotes}/>
+  </div>}
+  <div className="sp-pr-context" hidden={reading || !tab} ref={scroll} tabIndex={-1}>
     <div className="sp-pr-source">
       <Icon name="GitBranch"/>
       <div>
@@ -77,49 +90,39 @@ export function ProjectContext({project,threads,current,onReading}:{
         <small title={source?.root}>{source?(source.environmentId?"Chat workspace":"Project source"):
           (project.isPersonal?"Choose a chat with a workspace.":"Main folder only")}</small>
       </div>
-      {!!sources.size && <select value={choice} aria-label="Project checkout" onChange={e=>select(e.target.value)}>
+      {!!sources.size && <select disabled={!!doc} value={choice} aria-label="Project checkout" onChange={e=>select(e.target.value)}>
         <option value="" disabled={project.isPersonal}>{project.isPersonal?"Choose a chat":"Project source"}</option>
         {choice && !row && <option value={choice} disabled>Checkout unavailable</option>}
         {[...sources].map(([id,t])=><option key={id} value={id}>
           {[t.displayTitle,t.environment?.branchName || t.environment?.name || basename(t.environment?.path??"")].filter(Boolean).join(" · ")}
         </option>)}
       </select>}
-      <button type="button" className="sp-pr-icon" aria-label="Refresh project context" onClick={()=>refresh(a=>a+1)}>
+      <button type="button" className="sp-pr-icon" disabled={!!doc} aria-label="Refresh project context" onClick={()=>refresh(a=>a+1)}>
         <Icon name="ArrowReloadHorizontal"/>
       </button>
     </div>
     {source===undefined?<p role="status">Checking the workspace…</p>:source===null?
       <p role="alert">{project.isPersonal && !choice?"Personal has no shared project folder. Open a chat with a checkout to see its files.":
         "This checkout is unavailable. Check the machine or choose another workspace."}</p>:
-    <div key={key} className="sp-pr-panels">
-      <aside>
-        <section className="sp-pr-block">
-          <h3>Project guides</h3>
-          <div className="sp-pr-docs">
-            {(["AGENTS.md","README.md"] as const).map(file=>
-              <button key={file} type="button" data-doc={file} onClick={()=>inspect({file})}>
-                <Icon name={file==="AGENTS.md"?"Sparkles":"FileText"}/>
-                <span><strong>{file}</strong><small>{file==="AGENTS.md"?"Instructions for agents":"How this project works"}</small></span>
-                <Icon name="ChevronRight"/>
-              </button>)}
-          </div>
-        </section>
-        <Skills source={source} open={inspect}/>
-      </aside>
-      <Folder source={source} open={inspect}/>
+    <div key={key} className="sp-pr-panels sp-pr-single">
+      {tab==="context" && <section className="sp-pr-block">
+        <h3>Project guides</h3>
+        <div className="sp-pr-docs sp-guide-pair">
+          {(["AGENTS.md","README.md"] as const).map(file=>
+            <button key={file} type="button" data-doc={file} onClick={()=>inspect({file})}>
+              <Icon name={file==="AGENTS.md"?"Sparkles":"FileText"}/>
+              <span><strong>{file}</strong><small>{file==="AGENTS.md"?"Instructions for agents":"How this project works"}</small></span>
+              <Icon name="ChevronRight"/>
+            </button>)}
+        </div>
+      </section>}
+      {tab==="skills" && <section className="sp-pr-block">
+        <h3>Project skills</h3>
+        <SkillList source={source} open={inspect}/>
+      </section>}
+      {tab==="files" && <Folder source={source} open={inspect}/>}
     </div>}
   </div></>;
-}
-
-function Skills({source,open}:{source:Checkout;open:Open}){
-  const [browse,start]=useState(false);
-  return <section className="sp-pr-block">
-    <div className="sp-pr-title"><h3>Project skills</h3>
-      <button type="button" className="sp-pr-link" aria-expanded={browse} onClick={()=>start(!browse)}>
-        {browse?"Hide skills":"Show skills"}<Icon name={browse?"ChevronUp":"ChevronDown"}/>
-      </button></div>
-    {browse?<SkillList source={source} open={open}/>:<p>Skills in this checkout, grouped by where BB found them.</p>}
-  </section>;
 }
 
 function SkillList({source,open}:{source:Checkout;open:Open}){
@@ -193,7 +196,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   </section>;
 }
 
-function Reader({source,target,close}:{source:Checkout;target:DocumentTarget;close:(changed:boolean)=>void}){
+function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;target:DocumentTarget;close:(changed:boolean)=>void}){
   const sdk=useSdk();
   const result=useRead("document",signal=>readProjectDoc(sdk,source,target,signal));
   const [saved,update]=useState<ProjectDoc>();
@@ -208,11 +211,12 @@ function Reader({source,target,close}:{source:Checkout;target:DocumentTarget;clo
   const changed=content!==undefined && content!==doc?.text;
   useLayoutEffect(()=>{heading.current?.focus();},[]);
   async function save(){
-    if(!doc || !changed || lock.current)return;
+    if(!changed || lock.current || !content?.trim() || failed || (!doc && !("file" in target)))return;
     lock.current=true;
     wait(true);
     try {
-      update(await saveProjectDoc(sdk,source,target,doc,content));
+      if(doc)update(await saveProjectDoc(sdk,source,target,doc,content));
+      else if("file" in target)update(await createProjectGuide(sdk,source,target.file,content));
       change(undefined);
       heading.current?.focus();
     } catch {fail(true);}
@@ -221,23 +225,27 @@ function Reader({source,target,close}:{source:Checkout;target:DocumentTarget;clo
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block">
       <div className="sp-pr-title">
-        <button type="button" className="sp-pr-link" disabled={busy || changed} onClick={()=>close(!!saved)}><Icon name="ArrowLeft"/>Context</button>
+        <button type="button" className="sp-pr-link" disabled={busy || changed} onClick={()=>close(!!saved)}><Icon name="ArrowLeft"/>{{context:"Context",skills:"Skills",files:"Files"}[origin]}</button>
         {doc?.editable && edit===undefined && <button type="button" className="sp-pr-link" onClick={()=>change(doc.text)}>Edit</button>}
       </div>
       <h3 ref={heading} tabIndex={-1}>{path}</h3>
       <small title={source.root}>{label(source)}</small>
-      {doc===undefined?<p role="status">Opening document…</p>:doc===null?
-        <p role="alert">Couldn’t open this document. Check that it exists here, is UTF-8 text and fits within 128 KiB.</p>:
-        edit===undefined?<>{saved && <p role="status">Saved to this checkout.</p>}
+      {doc===undefined?<p role="status">Opening document…</p>:doc===null && edit===undefined?
+        <><p role="alert">Couldn’t open this document. Check that it exists here, is UTF-8 text and fits within 128 KiB.</p>
+          {"file" in target && <button className="sp-pr-link" type="button" onClick={()=>change("")}>
+            <Icon name="Plus"/>Create {target.file} if missing
+          </button>}
+        </>:
+        edit===undefined && doc?<>{saved && <p role="status">Saved to this checkout.</p>}
           <pre>{doc.text || "Empty file"}</pre></>:
-        <><textarea autoFocus aria-label="Edit document" spellCheck={false} value={edit} disabled={busy} onChange={e=>change(e.target.value)}/>
-          <p>Saving changes this file for everyone using this checkout. Nothing is committed.</p>
+        <><textarea autoFocus aria-label="Edit document" spellCheck={false} value={edit??""} disabled={busy} onChange={e=>change(e.target.value)}/>
+          <p>{doc?"Saving changes this file for everyone using this checkout.":"Create only if no file exists in this checkout."} Nothing is committed.</p>
           {!editableText(content??"") && <p role="alert">Use a text file up to 128 KiB.</p>}
           {failed && <p role="alert">Couldn’t confirm the save. Copy your edits and reopen the file to check for changes.</p>}
           <div className="sp-pr-actions">
             <button type="button" disabled={busy} onClick={()=>{change(undefined);fail(false);}}>{changed?"Discard edits":"Cancel"}</button>
             <button type="button" className="sp-pr-primary" disabled={busy || failed || !changed || !content?.trim() || !editableText(content)}
-              onClick={()=>void save()}>{busy?"Saving…":"Save changes"}</button>
+              onClick={()=>void save()}>{busy?"Saving…":doc?"Save changes":"Create file"}</button>
           </div>
         </>}
     </section>

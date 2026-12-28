@@ -145,3 +145,19 @@ export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,do
   if(!digest.test(revision))throw Error();
   return {text:content,revision,editable:true};
 }
+
+// Null is BB's create-only precondition. A failed read (including a missing
+// file, a decode error or an offline machine) never authorizes replacement.
+export async function createProjectGuide(
+  sdk: Sdk, source: Checkout, file: "AGENTS.md" | "README.md", content: string,
+): Promise<ProjectDoc> {
+  if (!content.trim() || !editableText(content)) throw Error();
+  const path = pathOf(source, file);
+  await recheck(sdk, source);
+  const result = await sdk.files.write({
+    rootPath: source.root, path, hostId: source.hostId, content, contentEncoding: "utf8",
+    expectedSha256: null, createParents: false,
+  });
+  if (result.outcome !== "written" || !digest.test(result.sha256)) throw Error();
+  return { text: content, revision: result.sha256, editable: true };
+}

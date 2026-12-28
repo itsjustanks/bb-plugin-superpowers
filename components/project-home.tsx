@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
-  experimental_useSidebarThreads, UrlLink, useBbNavigate, useSettings, type PluginNavPanelProps,
+  experimental_useSidebarThreads, useBbNavigate, useSettings, type PluginNavPanelProps,
   type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 import { isDecision, reasonFor, type Reason } from "@/lib/chat-activity";
@@ -18,15 +18,21 @@ import { ProjectCheckIn } from "./project-check-in";
 import { useProjectLeads } from "@/hooks/use-project-leads";
 import { ProjectConnections } from "./project-connections";
 import { ProjectContext } from "./project-context";
+import { ProjectSettings } from "./project-settings";
+import { ProjectDirectory } from "./project-directory";
+import { ProjectMemory } from "./project-memory";
+import { ProjectProgress } from "./project-progress";
+import { ProjectDelegations } from "./project-delegations";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { ProjectChecklist, ProjectTasks } from "./project-tasks";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 
 export const projectTabs = [
-  ["overview","Overview"],["tasks","Tasks"],["context","Context"],["artifacts","Artifacts"],["storage","Storage"],["connections","MCPs"],
+  ["overview","Overview"],["chats","Chats"],["tasks","Tasks"],["context","Context"],
+  ["memory","Memory"],["skills","Skills"],["files","Files"],["artifacts","Artifacts"],["connections","MCPs"],
 ] as const;
-export type ProjectSection = typeof projectTabs[number][0];
+export type ProjectSection = typeof projectTabs[number][0] | "storage";
 type Tab=ProjectSection;
 type Side={threadId:string;select:(tab:Tab)=>void;close:()=>void};
 const filters = [
@@ -40,12 +46,28 @@ function route(subPath:string) {
   if(parts.length>2)return;
   try {
     const projectId=projectKey.parse(decodeURIComponent(parts[0]??""));
-    const tab=projectTabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
+    const tab:Tab|undefined=parts[1]==="storage"?"storage":projectTabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
     if (tab) return {projectId,tab};
   } catch { /* Unrecognised, stale or malformed deep link. */ }
 }
 
+// Native select brings the complete list above the keyboard on compact
+// devices. The horizontal strip stays available for direct taps and swipes.
+export function ProjectJump({selected,go}:{selected?:ProjectSection;go:(tab:ProjectSection)=>void}) {
+  return <label className="sp-pr-jump">
+    <Icon name="ChevronDown"/>
+    <select aria-label="Jump to project view" value={selected??""} onChange={e=>{
+      const found=projectTabs.find(([key])=>key===e.target.value);
+      if(found)go(found[0]);
+    }}>
+      {!selected && <option value="" disabled>Project views</option>}
+      {projectTabs.map(([key,label])=><option value={key} key={key}>{label}</option>)}
+    </select>
+  </label>;
+}
+
 export function ProjectHome({subPath}:PluginNavPanelProps) {
+  if (!subPath) return <ProjectDirectory/>;
   const target=route(subPath);
   return target ? <ProjectPage key={target.projectId} {...target}/> :
     <p role="alert" className="p-4">Open a project from the chat sidebar.</p>;
@@ -61,15 +83,28 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
   // Keep unfinished edits in this pane only. Ordinary tab visits should not
   // leave background inventories, checklists or connection queries running.
   const [editingGuide,keepGuide]=useState(false);
+  const [checkout,selectCheckout]=useState<string>();
+  const guides=tab==="context" || tab==="skills" || tab==="files" ? tab : null;
+  const selected=tab==="storage"?"chats":tab;
   const [writingTask,keepTask]=useState(false);
+  const newTask=useRef(false);
   useLayoutEffect(()=>{
+    if (tab==="tasks") newTask.current=false;
     const el=current.current;
     const strip=el?.parentElement;
     if (!el || !strip) return;
-    const edge=strip.querySelector<HTMLElement>(".sp-pr-back-chat")?.offsetWidth??0;
-    if (el.offsetLeft<strip.scrollLeft+edge) strip.scrollLeft=Math.max(0,el.offsetLeft-edge);
-    else if(el.offsetLeft+el.offsetWidth>strip.scrollLeft+strip.clientWidth)
-      strip.scrollLeft=el.offsetLeft+el.offsetWidth-strip.clientWidth;
+    function reveal() {
+      if (!strip || !el || !strip.clientWidth) return;
+      const padding=8;
+      if (el.offsetLeft < strip.scrollLeft+padding) strip.scrollLeft=Math.max(0,el.offsetLeft-padding);
+      else if(el.offsetLeft+el.offsetWidth > strip.scrollLeft+strip.clientWidth-padding)
+        strip.scrollLeft=el.offsetLeft+el.offsetWidth-strip.clientWidth+padding;
+    }
+    reveal();
+    if (typeof ResizeObserver==="undefined") return;
+    const observer=new ResizeObserver(reveal);
+    observer.observe(strip);
+    return ()=>observer.disconnect();
   },[tab,status,compact]);
   const project=projects.find(item=>item.id===projectId);
   const active=useMemo(()=>threads.filter(t=>t.projectId===projectId && !t.isHidden && !t.isArchived &&
@@ -88,51 +123,68 @@ export function ProjectPage({projectId,tab,side}:{projectId:string;tab:Tab;side?
     style={{"--pr-accent":swatch(accent)} as CSSProperties}>
     <div className="sp-pr-head">
       <header>
-        <span className="sp-pr-avatar"><Icon name="Folder"/></span>
+        <button type="button" className="sp-pr-avatar" aria-label="All projects" title="All projects"
+          onClick={()=>nav.toPluginPanel("project")}><Icon name="Folder"/></button>
         <div className="sp-pr-name"><span>Project</span><h2 title={name}>{name}</h2></div>
         <div className="sp-pr-actions">
           {side && <button type="button" className="sp-pr-gear" title="Open full project" aria-label="Open full project"
             onClick={()=>expand(tab)}><Icon name="ArrowUpRight"/></button>}
-          {project.settingsHref && <UrlLink href={project.settingsHref} title="Project settings"
-            className="sp-pr-gear"><Icon name="Settings"/><span className="sr-only">Project settings</span></UrlLink>}
+          <ProjectSettings href={project.settingsHref} name={name}/>
           <button type="button" className="sp-pr-primary" aria-label="New chat"
             onClick={()=>nav.toCompose({projectId,focusPrompt:true})}><Icon name="Plus"/><span>New chat</span></button>
         </div>
       </header>
-      <nav aria-label="Project views">
+      <div className="sp-pr-tabbar">
         {compact && (side || lead) && <button type="button" className="sp-pr-back-chat" onClick={()=>{
           if(side)side.close();
           else if(lead){beforeOpen(lead);nav.toThread(lead.id);}
         }}>Chat</button>}
-        {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={tab===key?"page":undefined}
-          ref={tab===key?current:undefined}
+        <nav aria-label="Project views">
+        {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={selected===key?"page":undefined}
+          ref={selected===key?current:undefined}
           onClick={()=>{if(key!==tab)go(key);}}>{label}</button>)}
-      </nav>
+        </nav>
+        <ProjectJump selected={selected} go={go}/>
+      </div>
     </div>
-    {(tab==="context" || editingGuide) && <div className="sp-pr-scroll" hidden={tab!=="context"}>
+    {tab==="memory" && <div className="sp-pr-scroll">
+      <div className="sp-pr-inner"><ProjectMemory key={projectId} projectId={projectId}/></div>
+    </div>}
+    {(guides || editingGuide) && <div className="sp-pr-scroll" hidden={!guides}>
       <div className="sp-pr-inner">
-        <ProjectContext project={project} threads={active} current={parent} onReading={keepGuide}/>
+        <ProjectContext project={project} threads={active} current={parent} onReading={keepGuide}
+          tab={guides} selected={checkout} select={selectCheckout} inChat={!!side}/>
       </div>
     </div>}
     {(tab==="tasks" || writingTask) && <div className="sp-pr-scroll" hidden={tab!=="tasks"}>
       <div className="sp-pr-inner">
-        <div className="sp-pr-panels"><ProjectTasks projectId={projectId} onWriting={keepTask}
-          workspace={{name,parents:active.filter(canLead),initial:parent?.id}}/>
-          {tab==="tasks" && <ProjectChecklist threads={active} initial={side?.threadId}/>}</div>
+        <div className="sp-pr-panels sp-pr-task-columns">
+          <div className="sp-pr-task-main">
+            <ProjectTasks projectId={projectId} onWriting={keepTask} startNew={newTask.current}
+              workspace={{name,parents:active.filter(canLead),initial:parent?.id}}/>
+            {tab==="tasks" && !writingTask && <ProjectDelegations projectId={projectId} threads={active}
+              parent={parent} close={side?.close}/>}
+          </div>
+          {tab==="tasks" && <ProjectChecklist threads={active} initial={side?.threadId}/>}
+        </div>
       </div>
     </div>}
+    {tab==="storage" && <div className="sp-pr-return">
+      <button type="button" className="sp-pr-link" onClick={()=>go("chats")}><Icon name="ArrowLeft"/>Back to chats</button>
+    </div>}
     {tab==="artifacts" || tab==="storage" ? <ProjectLibrary projectId={projectId} section={tab}/> :
-      (tab==="connections" || tab==="overview") &&
+      (tab==="connections" || tab==="overview" || tab==="chats") &&
       <div className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
-            <Overview project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
+            <Overview createTask={()=>{newTask.current=true;go("tasks");}} allChats={tab==="chats"} project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
         </div>
       </div>}
   </section>;
 }
 
-function Overview({project,threads,go,side,settings,directory}:{
+function Overview({project,threads,go,side,settings,directory,allChats,createTask}:{
+  createTask:()=>void; allChats:boolean;
   project:Project;threads:Thread[];go:(view:Tab)=>void;side?:Side;
   settings:ReturnType<typeof parseSettings>;directory:ReturnType<typeof useProjectLeads>;
 }) {
@@ -150,6 +202,7 @@ function Overview({project,threads,go,side,settings,directory}:{
   const fold=settings.groupProviderSwitches && settings.foldChildren;
   const lead=directory.error?undefined:directory.leads?.get(project.id);
   const [expanded,expand]=useState(()=>{
+    if (allChats) return new Set(threads.filter(canLead).map(t=>t.id));
     const count=side && threads.filter(t=>t.parentThreadId===side.threadId).length;
     return new Set(side && count && count<=4 ? [side.threadId] : []);
   });
@@ -184,6 +237,29 @@ function Overview({project,threads,go,side,settings,directory}:{
     ...(expanded.has(chat.thread.id)?childTree(chat).map(node=>({...node,count:0})):[]),
   ]) : (archive?past:threads).filter(t=>(archive || matches(t,selected))&&t.displayTitle.toLocaleLowerCase().includes(query))
     .map(thread=>({thread,depth:0,count:0}));
+  if (!allChats && !threads.length) return <div className="sp-pr-empty">
+    <header>
+      <h3>Start work in {project.isPersonal?"Personal":project.name}</h3>
+      <p>Open a chat when you’re ready. You can plan tasks and save context first.</p>
+      <div className="sp-pr-actions">
+        <button className="sp-pr-primary" type="button" onClick={()=>nav.toCompose({projectId:project.id,focusPrompt:true})}>
+          <Icon name="MessageSquare"/>Start a chat
+        </button>
+        <button type="button" onClick={createTask}><Icon name="Plus"/>New task</button>
+      </div>
+    </header>
+    <div className="sp-pr-panels">
+      <ProjectTasks projectId={project.id} more={()=>go("tasks")}/>
+      <section className="sp-pr-block">
+        <h3>Project setup</h3>
+        <div className="sp-pr-shortcuts">
+          <button type="button" onClick={()=>go("context")}><Icon name="FileText"/>Add context<Icon name="ChevronRight"/></button>
+          <button type="button" onClick={()=>go("memory")}><Icon name="BookOpen"/>Set working agreements<Icon name="ChevronRight"/></button>
+          <button type="button" onClick={()=>go("chats")}><Icon name="Archive"/>Chats and archive<Icon name="ChevronRight"/></button>
+        </div>
+      </section>
+    </div>
+  </div>;
   return <>
     <div className="sp-pr-summary" role="group" aria-label="Filter project chats">
       {filters.map(([key,label])=>{
@@ -194,10 +270,15 @@ function Overview({project,threads,go,side,settings,directory}:{
         </button>;
       })}
     </div>
-    <div className="sp-pr-panels">
+    {!allChats && threads.length>0 && <ProjectProgress projectId={project.id} threads={threads} leadId={lead?.thread.id}/>}
+    {allChats && <div className="sp-pr-title sp-pr-chat-actions">
+      <span>Parents and subthreads</span>
+      <button className="sp-pr-link" type="button" onClick={()=>go("storage")}><Icon name="FolderOpen"/>Storage by chat</button>
+    </div>}
+    <div className="sp-pr-panels" data-all-chats={allChats||undefined}>
       <section className="sp-pr-block sp-pr-chats" aria-label="Project chats">
         <div className="sp-pr-title">
-          <h3>{archive?"Archived":selected==="all"?"All chats":filters.find(([k])=>selected===k)?.[1]}</h3>
+          <h3>{archive?"Archived":selected==="all"?(allChats?"All chats":"Chats"):filters.find(([k])=>selected===k)?.[1]}</h3>
           <label><Icon name="Search"/><Input type="search" placeholder="Find a chat" aria-label="Find a project chat"
             value={term} onChange={e=>{search(e.target.value);more(36);}}/></label>
           <button type="button" aria-label={archive?"Back to active chats":"Show archived chats"}
@@ -214,7 +295,7 @@ function Overview({project,threads,go,side,settings,directory}:{
           !rows.length && <p>{archive && older?.hasNextPage ? "No matching chats on these archive pages." :
           query?"No matching chats.":archive?"No archived chats in this project.":selected==="needs"?"No decisions or errors waiting.":
           selected==="working"?"No chats running or queued.":selected==="pinned"?"No chats pinned in this project.":"Start a new chat in this project."}</p>}
-        <ul>{rows.slice(0,limit).map(({thread:t,depth,count})=>{
+        <ul>{rows.slice(0,grouped && !allChats?Math.min(limit,6):limit).map(({thread:t,depth,count})=>{
           const flag=archive?null:state.get(t.id);
           const parent=archive?null:byId.get(t.parentThreadId??t.lifecycleOwnerThreadId??"");
           const open=expanded.has(t.id);
@@ -247,7 +328,8 @@ function Overview({project,threads,go,side,settings,directory}:{
               }}>{count}<Icon name={open?"ChevronDown":"ChevronRight"}/></button>}
           </li>;
         })}</ul>
-        {rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>more(n=>n+36)}>
+        {grouped && !allChats && rows.length>6 ? <button type="button" className="sp-pr-link" onClick={()=>go("chats")}>View all chats <Icon name="ArrowRight"/></button> :
+        rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>more(n=>n+36)}>
           Show more chats · {rows.length-limit} left</button>}
         {!loading && !unavailable && rows.length<=limit && older?.hasNextPage &&
           <button type="button" className="sp-pr-link" disabled={older.isFetchingNextPage}
@@ -255,17 +337,18 @@ function Overview({project,threads,go,side,settings,directory}:{
             {older.isFetchingNextPage?"Loading…":older.isFetchNextPageError?"Retry older chats":"Load older archived chats"}
           </button>}
       </section>
-      <aside>
-        <ProjectTasks projectId={project.id} more={()=>go("tasks")}/>
+      {!allChats && <aside>
+        <ProjectTasks projectId={project.id} more={()=>go("tasks")} createTask={createTask}/>
         <section className="sp-pr-block">
           <h3>Project tools</h3>
           <div className="sp-pr-shortcuts">
-            {([["context","Folder","AGENTS.md, README, skills and files"],["artifacts","Layers","Pages and pinned work"],["storage","FolderOpen","Storage by chat"],
+            {([["chats","MessageSquare","Chats and storage"],["context","FileText","Project context and guides"],
+              ["memory","BookOpen","Memory and preferences"],["skills","Sparkles","Project skills"],["files","Folder","Files and folders"],["artifacts","Layers","Pages and pinned work"],
               ["connections","Plug02","MCP connections"]] as const).map(([key,icon,label])=>
               <button type="button" key={key} onClick={()=>go(key)}><Icon name={icon}/>{label}<Icon name="ChevronRight"/></button>)}
           </div>
         </section>
-      </aside>
+      </aside>}
     </div>
   </>;
 }

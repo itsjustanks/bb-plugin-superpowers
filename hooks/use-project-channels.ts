@@ -15,7 +15,7 @@ export function useProjectChannels(groups: ProjectGroup[], threadId: string | nu
     row.thread.id === threadId || row.children.some(child => child.id === threadId)))?.key : projectId;
   const reveal = current ?? (groups.length === 1 ? groups[0]?.key : undefined);
   const selected = JSON.stringify([threadId, projectId, reveal]);
-  useLayoutEffect(() => { dismiss(undefined); }, [selected]);
+  useLayoutEffect(() => { dismiss(undefined); }, [threadId,projectId]);
   const closed = new Set(groups.filter(group =>
     !open.has(group.key) && (group.key !== reveal || dismissed === selected)).map(group => group.key));
   function change(id: string, value: boolean) {
