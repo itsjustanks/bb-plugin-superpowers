@@ -43,6 +43,54 @@ function select(end:number){
 }
 const respond=(cmd:KnowledgeRequest)=>Response.json(cmd.action==="read"?detail:index);
 
+async function foldReview(){
+  vi.stubGlobal("innerWidth",390);
+  const {view}=mount(()=>Response.json(empty));
+  await screen.findByText(/0 \/ 16 files/);
+  choose(new TextEncoder().encode(text));
+  await screen.findByLabelText("Review file before upload");
+  vi.stubGlobal("innerWidth",951);
+  view.unmount();
+}
+
+it("restores an unsent review after folding only for the original chat and after the fresh list succeeds",async()=>{
+  await foldReview();
+  const other=mount(()=>Response.json(empty),{...props,current:{...current,id:"thr_other"}});
+  await screen.findByText(/0 \/ 16 files/);
+  expect(screen.queryByLabelText("Review file before upload")).toBeNull();
+  other.view.unmount();
+  let finish!:(value:Response)=>void;
+  const {calls,view}=mount(()=>new Promise(resolve=>{finish=resolve;}));
+  expect(screen.queryByLabelText("Review file before upload")).toBeNull();
+  await act(async()=>finish(Response.json(empty)));
+  const review=await screen.findByLabelText("Review file before upload") as HTMLTextAreaElement;
+  expect(review.value).toBe(text);
+  expect(calls).toEqual([{action:"list",projectId}]);
+  await click("Cancel");
+  vi.stubGlobal("innerWidth",390);
+  view.unmount();
+  mount(()=>Response.json(empty));
+  await screen.findByText(/0 \/ 16 files/);
+  expect(screen.queryByLabelText("Review file before upload")).toBeNull();
+});
+
+it.each(["denied","conflict","expired"])("drops a folded review when %s",async reason=>{
+  await foldReview();
+  if(reason==="expired")vi.spyOn(Date,"now").mockReturnValue(Date.now()+121_000);
+  try{
+    const {calls,view}=mount(()=>reason==="denied"?new Response(null,{status:403}):
+      Response.json(reason==="conflict"?index:empty));
+    if(reason==="expired")await screen.findByText(/0 \/ 16 files/);
+    else await screen.findByRole("alert");
+    expect(screen.queryByLabelText("Review file before upload")).toBeNull();
+    expect(calls).toEqual([{action:"list",projectId}]);
+    view.unmount();
+  }finally{vi.restoreAllMocks();}
+  mount(()=>Response.json(empty));
+  await screen.findByText(/0 \/ 16 files/);
+  expect(screen.queryByText("Upload file")).toBeNull();
+});
+
 it("keeps review local until explicit upload, supports cancellation, and requires confirmation to remove",async()=>{
   const {view,calls,onWriting}=mount(cmd=>Response.json(cmd.action==="upload"?index:empty));
   await screen.findByText(/0 \/ 16 files/);

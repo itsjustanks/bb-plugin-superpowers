@@ -64,10 +64,12 @@ function Context({project,threads,current:parent,onReading,onNavigate,tab,select
   const [adding,keepUpload]=useState(false);
   const [attempt,refresh]=useState(0);
   const sdk=useSdk();
-  const choice=selected??current?.environment?.id??"";
+  const [doc,open]=useState<{source:Checkout;target:DocumentTarget;tab:GuideTab}>();
+  // An open editor stays with its original checkout even if a new
+  // orchestrator takes over. Never substitute a new workspace for the old.
+  const choice=selected??(doc?doc.source.environmentId:current?.environment?.id)??"";
   const row=sources.get(choice);
   const key=JSON.stringify([project.id,project.isPersonal,choice,!!row,row?.host?.id,row?.environment?.path,row?.environment?.branchName,attempt]);
-  const [doc,open]=useState<{source:Checkout;target:DocumentTarget;tab:GuideTab}>();
   const scroll=useRef<HTMLDivElement>(null);
   const opener=useRef<HTMLElement|null>(null);
   const source=useRead(key,async signal=>{
@@ -154,10 +156,10 @@ function Resources({ready,open,onNavigate,busy}:Pick<GuideProps,"onNavigate"> & 
   return <section className="sp-pr-block sp-resources" aria-label="Project resources">
     <h3>Project resources</h3>
     <div className="sp-pr-docs sp-resource-list">
-      {(["AGENTS.md","README.md"] as const).map(file=>
+      {([[".bb/AGENTS.md","BB workspace instructions"],["AGENTS.md","Root instructions"],["README.md","Project overview"]] as const).map(([file,hint])=>
         <button key={file} type="button" data-doc={file} disabled={!ready || busy} onClick={()=>open({file})}>
-          <Icon name={file==="AGENTS.md"?"Sparkles":"FileText"}/>
-          <span><strong>{file}</strong><small>{file==="AGENTS.md"?"Root instructions":"Project overview"}</small></span>
+          <Icon name={file==="README.md"?"FileText":"BookOpen"}/>
+          <span><strong>{file}</strong><small>{hint}</small></span>
           <Icon name="ChevronRight"/>
         </button>)}
     </div>
@@ -251,7 +253,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   }
   async function view(path:string){
     request.current?.abort();
-    if(path==="README.md" || path==="AGENTS.md"){open({file:path});return;}
+    if(path==="README.md" || path==="AGENTS.md" || path===".bb/AGENTS.md"){open({file:path});return;}
     const {signal}=request.current=new AbortController();
     try {
       await requestGuide({action:"preview",source:s,path},signal);
@@ -304,7 +306,13 @@ function Reader({source,target,close,origin,active,current}:{
   const [busy,wait]=useState(false);
   const [failed,fail]=useState(false);
   const pending=useRef<AbortController>(undefined);
-  useLayoutEffect(()=>()=>pending.current?.abort(),[active,current]);
+  const dispatched=useRef(false);
+  useLayoutEffect(()=>()=>pending.current?.abort(),[current]);
+  useLayoutEffect(()=>{
+    // After dispatch the SDK cannot cancel the write. Retain its result
+    // across a tab switch instead of showing the old revision as a failure.
+    if(!active && !dispatched.current)pending.current?.abort();
+  },[active]);
   const heading=useRef<HTMLHeadingElement>(null);
   const path=projectSkillPath(source,target.skill);
   const doc=saved??result;
@@ -326,6 +334,7 @@ function Reader({source,target,close,origin,active,current}:{
           update:async args=>{
             await recheckCheckout(sdk,source,signal);
             signal.throwIfAborted();
+            dispatched.current=true;
             return sdk.skills.update(args);
           },
         },
@@ -333,9 +342,9 @@ function Reader({source,target,close,origin,active,current}:{
       signal.throwIfAborted();
       update(updated);
       change(undefined);
-      heading.current?.focus();
-    } catch {fail(true);}
-    finally {pending.current=undefined;wait(false);}
+      if(heading.current?.getClientRects().length)heading.current.focus({preventScroll:true});
+    } catch {if(dispatched.current || !signal.aborted)fail(true);}
+    finally {pending.current=undefined;dispatched.current=false;wait(false);}
   }
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block">

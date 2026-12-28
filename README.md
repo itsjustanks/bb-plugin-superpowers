@@ -4,7 +4,7 @@ Run several agents in [BB](https://getbb.app) and pick up where you left off. Se
 
 [**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Projects](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![Northstar opens in its main chat with project tools beside it.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
+[![Northstar opens in its project orchestrator with project tools beside it.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
 
 ## Where do I start?
 
@@ -83,19 +83,19 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 ## Open a project
 
-Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its main chat. Expand it to see the other chats and subthreads. Switch back to Threads to see the original titles. You can change views on one device without changing anyone else’s layout.
+Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. Expand it to see the other chats and subthreads. Switch back to Threads to see the original titles. You can change views on one device without changing anyone else’s layout.
 
-Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing a main chat. In any parent chat, **Project tools** opens beside your draft on desktop. Phones start in **Chat**. Swipe the tabs or use the view menu to jump straight to a section.
+Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Swipe the tabs or use the down arrow to open project tools. Narrow panels keep the project name and a single view picker visible. Open the full project with the diagonal arrow, then use **Chat** to go back.
 
 [![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
-**Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** beside the main chat to choose another parent. A confirmed provider **Replace** carries the role forward.
+**Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** or the chevron next to **Project orchestrator** to choose another parent. Each chat keeps its own title. A confirmed provider **Replace** carries the role forward.
 
 **Split the work.** Use **+** on a project to start an independent chat, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
 
 **Coordinate a team.** In a parent chat, choose **+ → Agent swarm**. Try “Check the payment retry flow, fix the duplicate order and verify the receipt.” Start with **Plan only**. To authorize delegation, choose **Plan and delegate**, set a limit including the reviewer and read the request before sending. The coordinator can use different providers for implementation and review. [How model choice and usage work](docs/guide.md#agent-swarm)
 
-**Keep the right context.** See which settings come from the server, project or chat. Drop a short reference into **Project knowledge**, edit a checkout’s guides visually and review the changes. Browse **Files** and **Skills** separately. In **Memory**, add Do’s and Don’ts one rule at a time and choose whether to share them.
+**Keep the right context.** Open **Context** for BB’s workspace instructions, the root guide and links to project resources. Expand **Context sources** to see what Superpowers offers to agents. **Skills** groups project skills by origin. In **Knowledge**, open a reference and select text to add to the current draft. In **Memory**, choose whether to share working agreements with agents in this project.
 
 **Organize an existing chat.** Choose **Move in sidebar** or **Chats → Bring a chat** to group it under another project. The original workspace, access and history stay together. To work in a different checkout, use **Continue in a project…** and review the handoff before sending.
 

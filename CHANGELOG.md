@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.0
+
+- Open the conversation first on phones and small touch tablets. In narrow project panels, switch views from one menu or expand the project and return to the original chat.
+- See **Project orchestrator** with the chat’s actual title. Choose another parent without renaming a conversation. The separate favourite child setting stays the same.
+- Browse existing references in **Knowledge**, inspect BB’s workspace instructions alongside the root guide in **Context**, and find project skills by origin. **Context sources** reports whether Superpowers offers shared agreements to agents.
+- Keep open edits attached to their checkout across orchestrator changes. Preserve unfinished forms when hiding the same BB tab and keep a confirmed skill save when switching sections.
+- Restore a pending file review for the same chat and checkout when folding or unfolding. The preview expires after two minutes and still needs your confirmation to upload.
+
 ## 0.30.0
 
 - Give independent work to BB subthreads with **Agent swarm**. Plan first or draft a delegation request that reserves a reviewer. The current chat stays in charge. Nothing starts when you open the panel.

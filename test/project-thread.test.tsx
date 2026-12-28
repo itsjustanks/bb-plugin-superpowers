@@ -26,7 +26,7 @@ it("opens the thread's own BB panel by default without navigating away or fetchi
   const request=vi.fn();
   vi.stubGlobal("fetch",request);
   const view=await header();
-  expect(await screen.findByText("Main chat")).toBeTruthy();
+  expect(await screen.findByText("Orchestrator")).toBeTruthy();
   expect(screen.getByText("1 needs you")).toBeTruthy();
   fireEvent.click(button("Open project tools"));
   expect(view.inspection.experimental_panelCalls).toMatchObject([{method:"openTab",options:{tab:{id:"project-tools",context:{kind:"thread"}}}}]);
@@ -35,7 +35,7 @@ it("opens the thread's own BB panel by default without navigating away or fetchi
 });
 it("keeps independent parent threads and provides a route back to their own lead",async()=>{
   const view=await header(parent,false);
-  fireEvent.click(await screen.findByRole("button",{name:"Go to main chat · Launch"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Go to Project orchestrator (Launch)"}));
   fireEvent.click(button("Open project tools"));
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:lead.id},{method:"toPluginPanel",path:"project",options:{subPath:"proj_a"}}]);
 });
@@ -57,18 +57,18 @@ it("uses only the tab's actual thread, with an explicit lead change and the orig
   const view=renderSlot(projectTab,{threadId:lead.id,environment:null,params:{projectId:"proj_b"}},{
     tabVisible:true,sidebarThreads:inventory,rpc:{project_leads_get:()=>({...preferences,picks:saved}),project_lead_set:set},
   });
-  expect(await screen.findByRole("button",{name:"Return to main chat · Launch"})).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
   expect(screen.queryByText("Foreign")).toBeNull();
   expect(screen.queryByText("Other")).toBeNull();
   expect(screen.getByText("Studio")).toBeTruthy();
-  const select=screen.getByLabelText("Choose main chat") as HTMLSelectElement;
+  const select=screen.getByLabelText("Choose project orchestrator") as HTMLSelectElement;
   expect([...select.options].map(e=>e.value)).toEqual(["",lead.id,parent.id]);
   fireEvent.change(select,{target:{value:parent.id}});
   await waitFor(()=>expect(set.mock.calls[0]?.[0]).toEqual({threadId:parent.id,projectId:"proj_a",revision:1}));
-  expect(await screen.findByRole("button",{name:"Open main chat · Production"})).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Open Project orchestrator (Production)"})).toBeTruthy();
   expect(view.inspection.navigateCalls).toEqual([]);
   expect(view.inspection.experimental_panelCalls).toEqual([]);
-  fireEvent.click(button("Open main chat · Production"));
+  fireEvent.click(button("Open Project orchestrator (Production)"));
   expect(view.inspection.experimental_panelCalls).toEqual([{method:"close"}]);
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:parent.id}]);
 });
@@ -99,10 +99,10 @@ it("keeps replaced sessions and their own children under the new lead without tr
   renderSlot(projectTab,{threadId:latest.id,environment:null,params:null},{
     tabVisible:true,sidebarThreads:{...inventory,threads:[old,latest,olderChild,groupedOnly]},rpc:{project_leads_get:()=>data},
   });
-  expect(await screen.findByRole("button",{name:"Return to main chat · Launch"})).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
   fireEvent.click(button("Chats"));
-  expect(screen.getByRole("button",{name:"Return to main chat · Launch"})).toBeTruthy();
-  const picker=screen.getByLabelText("Choose main chat") as HTMLSelectElement;
+  expect(screen.getByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
+  const picker=screen.getByLabelText("Choose project orchestrator") as HTMLSelectElement;
   expect([...picker.options].map(e=>e.value)).toEqual(["",latest.id,groupedOnly.id]);
   const collapse=button("Collapse Launch subthreads");
   fireEvent.click(collapse);
@@ -118,4 +118,18 @@ it.each(["Off","Folders","List headers"])("also offers project tools for other p
   const view=await header(parent,true,projects);
   fireEvent.click(await screen.findByRole("button",{name:"Open project tools"}));
   expect(view.inspection.experimental_panelCalls).toHaveLength(1);
+});
+
+it("offers the touch project picker on an unfolded device with a route to the orchestrator",async()=>{
+  vi.stubGlobal("matchMedia",(query:string)=>({
+    matches:query.includes("pointer: coarse") && query.includes("1100px"),
+    addEventListener:vi.fn(),removeEventListener:vi.fn(),
+  }));
+  const view=await header(parent);
+  const picker=await screen.findByLabelText<HTMLSelectElement>("Jump to project view");
+  await waitFor(()=>expect([...picker.options].some(o=>o.text==="Project orchestrator (Launch)")).toBe(true));
+  fireEvent.change(picker,{target:{value:"knowledge"}});
+  expect(view.inspection.experimental_panelCalls).toHaveLength(1);
+  fireEvent.change(picker,{target:{value:"orchestrator"}});
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:lead.id}]);
 });

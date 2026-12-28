@@ -44,9 +44,10 @@ export function registerProjectGuides(bb:BbPluginApi) {
         await recheckCheckout(bb.sdk,source,signal);
         const binding=bind(source,file,revision,after);
         if(binding!==bind(source,file,revision,before))return empty(409);
-        return send({file,revision,text:doc?.text??null,branch,binding,editable:!!binding});
+        const writable=file!==".bb/AGENTS.md" ? binding : null;
+        return send({file,revision,text:doc?.text??null,branch,binding:writable,editable:!!writable});
       }
-      if(!before || bind(source,file,input.revision,before)!==input.binding)return empty(409);
+      if(file===".bb/AGENTS.md" || !before || bind(source,file,input.revision,before)!==input.binding)return empty(409);
       // BB offers digest CAS, but no atomic checkout-and-write operation.
       // Once dispatched, a lost response or changed checkout is ambiguous.
       // Verify even after disconnect and never retry or roll back the write.

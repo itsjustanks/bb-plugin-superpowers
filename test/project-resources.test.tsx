@@ -190,3 +190,33 @@ it("keeps a mismatched host out of the skill catalog and excludes foreign or hid
   expect(screen.getAllByRole("option")).toHaveLength(2);
   expect(list).not.toHaveBeenCalled();
 });
+
+it("keeps an open skill with its original workspace when the automatic orchestrator changes",async()=>{
+  const {view,props,update}=mount({tab:"skills",inChat:false});
+  fireEvent.click(await screen.findByText("Checklist"));
+  fireEvent.click(await screen.findByRole("button",{name:"Edit"}));
+  fireEvent.change(screen.getByLabelText("Edit document"),{target:{value:"Updated"}});
+  view.rerender(<ProjectContext {...props} tab={null} current={other}/>);
+  view.rerender(<ProjectContext {...props} current={other}/>);
+  expect(screen.getByDisplayValue<HTMLTextAreaElement>("Updated").readOnly).toBe(false);
+  fireEvent.click(button("Save changes"));
+  await screen.findByText("Saved to this checkout.");
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({environmentId,content:"Updated",revision}));
+});
+
+it("retains completed skill writes across a hidden tab without sending twice",async()=>{
+  const {view,props,update}=mount({tab:"skills"});
+  const result=deferred<{revision:string;filePath:string}>();
+  update.mockReturnValueOnce(result.promise);
+  fireEvent.click(await screen.findByText("Checklist"));
+  fireEvent.click(await screen.findByRole("button",{name:"Edit"}));
+  fireEvent.change(screen.getByLabelText("Edit document"),{target:{value:"Updated"}});
+  fireEvent.click(button("Save changes"));
+  await waitFor(()=>expect(update).toHaveBeenCalledOnce());
+  view.rerender(<ProjectContext {...props} tab={null}/>);
+  await act(async()=>result.resolve({revision:"b".repeat(64),filePath:skill("Checklist").filePath}));
+  view.rerender(<ProjectContext {...props}/>);
+  expect(await screen.findByText("Saved to this checkout.")).toBeTruthy();
+  expect(screen.getByText("Updated")).toBeTruthy();
+  expect(update).toHaveBeenCalledOnce();
+});

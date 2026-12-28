@@ -94,10 +94,12 @@ function SourceDetails({ projectId, threadId, navigationDisabled }: Props) {
       <h4>Project</h4>
       <ul>
         <Source name="Checkout instructions" state="Unverified">
-          BB can include .bb/AGENTS.md when present. A provider may also read the root AGENTS.md shown in Project resources.
+          Open .bb/AGENTS.md in Project resources to see BB’s workspace instructions. A provider may also read the root AGENTS.md.
         </Source>
-        <Source name="Working agreements and folder briefs" state="Opt-in">
-          Superpowers offers only approved agreements and briefs to eligible chats. Sharing status is unknown here.
+        <Source name="Working agreements" state={data?.offersAgreements==null ? "Unknown" :
+          data.offersAgreements ? "Offered to agents" : "Not offered"}>
+          In Memory, choose which agreements to share with new sessions in this project, including pinned bots.
+          Folder briefs have their own sharing setting.
         </Source>
         <Source name="Skills and project references" state="On demand">
           Skill access depends on the checkout and provider. In Knowledge, choose which text to share with a chat.

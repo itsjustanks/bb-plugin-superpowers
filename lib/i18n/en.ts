@@ -76,7 +76,7 @@ export const en = {
   "view.default": "Use shared layout",
   "view.headers": "List headers",
   "view.folders": "Project folders",
-  "view.channelHint": "Open the main chat from the project name. Expand to see other chats and subthreads.",
+  "view.channelHint": "Select the project name to open its orchestrator. Expand to see other chats and subthreads.",
   "view.threadHint": "Show threads together, with pins first and children under their parents.",
   "view.folderHint": "Browse a folder per project using the shared layout.",
   "view.headerHint": "Group threads under simple project headings using the shared layout.",

@@ -80,7 +80,7 @@ async function inspectChat(sdk: Sdk, input: Extract<SourceRequest, { action: "ch
   return result;
 }
 
-export function registerProjectSources(bb: BbPluginApi) {
+export function registerProjectSources(bb: BbPluginApi, offersAgreements?: (projectId: string) => boolean) {
   if (!bb.http?.route || !bb.http.experimental_caller) return;
   const { sdk } = bb;
   bb.http.route("POST", PROJECT_SOURCES, async c => {
@@ -108,6 +108,7 @@ export function registerProjectSources(bb: BbPluginApi) {
           projectId, threadId,
           chat: chat ? (chat.parentThreadId || chat.sourceThreadId || chat.originKind === "fork" ? "child-or-fork" : "top-level") : null,
           ...await contextPlugins(sdk, signal),
+          offersAgreements: offersAgreements?.(projectId),
         });
       if (chat) {
         const current = await visibleChat(sdk, projectId, chat.id, signal);

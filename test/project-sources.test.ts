@@ -13,7 +13,7 @@ afterEach(async () => {
   for (const dispose of disposers.splice(0)) await dispose();
 });
 
-function setup(kind = "standard") {
+function setup(kind = "standard", offers?: (id:string)=>boolean) {
   const privateMarker = "synthetic-private-marker";
   const project = vi.fn(async () => ({ id: projectId, kind }));
   const chat = vi.fn(async () => makeThreadResponse({ id: threadId, projectId }));
@@ -41,7 +41,7 @@ function setup(kind = "standard") {
       plugins: { list: inventory, getSettings: settings, callRpc: gateway } } as never,
   });
   disposers.push(harness.lifecycle.dispose);
-  registerProjectSources(bb);
+  registerProjectSources(bb, offers);
   const post = (body: unknown, owner = true) => harness.behavior.fetchHttp("POST", PROJECT_SOURCES, {
     experimental_caller: owner ? { kind: "owner", serverHostId: null } : { kind: "other" },
     headers: { "Content-Type": "application/json" },
@@ -111,4 +111,15 @@ it("marks omitted foreign access as partial without revealing its definition",as
   snapshot.connections=snapshot.connections.filter(c=>c.connection==="foreign");
   const body=await (await post(inspect)).json();
   expect(body).toMatchObject({available:true,partial:true,rows:[]});
+});
+
+it.each([true, false])("reports only the live agreement flag for the verified scope (%s)", async value => {
+  const lookup=vi.fn(()=>value);
+  const {post}=setup("standard",lookup);
+  await post(context,false);
+  await post({...context,projectId:"proj_other"});
+  await post(inspect);
+  expect(lookup).not.toHaveBeenCalled();
+  expect(await (await post(context)).json()).toMatchObject({offersAgreements:value});
+  expect(lookup.mock.calls).toEqual([[projectId]]);
 });

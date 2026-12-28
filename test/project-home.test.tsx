@@ -91,7 +91,7 @@ it("shows the Projects destination and refuses invalid project routes",async()=>
   }
   expect(calls).not.toHaveBeenCalled();
 });
-it("uses Overview for the main chat, live activity and open work without duplicating the chat browser",async()=>{
+it("uses Overview for the orchestrator, live activity and open work without duplicating the chat browser",async()=>{
   const calls=respond(({action})=>Response.json(action==="status"?{projectId,entries:[],revision:0}:tasks));
   const view=open();
   expect(await screen.findByText("Confirm dates")).toBeTruthy();
@@ -100,7 +100,7 @@ it("uses Overview for the main chat, live activity and open work without duplica
   expect(screen.queryByText("Design review")).toBeNull();
   expect(screen.getAllByText("Review")).toHaveLength(1);
   expect(button("New subthread").getAttribute("title")).toContain("Rollout");
-  fireEvent.click(button("Open main chat · Rollout"));
+  fireEvent.click(button("Open Project orchestrator (Rollout)"));
   fireEvent.click(button("All chats · 3"));
   fireEvent.click(button("All tasks"));
   expect(view.inspection.navigateCalls).toMatchObject([
@@ -221,7 +221,7 @@ it("loads the archive on demand and never crosses project or lifecycle boundarie
       status:"ready",hasNextPage:true,isFetchNextPageError:false,isFetchingNextPage:false,fetchNextPage,
     }},
   });
-  expect(await screen.findByRole("button",{name:"Open main chat · Rollout"})).toBeTruthy();
+  expect(await screen.findByRole("button",{name:"Open Project orchestrator (Rollout)"})).toBeTruthy();
   expect(screen.queryByText("Previous")).toBeNull();
   fireEvent.click(button("Show archived chats"));
   expect(screen.queryByText("Rollout")).toBeNull();
@@ -256,4 +256,32 @@ it.each([["tasks","Chat checklist"],["connections","Chat connections"]])("distin
   expect(opts.some(o=>o.textContent?.includes("thr_a"))).toBe(true);
   expect(opts.some(o=>o.textContent?.includes("thr_b"))).toBe(true);
   expect(opts.some(o=>o.textContent?.includes("thr_other"))).toBe(false);
+});
+
+it("opens a project’s reference library directly without scanning the checkout",async()=>{
+  const calls=respond(()=>Response.json({projectId,files:[]}));
+  open("proj_a/knowledge");
+  await screen.findByRole("button",{name:"Drop a file or browse"});
+  expect(screen.getByLabelText<HTMLSelectElement>("Jump to project view").value).toBe("knowledge");
+  expect(calls.mock.calls.map(([,req])=>JSON.parse(String(req.body)))).toEqual([{action:"list",projectId}]);
+});
+
+it("returns from the expanded project to the exact source chat, excluding invisible or foreign IDs",async()=>{
+  respond();
+  const props={subPath:projectId,experimental_search:"?from=thr_second"};
+  const view=renderSlot({component:ProjectHome},props,{
+    sidebarThreads:{status:"ready",threads,projects,sections:[]},
+    rpc:{project_leads_get:()=>({revision:0,picks:[],replacements:[]})},
+  });
+  await screen.findByRole("button",{name:"Open Project orchestrator (Rollout)"});
+  fireEvent.click(button("Tasks"));
+  fireEvent.click(button("Chat"));
+  expect(view.inspection.navigateCalls).toMatchObject([
+    {method:"toPluginPanel",options:{subPath:"proj_a/tasks",experimental_search:"from=thr_second"}},
+    {method:"toThread",threadId:"thr_second"},
+  ]);
+  for(const id of ["thr_foreign","thr_other","thr_hidden","thr_old","thr_leaf"]){
+    view.rerender(<ProjectHome {...props} experimental_search={"?from="+id}/>);
+    expect(screen.queryByRole("button",{name:"Chat"})).toBeNull();
+  }
 });

@@ -8,13 +8,14 @@ const source = z.strictObject({
   projectId: projectKey, environmentId: id.nullable(), root: z.string().min(1).max(4096),
   hostId: id, branch: z.string().max(1024).nullable(),
 });
-const file = z.enum(["AGENTS.md", "README.md"]);
+const editable = z.enum(["AGENTS.md", "README.md"]);
+const file = editable.or(z.literal(".bb/AGENTS.md"));
 export type GuideFile = z.infer<typeof file>;
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const path = z.string().refine(safeProjectPath);
 export const guideRequest = z.discriminatedUnion("action", [
   z.strictObject({action:z.literal("open"), source, file}),
-  z.strictObject({action:z.literal("save"), source, file, revision:revision.nullable(), binding:revision,
+  z.strictObject({action:z.literal("save"), source, file:editable, revision:revision.nullable(), binding:revision,
     text:z.string().refine(editableText).refine(value=>!!value.trim())}),
   z.strictObject({action:z.literal("list"), source, folder:z.union([z.literal(""),path]), query:z.string().max(160)}),
   z.strictObject({action:z.literal("preview"), source, path}),

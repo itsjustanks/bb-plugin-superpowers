@@ -9,7 +9,7 @@ export type Checkout = {
   projectId:string; environmentId:string|null; hostId:string; root:string; branch:string|null;
 };
 export type ProjectSkill = Awaited<ReturnType<Sdk["skills"]["list"]>>["skills"][number];
-export type DocumentTarget = {file:"AGENTS.md"|"README.md"} | {skill:ProjectSkill};
+export type DocumentTarget = {file:"AGENTS.md"|"README.md"|".bb/AGENTS.md"} | {skill:ProjectSkill};
 export type ProjectDoc = {text:string;revision:string;editable:boolean};
 export const maxContent = 128 * 1024;
 const digest = /^[a-f0-9]{64}$/;
@@ -96,6 +96,13 @@ export async function projectSkills(sdk:Sdk,source:Checkout,signal?:AbortSignal)
   return skills.filter(item=>projectSkillPath(source,item)).sort((a,b)=>a.name.localeCompare(b.name));
 }
 
+function readPath(s:Checkout,name:string){
+  if(name!==".bb/AGENTS.md")return pathOf(s,name);
+  const separator=s.root.includes("\\")?"\\":"/";
+  return s.root.replace(/[/\\]+$/,"")+separator+".bb"+separator+"AGENTS.md";
+}
+
+// Writes remain limited to root guides. BB workspace instructions are view only.
 function pathOf(s:Checkout,name:string){
   if(name!=="AGENTS.md" && name!=="README.md")throw Error();
   return s.root.replace(/[/\\]+$/,"")+(s.root.includes("\\")?"\\":"/")+name;
@@ -119,7 +126,8 @@ export async function readProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,si
     const doc=await sdk.skills.getContent({...location(s),skillId:item.id,path:"SKILL.md",signal});
     text=doc.content;revision=doc.revision;editable=item.manageable;
   }else{
-    const path=pathOf(s,target.file);
+    editable=target.file!==".bb/AGENTS.md";
+    const path=readPath(s,target.file);
     const doc=await sdk.files.read({rootPath:s.root,path,hostId:s.hostId,signal});
     if(doc.contentEncoding!=="utf8" || doc.path!==path ||
       (doc.sizeBytes!==undefined && new TextEncoder().encode(doc.content).length!==doc.sizeBytes))throw Error();

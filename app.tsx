@@ -11,6 +11,7 @@ import "./experience.css";
 import "./components/project-home.css";
 import "./components/project-work.css";
 import "./components/project-space.css";
+import "./components/project-duo.css";
 import "./chat-tasks.css";
 import "./thread-context.css";
 import "./child-work.css";

@@ -97,7 +97,7 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
   },[changed]);
 
   async function save(){
-    if(!doc?.binding || !active || !current || !valid || !changed || error || step!=="review" || write.current)return;
+    if(file===".bb/AGENTS.md" || !doc?.binding || !active || !current || !valid || !changed || error || step!=="review" || write.current)return;
     const controller=write.current=new AbortController();
     wait(true);
     try{
@@ -115,7 +115,8 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
       wait(false);
     }
   }
-  const unverified=doc?.binding===null;
+  const workspace=file===".bb/AGENTS.md";
+  const unverified=doc?.binding===null || (workspace && !!doc);
   const blocked=!current || !!error || unverified;
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block sp-guide-panel" aria-label={file}>
@@ -130,7 +131,10 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
       </div>
       {error?<p role="alert">{error}</p>:!current?
         <p role="alert">The checkout changed. Copy any edits before closing.</p>:unverified?
-        <p role="status">Read only. BB couldn’t verify this checkout. Choose a ready workspace to edit.</p>:
+        <p role="status">{workspace ? doc?.text==null ?
+          "No readable .bb/AGENTS.md in this checkout. It may be missing or unavailable." :
+          "Read only. BB can include this file when starting a workspace session." :
+          "Read only. BB couldn’t verify this checkout. Choose a ready workspace to edit."}</p>:
         notice && <small role="status">{notice}</small>}
       {step==="discard"?<>
         <p>Discard unsaved changes to {file}?</p>

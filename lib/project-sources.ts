@@ -19,6 +19,8 @@ export const sourceSummary = scope.extend({
   guide: pluginStatus,
   customInstructions: pluginStatus,
   memory: pluginStatus,
+  // Snapshot of the active instruction cache, never a memory or prompt body.
+  offersAgreements: z.boolean().optional(),
 });
 export const chatMcp = scope.extend({
   threadId: id,

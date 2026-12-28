@@ -47,10 +47,10 @@
 }
 @container sp-project (min-width:25rem) {
   .sp-resource-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .sp-resource-tabs button:last-child { grid-column:1/-1; }
+  .sp-resource-list button:last-child { grid-column:1/-1; }
 }
 @container sp-project (min-width:40rem) {
-  .sp-resource-tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
-  .sp-resource-tabs button:last-child { grid-column:auto; }
+  .sp-resource-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .sp-resource-list button:last-child { grid-column:auto; }
   .sp-skill-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }

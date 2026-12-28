@@ -209,3 +209,18 @@ it("rejects a branch switch during open, a changed tip before saving and lost po
   expect((await post(fresh)).status).toBe(502);
   expect(write).toHaveBeenCalledTimes(1);
 });
+
+it("shows BB workspace instructions only on an owner read and never issues a write binding",async()=>{
+  const {post,read,write}=setup();
+  const file=".bb/AGENTS.md",path=source.root+"/"+file;
+  expect((await post({action:"open",source,file},false)).status).toBe(403);
+  expect(read).not.toHaveBeenCalled();
+  read.mockResolvedValueOnce({path,content:"Old",contentEncoding:"utf8",sizeBytes:3,sha256:revision});
+  const response=await post({action:"open",source,file});
+  expect(await response.json()).toMatchObject({file,revision,text:"Old",binding:null,editable:false});
+  expect(read).toHaveBeenCalledWith(expect.objectContaining({rootPath:source.root,path,hostId:source.hostId}));
+  expect((await post({...save,file})).status).toBe(400);
+  expect((await post({...save,file,revision:null})).status).toBe(400);
+  expect((await post({action:"open",source,file:".bb/../AGENTS.md"})).status).toBe(400);
+  expect(write).not.toHaveBeenCalled();
+});

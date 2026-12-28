@@ -64,12 +64,12 @@ export default function plugin(bb: BbPluginApi) {
   registerArtifactStorage(bb);
   registerProjectHome(bb);
   registerProjectInfo(bb);
-  registerProjectSources(bb);
   registerProjectGuides(bb);
   registerProjectRename(bb);
   registerProjectKnowledge(bb);
   registerProjectProgress(bb);
   const memory = registerProjectMemory(bb);
+  registerProjectSources(bb, id => !!memory.instructions(id));
   registerProjectWork(bb);
   const settings = bb.settings.define(SETTINGS);
 

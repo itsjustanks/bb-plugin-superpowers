@@ -53,3 +53,13 @@
   .sp-knowledge .sp-note-open svg { display:none; }
   .sp-knowledge .sp-pr-actions button { padding-inline:.5rem; }
 }
+/* The dedicated tab already has an inset. Give filenames the full row in
+   a split pane while keeping the remove button a separate touch target. */
+@container sp-project (max-width:18rem) {
+  .sp-pr-library .sp-knowledge .sp-pr-block { border:0; padding:0; gap:.625rem; }
+  .sp-pr-library .sp-knowledge [data-library-list] {
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+  }
+  .sp-pr-library .sp-knowledge .sp-note-open { padding-inline:0; }
+  .sp-pr-library .sp-knowledge .sp-note-open strong { text-wrap:pretty; }
+}

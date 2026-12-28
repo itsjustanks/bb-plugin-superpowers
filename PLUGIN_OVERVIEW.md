@@ -10,13 +10,14 @@ Your checkout test is running and another agent needs a decision. Open **Needs y
 
 ## Keep work organised
 
-Switch between **Threads** and **Projects** in **View options**. The project row opens its main chat. Expand it to see the other chats and their children.
+Switch between **Threads** and **Projects** in **View options**. The project row opens its orchestrator. Choose another parent in **Overview**. Expand it to see the other chats and their children.
 
-Choose **Projects** from BB’s menu or **Project tools** in a parent chat. On a phone, swipe from **Chat** to the other tabs.
+Choose **Projects** from BB’s menu or **Project tools** in a parent chat. Phones and small touch tablets start in the chat. Swipe the tabs or use the view picker.
 
 - Post a status update in **Overview**. See past work and storage in **Chats**.
 - Use **Move in sidebar** to group an existing conversation under another project. To use a different checkout, choose **Continue in a project…** and review the handoff.
-- In **Context**, rename a project, describe a chat, drop a reference file or edit a guide visually. Review changes before saving. Open **Skills** or **Files** for that workspace.
+- In **Context**, see BB’s workspace instructions and edit the root guide. Check **Context sources** to see what is shared. Open **Skills** or **Files** for that workspace.
+- Open **Knowledge** to browse private files. Choose an excerpt to add to a chat draft.
 - Add Do’s and Don’ts in **Memory**. Sharing with agents is optional. Check **MCPs** to see which defaults, project settings and chat overrides apply.
 
 ## Give each agent a clear job

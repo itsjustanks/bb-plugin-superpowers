@@ -40,12 +40,29 @@ export function ProjectKnowledge({projectId,current,inChat,onWriting}:Props){
   if(inChat && (!chat || chat.isArchived || chat.isHidden || chat.archivedAt!=null || chat.projectId!==projectId))return null;
   const env=chat?.environment;
   const scope=JSON.stringify([projectId,chat?.id,chat?.host?.id,env?.id,env?.path,env?.branchName]);
-  return <Library key={scope} projectId={projectId} current={chat} onWriting={onWriting}/>;
+  return <Library key={scope} scope={chat?scope:undefined} projectId={projectId} current={chat} onWriting={onWriting}/>;
+}
+
+// BB replaces the entire tab when switching between the drawer and the
+// desktop pane. Carry just one local review across that boundary in memory.
+type Upload=Extract<View,{kind:"upload"}>;
+let folded:{scope:string;review:Upload;until:number;timer:number}|undefined;
+function carryReview(scope:string,review:Upload){
+  window.clearTimeout(folded?.timer);
+  folded={scope,review,until:Date.now()+120_000,
+    timer:window.setTimeout(()=>{folded=undefined;},120_000)};
+}
+function takeReview(scope:string){
+  if(folded?.scope!==scope)return;
+  const saved=folded;
+  window.clearTimeout(saved.timer);
+  folded=undefined;
+  if(saved.until>Date.now())return saved.review;
 }
 
 // Preview uses the same filename, text and quota checks as the store. Only
 // the confirmed upload sends content. The store rechecks collisions atomically.
-function checkFile(file:File,files:ReferenceFile[]){
+function checkFile<T extends Pick<File,"name"|"size">>(file:T,files:ReferenceFile[]){
   const name=knowledgeName.safeParse(file.name);
   if(!name.success)return "Choose a supported file with a simple name. Keep credentials and environment files out.";
   if(!file.size || file.size>FILE_BYTES)return "Choose a nonempty file up to 64 KiB.";
@@ -108,7 +125,7 @@ const progress={
   upload:"Uploading file…",remove:"Removing file…",
 };
 
-function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
+function Library({projectId,current,onWriting,scope}:Omit<Props,"inChat">&{scope?:string}){
   const [files,setFiles]=useState<ReferenceFile[]>();
   const [view,show]=useState<View>();
   const [operation,wait]=useState<keyof typeof progress>();
@@ -116,10 +133,19 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
   const [error,warn]=useState("");
   const [notice,report]=useState("");
   const pending=useRef<AbortController|null>(null);
+  const review=useRef<{drawer:boolean;value:Upload}|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
   const writing=operation==="check" || view?.kind==="upload" || view?.kind==="remove";
   useLayoutEffect(()=>{onWriting?.(writing);},[writing,onWriting]);
   useLayoutEffect(()=>()=>onWriting?.(false),[onWriting]);
+  useLayoutEffect(()=>{
+    review.current=scope && view?.kind==="upload" && !busy && !error
+      ?{drawer:window.innerWidth<=767,value:view}:null;
+  },[scope,view,busy,error]);
+  useLayoutEffect(()=>()=>{
+    const local=review.current;
+    if(scope && local && !pending.current && local.drawer!==(window.innerWidth<=767))carryReview(scope,local.value);
+  },[scope]);
   useLayoutEffect(()=>{
     void run({action:"list",projectId});
     return ()=>{pending.current?.abort();pending.current=null;};
@@ -171,7 +197,15 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
         if(cmd.action==="upload" && (view?.kind!=="upload" || !result.files.some(f=>
           f.name===view.name && f.bytes===view.bytes && (!view.digest || f.digest===view.digest))))throw Error();
         setFiles(result.files);
-        if(cmd.action!=="list"){
+        if(cmd.action==="list"){
+          const saved=scope && takeReview(scope);
+          if(saved){
+            const checked=checkFile({name:saved.name,size:saved.bytes},result.files);
+            if(typeof checked==="string")warn(checked);
+            else if(saved.digest && result.files.some(f=>f.digest===saved.digest))warn("This content is already in project knowledge.");
+            else {show(saved);report("Review restored. Nothing has been uploaded.");}
+          }
+        }else{
           change();
           report(cmd.action==="upload"?cmd.name+" uploaded.":"File removed.");
         }
@@ -182,6 +216,7 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
       }
     }catch(e){
       if(ctl.signal.aborted)return;
+      if(scope && "action" in cmd && cmd.action==="list")takeReview(scope);
       const code=e instanceof Error?e.message:"";
       if(!("file" in cmd) && (code==="403" || code==="404")){
         setFiles(undefined);change();
@@ -209,7 +244,7 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
           e.preventDefault();e.stopPropagation();dismiss();
         }
       }}>
-      <div className="sp-pr-title">
+      <div className="sp-pr-title" data-library-list={!view || undefined}>
         <h3 tabIndex={-1} ref={heading}>Project knowledge</h3>
         <div className="sp-pr-actions">
           {!view?<button type="button" aria-label="Refresh knowledge files" disabled={busy}
@@ -217,10 +252,8 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
             :view.kind==="read" && <button type="button" onClick={()=>change()}><Icon name="ArrowLeft"/>All files</button>}
         </div>
       </div>
-      {!view && files && !full && <DropZone disabled={busy} select={select}/>}
       {!view && feedback}
       {!view && files && <>
-        <p>Files stay in Superpowers, separate from your repository. Chats only receive text you choose to share.</p>
         <small>{files.length} / {FILE_COUNT} files · {bytes(total)} of 512 KiB used</small>
         {!!files.length && <ul>{files.map(file=><li key={file.id}>
           <button type="button" className="sp-note-open" disabled={busy}
@@ -230,7 +263,8 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
           <button type="button" className="sp-pr-icon" disabled={busy} aria-label={"Remove "+file.name}
             onClick={()=>change({kind:"remove",file})}><Icon name="Trash2"/></button>
         </li>)}</ul>}
-        {full && <p>Remove a file to make room.</p>}
+        <p>Files stay in Superpowers, separate from your repository. Chats only receive text you choose to share.</p>
+        {full ? <p>Remove a file to make room.</p> : <DropZone disabled={busy} select={select}/>}
       </>}
       {view?.kind==="read" && <Excerpt file={view.file} text={view.text} current={current}/>}
       {view?.kind==="upload" && <>

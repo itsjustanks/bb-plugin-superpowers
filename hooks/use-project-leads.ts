@@ -19,12 +19,12 @@ export function useProjectLeads(threads:readonly Thread[], bots:unknown, enabled
     saving.current=true;
     try {
       const result=await rpc.call("project_lead_set",{projectId,threadId,revision:data.revision});
-      if (!result.ok) toast.error("The main chat changed on another device. Check the new choice.");
-      else toast.success(threadId?"Main chat saved":"Using the automatic main chat");
-    } catch { toast.error("Couldn’t confirm the main chat. Check the active parent chats."); }
+      if (!result.ok) toast.error("The project orchestrator changed on another device. Check the new choice.");
+      else toast.success(threadId?"Project orchestrator saved":"Using the automatic project orchestrator");
+    } catch { toast.error("Couldn’t confirm the project orchestrator. Check the active parent chats."); }
     finally {
       try { await refetch(); }
-      catch { toast.error("Reopen this project to refresh the main chat."); }
+      catch { toast.error("Reopen this project to refresh the project orchestrator."); }
       finally { saving.current=false; }
     }
   }
