@@ -56,9 +56,12 @@ function setup(){
     supportedReasoningEfforts:[],supportedServiceTiers:[] as {id:string}[]};
   const models=vi.fn(async()=>({providers:[provider],models:[model]}));
   const defaults=vi.fn(async()=>({model:"lead",reasoningLevel:"high"}));
+  const knownWorkers:Array<{id:string;projectId:string;parentThreadId:string;archivedAt:number|null;originPluginId:string;
+    status:string;runtime:{displayStatus:string};queuedWork:string;hasPendingInteraction:boolean;activity:Record<string,number>}>= [];
+  const list=vi.fn(async({archived}:{archived:boolean})=>knownWorkers.filter(row=>(row.archivedAt!==null)===archived));
   const sdk={
     projects:{get:async()=>project},plugins:{callRpc:rpc},environments:{get:async()=>env},
-    threads:{get:async({threadId}:{threadId:string})=>threadId===child.id?child:parent,spawn,defaultExecutionOptions:defaults},
+    threads:{get:async({threadId}:{threadId:string})=>threadId===child.id?child:parent,list,spawn,defaultExecutionOptions:defaults},
     providers:{models},
   };
   const harness=()=>createFakePluginHost({pluginId:"superpowers",sdk:sdk as never});
@@ -79,7 +82,7 @@ function setup(){
     expect(response.status).toBe(200);
     return launch((await response.json()).token);
   }
-  return {post,prepare,rpc,boards,task,env,project,parent,models,model,provider,spawn,links,attach,child,defaults,
+  return {post,prepare,rpc,boards,task,env,project,parent,models,model,provider,spawn,links,attach,child,defaults,list,knownWorkers,
     restart:start,database};
 }
 
@@ -201,7 +204,7 @@ it("invalidates other panes even if BB loses the launch receipt",async()=>{
   expect((await post(first)).status).toBe(503);
   expect((await post(second)).status).toBe(409);
   const reloaded=restart();
-  expect(await (await reloaded(review)).json()).toEqual({...review,existing:null});
+  expect(await (await reloaded(review)).json()).toMatchObject({...review,existing:null});
   expect((await reloaded(second)).status).toBe(409);
   expect(spawn).toHaveBeenCalledTimes(1);
 });
@@ -365,4 +368,79 @@ it("expires only confirmed direct submissions after ten minutes",async()=>{
   expect((await post((await prepare()).command)).status).toBe(200);
   expect((await post({...((await prepare()).command),title:uncertain.title})).status).toBe(412);
   expect(spawn).toHaveBeenCalledTimes(3);
+});
+
+const release=(token:string)=>({...review,action:"release",token,confirmed:true});
+const worker={id:"thr_unconfirmed",projectId,parentThreadId:parentId,archivedAt:null,
+  originPluginId:"superpowers",status:"idle",runtime:{displayStatus:"idle"},queuedWork:"none",
+  hasPendingInteraction:false,activity:{activeBackgroundAgentCount:0}};
+
+it("requires a fresh explicit release and a separate reviewed task launch after refusal",async()=>{
+  const {post,prepare,spawn,restart}=setup();
+  const old=await prepare();
+  spawn.mockRejectedValueOnce(Error("Missing spawn reply"));
+  expect((await post(old)).status).toBe(503);
+  const fresh=restart();
+  const first=await (await fresh(review)).json();
+  const second=await (await fresh(review)).json();
+  expect(second.releaseToken).toMatch(/^[a-f0-9]{32}$/);
+  expect((await fresh(release(first.releaseToken))).status).toBe(409);
+  expect((await fresh(release(second.releaseToken),false)).status).toBe(403);
+  expect((await fresh({...release(second.releaseToken),confirmed:false})).status).toBe(400);
+  const responses=await Promise.all([fresh(release(second.releaseToken)),fresh(release(second.releaseToken))]);
+  expect(responses.map(result=>result.status).sort()).toEqual([200,409]);
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect((await post(old)).status).toBe(409);
+  const next=await (await fresh(review)).json();
+  expect(next.token).toMatch(/^[a-f0-9]{32}$/);
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect((await fresh(launch(next.token))).status).toBe(200);
+  expect(spawn).toHaveBeenCalledTimes(2);
+});
+
+it.each(["binding","worker","task change","expiry"])("refuses release when %s changes after review",async reason=>{
+  const {post,prepare,spawn,links,knownWorkers,task}=setup();
+  spawn.mockRejectedValueOnce(Error("Missing spawn reply"));
+  await post(await prepare());
+  const {releaseToken}=await (await post(review)).json();
+  expect(releaseToken).toBeTruthy();
+  if(reason==="binding")links.push({taskId,threadId:"thr_existing",liveStatus:"idle"});
+  if(reason==="worker")knownWorkers.push({...worker,archivedAt:1});
+  if(reason==="task change")task.description="Changed scope";
+  if(reason==="expiry"){vi.useFakeTimers({toFake:["Date"]});vi.advanceTimersByTime(300_001);}
+  expect((await post(release(releaseToken))).status).toBe(409);
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it("withholds recovery for active workers, incomplete inventories and ongoing launches across reload",async()=>{
+  const {post,prepare,spawn,restart,knownWorkers,list}=setup();
+  knownWorkers.push({...worker});
+  let reject:(error:Error)=>void=()=>{};
+  spawn.mockImplementationOnce(()=>new Promise((_,fail)=>{reject=fail;}));
+  const pending=post(await prepare());
+  await vi.waitFor(()=>expect(spawn).toHaveBeenCalledTimes(1));
+  expect((await post(review)).status).toBe(409);
+  const fresh=restart();
+  const active=await (await fresh(review)).json();
+  expect(active).toEqual({...review,existing:null});
+  reject(Error("Missing spawn reply"));
+  expect((await pending).status).toBe(503);
+  knownWorkers[0]!.status="active";
+  expect(await (await fresh(review)).json()).toEqual({...review,existing:null});
+  list.mockRejectedValueOnce(Error("Cannot check workers"));
+  knownWorkers[0]!.status="idle";
+  expect(await (await fresh(review)).json()).toEqual({...review,existing:null});
+  expect((await (await fresh(review)).json()).releaseToken).toBeTruthy();
+});
+
+it("checks again if a delayed worker appears after release and before a fresh start",async()=>{
+  const {post,prepare,spawn,knownWorkers}=setup();
+  spawn.mockRejectedValueOnce(Error("Missing spawn reply"));
+  await post(await prepare());
+  const {releaseToken}=await (await post(review)).json();
+  expect((await post(release(releaseToken))).status).toBe(200);
+  const next=await prepare();
+  knownWorkers.push({...worker,parentThreadId:"thr_moved"});
+  expect((await post(next)).status).toBe(409);
+  expect(spawn).toHaveBeenCalledTimes(1);
 });
