@@ -4,7 +4,8 @@ import { taskStatus } from "./task-contract";
 
 export const PROJECT_WORK="/project-work";
 const id=z.string().regex(/^[\w-]{1,160}$/);
-const parentId=z.string().regex(/^thr_[\w-]{1,128}$/);
+export const workThreadId=z.string().regex(/^thr_[\w-]{1,128}$/);
+const parentId=workThreadId;
 const title=z.string().trim().min(1).max(240).regex(/^[^\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+$/);
 const token=z.string().regex(/^[a-f0-9]{32}$/);
 const modelName=z.string().min(1).max(260).regex(/^[^\x00-\x1f\x7f]+$/);
@@ -29,7 +30,7 @@ export const workRequest=z.discriminatedUnion("action",[
   z.object({action:z.literal("subthread-review"),...subthread}).strict(),
   z.object({action:z.literal("subthread-launch"),...subthread,...subthreadDraft.shape,token,workspace,selection}).strict(),
 ]);
-export const workReply=z.discriminatedUnion("action",[
+const workResults=z.discriminatedUnion("action",[
   z.object({action:z.literal("board"),projectId:projectKey,board:id}),
   z.object({action:z.literal("create"),projectId:projectKey,board:id,task:row}),
   z.object({action:z.literal("review"),...assignment,token,task:row,prompt:z.string().max(16000),parent:title,
@@ -39,7 +40,10 @@ export const workReply=z.discriminatedUnion("action",[
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
   z.object({action:z.literal("subthread-launch"),...subthread,childId:parentId}),
 ]);
+const recovery=z.object({action:z.literal("review"),...assignment,existing:workThreadId.nullable()}).strict();
+export const workReply=z.union([workResults,recovery]);
 export type WorkRequest=z.infer<typeof workRequest>;
 export type WorkReply=z.infer<typeof workReply>;
-export type WorkReview=Extract<WorkReply,{action:"review"}>;
+export type WorkReview=Extract<WorkReply,{action:"review";token:string}>;
+export type WorkRecovery=z.infer<typeof recovery>;
 export type SubthreadReview=Extract<WorkReply,{action:"subthread-review"}>;

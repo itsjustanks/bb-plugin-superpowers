@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { experimental_ProviderModelPicker as ModelPicker, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import { experimental_ProviderModelPicker as ModelPicker, useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import { SUBTHREAD_INSTRUCTIONS_MAX, subthreadDraft, type SubthreadReview } from "@/lib/project-work";
-import { requestProjectWork, useMounted } from "./project-work";
+import { requestProjectWork, useCurrent, useMounted } from "./project-work";
 import { Icon } from "./ui/icon";
 
-type Props = { projectId:string; parent:Thread; close:()=>void; opened:(threadId:string)=>void };
+type Props = { projectId:string; parent:Thread; close:()=>void; opened:(threadId:string)=>void; active?:boolean };
 type LaunchState = "idle" | "starting" | "started" | "blocked";
 
 export function ProjectSubthread(props:Props) {
@@ -14,7 +14,7 @@ export function ProjectSubthread(props:Props) {
   return <SubthreadForm key={JSON.stringify([projectId,parent.id,parent.environment?.id,parent.providerId])} {...props}/>;
 }
 
-function SubthreadForm({ projectId,parent,close,opened }:Props) {
+function SubthreadForm({ projectId,parent,close,opened,active=true }:Props) {
   const [title,setTitle]=useState("");
   const [instructions,setInstructions]=useState("");
   const [review,setReview]=useState<SubthreadReview|null>();
@@ -22,8 +22,11 @@ function SubthreadForm({ projectId,parent,close,opened }:Props) {
   const [workspace,setWorkspace]=useState<"worktree"|"reuse">("reuse");
   const [state,setState]=useState<LaunchState>("idle");
   const [error,setError]=useState("");
+  const [child,setChild]=useState<string>();
   const sent=useRef(false);
   const mounted=useMounted();
+  const latest=useCurrent({active,opened});
+  const nav=useBbNavigate();
   const parentId=parent.id;
   const providerId=parent.providerId;
   const environmentId=parent.environment?.id??null;
@@ -42,17 +45,16 @@ function SubthreadForm({ projectId,parent,close,opened }:Props) {
   },[projectId,parentId,environmentId,providerId]);
 
   const draft=subthreadDraft.safeParse({title:title.trim(),instructions});
-  const ready=review && session?.providerId===providerId && draft.success && state==="idle"
+  const ready=active && review && session?.providerId===providerId && draft.success && state==="idle"
     ? {token:review.token,fields:draft.data,session} : null;
   async function start(){
     if(!ready || sent.current)return;
     sent.current=true;
     setState("starting");
-    const {serviceTier,...selection}=ready.session;
     let childId:string;
     try {
       const receipt=await requestProjectWork({action:"subthread-launch",projectId,parentId,token:ready.token,
-        ...ready.fields,workspace,selection:{...selection,...(serviceTier && serviceTier!=="default"?{serviceTier}:{})}});
+        ...ready.fields,workspace,selection:ready.session});
       childId=receipt.childId;
     } catch (err) {
       const code=err instanceof Error?err.message:"";
@@ -61,12 +63,14 @@ function SubthreadForm({ projectId,parent,close,opened }:Props) {
         code==="412"?"These instructions were already submitted with this title. Check the parent’s subthreads for the result.":
         "Couldn’t confirm the start. Check the parent’s subthreads before trying again.";
       if(mounted.current){setState("blocked");setError(message);}
-      else toast.error(message);
+      if(!mounted.current || !latest.current.active)toast.error(message);
       return;
     }
-    if(!mounted.current){toast.success("Subthread started under "+parentName);return;}
-    setState("started");
-    opened(childId);
+    if(mounted.current){setChild(childId);setState("started");}
+    if(mounted.current && latest.current.active)latest.current.opened(childId);
+    else toast.success("Subthread started under "+parentName,{
+      action:{label:"Open",onClick:()=>nav.toThread(childId)},
+    });
   }
 
   return <form className="sp-pr-block sp-work-form sp-work-subthread" aria-label="New subthread"
@@ -102,9 +106,10 @@ function SubthreadForm({ projectId,parent,close,opened }:Props) {
     {state==="started" && <p role="status">Subthread started.</p>}
     <div className="sp-pr-actions">
       <button type="button" onClick={close} disabled={state==="starting"}>{state==="blocked" || state==="started"?"Close":"Cancel"}</button>
+      {child ? <button type="button" className="sp-pr-primary" onClick={()=>nav.toThread(child)}>Open subthread</button> :
       <button type="button" className="sp-pr-primary" disabled={!ready} onClick={()=>void start()}>
         <Icon name="GitBranch"/>Start subthread
-      </button>
+      </button>}
     </div>
   </form>;
 }

@@ -52,25 +52,35 @@ function setup(){
     visibility:"visible",parentNotifications:"auto"};
   const spawn=vi.fn(async()=>child);
   const provider={id:"worker",available:true,capabilities:{permissionModes:["accept-edits","full"]},placement:"host"};
-  const models=vi.fn(async()=>({providers:[provider],models:[{model:"draft",id:"draft",defaultReasoningEffort:"medium",
-    supportedReasoningEfforts:[],supportedServiceTiers:[]}]}));
+  const model={model:"draft",id:"draft",defaultReasoningEffort:"medium",
+    supportedReasoningEfforts:[],supportedServiceTiers:[] as {id:string}[]};
+  const models=vi.fn(async()=>({providers:[provider],models:[model]}));
   const defaults=vi.fn(async()=>({model:"lead",reasoningLevel:"high"}));
-  const {bb,harness:h}=createFakePluginHost({pluginId:"superpowers",sdk:{
+  const sdk={
     projects:{get:async()=>project},plugins:{callRpc:rpc},environments:{get:async()=>env},
-    threads:{get:async()=>parent,spawn,defaultExecutionOptions:defaults},providers:{models},
-  } as never});
-  clean.push(()=>h.dispose());
-  registerProjectWork(bb);
-  const post=(body:unknown,owner=true)=>h.fetchHttp("POST",PROJECT_WORK,{
-    experimental_caller:owner?{kind:"owner",serverHostId:null}:{kind:"other"},
-    headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
-  });
+    threads:{get:async({threadId}:{threadId:string})=>threadId===child.id?child:parent,spawn,defaultExecutionOptions:defaults},
+    providers:{models},
+  };
+  const harness=()=>createFakePluginHost({pluginId:"superpowers",sdk:sdk as never});
+  const initial=harness();
+  const database=()=>initial.bb.storage.database();
+  function start(host=harness()){
+    const {bb,harness:h}=host;
+    clean.push(()=>h.dispose());
+    registerProjectWork({...bb,storage:{...bb.storage,database}});
+    return (body:unknown,owner=true)=>h.fetchHttp("POST",PROJECT_WORK,{
+      experimental_caller:owner?{kind:"owner",serverHostId:null}:{kind:"other"},
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
+    });
+  }
+  const post=start(initial);
   async function prepare(){
     const response=await post(review);
     expect(response.status).toBe(200);
     return launch((await response.json()).token);
   }
-  return {post,prepare,rpc,boards,task,env,project,parent,models,provider,spawn,links,attach,child,defaults};
+  return {post,prepare,rpc,boards,task,env,project,parent,models,model,provider,spawn,links,attach,child,defaults,
+    restart:start,database};
 }
 
 it("allows only a reviewed owner command with the expected fields",async()=>{
@@ -135,7 +145,7 @@ it("requires explicit dispatch, starts a nested worker in a managed worktree and
   }));
   expect(links).toEqual([{threadId:"thr_worker",taskId,liveStatus:"working"}]);
   expect((await post(cmd)).status).toBe(409);
-  expect((await post(review)).status).toBe(409);
+  expect(await (await post(review)).json()).toEqual({...review,existing:"thr_worker"});
   expect(spawn).toHaveBeenCalledTimes(1);
   expect(rpc.mock.calls.some(([a])=>a.method==="updateTask")).toBe(false);
 });
@@ -185,19 +195,36 @@ it.each(["unavailable","missing model","full only","server worktree","invalid ef
   });
 
 it("invalidates other panes even if BB loses the launch receipt",async()=>{
-  const {post,prepare,spawn}=setup();
+  const {post,prepare,spawn,restart}=setup();
   const first=await prepare(),second=await prepare();
   spawn.mockRejectedValueOnce(Error("lost response"));
   expect((await post(first)).status).toBe(503);
   expect((await post(second)).status).toBe(409);
+  const reloaded=restart();
+  expect(await (await reloaded(review)).json()).toEqual({...review,existing:null});
+  expect((await reloaded(second)).status).toBe(409);
   expect(spawn).toHaveBeenCalledTimes(1);
 });
 
 it("keeps the child link available after an unconfirmed task attachment",async()=>{
-  const {post,prepare,attach,spawn}=setup();
-  attach.mockRejectedValueOnce(Error());
+  const {post,prepare,attach,spawn,restart,database,child,links}=setup();
+  const claim=()=>database().prepare("SELECT * FROM project_task_launches").all();
+  attach.mockImplementationOnce(async()=>{
+    expect(claim()).toEqual([{project_id:projectId,task_id:taskId,child_id:child.id}]);
+    throw Error("Attachment failed");
+  });
   const response=await post(await prepare());
   expect(await response.json()).toMatchObject({childId:"thr_worker",linked:false});
+  const reloaded=restart();
+  expect(await (await reloaded(review)).json()).toEqual({...review,existing:child.id});
+  expect(claim()).toHaveLength(1);
+  child.visibility="hidden";
+  expect(await (await reloaded(review)).json()).toEqual({...review,existing:null});
+  child.visibility="visible";
+  links.push({taskId,threadId:child.id,liveStatus:"idle"});
+  expect(await (await reloaded(review)).json()).toEqual({...review,existing:child.id});
+  expect(claim()).toEqual([]);
+  expect(await (await restart()(review)).json()).toEqual({...review,existing:child.id});
   expect(spawn).toHaveBeenCalledTimes(1);
 });
 
@@ -296,4 +323,46 @@ it("uses the project default for a parent without a checkout",async()=>{
   const result=await post({...command,workspace:"reuse"});
   expect(result.status).toBe(200);
   expect(spawn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({environment:{type:"project-default"}}));
+});
+
+it("forwards the picker default without requiring it in the model's tier list",async()=>{
+  const taskLaunch=setup();
+  const taskCommand=await taskLaunch.prepare();
+  expect((await taskLaunch.post({...taskCommand,selection:{...selection,serviceTier:"default"}})).status).toBe(200);
+  expect(taskLaunch.spawn).toHaveBeenCalledWith(expect.objectContaining({serviceTier:"default"}));
+
+  const directLaunch=directSetup();
+  const {command}=await directLaunch.prepare();
+  expect((await directLaunch.post({...command,selection:{...command.selection,serviceTier:"default"}})).status).toBe(200);
+  expect(directLaunch.spawn).toHaveBeenCalledWith(expect.objectContaining({serviceTier:"default"}));
+});
+
+it("forwards a non-default tier only when the model offers it",async()=>{
+  const {post,prepare,model,spawn}=directSetup();
+  const {command}=await prepare();
+  expect((await post({...command,selection:{...command.selection,serviceTier:"fast"}})).status).toBe(422);
+  expect(spawn).not.toHaveBeenCalled();
+  model.supportedServiceTiers.push({id:"fast"});
+  const next=await prepare();
+  expect((await post({...next.command,selection:{...next.command.selection,serviceTier:"fast"}})).status).toBe(200);
+  expect(spawn).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({serviceTier:"fast"}));
+});
+
+it("expires only confirmed direct submissions after ten minutes",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});
+  const {post,prepare,spawn,database}=directSetup();
+  const {command}=await prepare();
+  const uncertain={...command,title:"Uncertain"};
+  spawn.mockRejectedValueOnce(Error("Lost reply"));
+  expect((await post(uncertain)).status).toBe(503);
+  const confirmed=await prepare();
+  expect((await post(confirmed.command)).status).toBe(200);
+  expect(database().prepare("SELECT child_id, confirmed_at FROM project_subthread_receipts").all())
+    .toEqual([{child_id:"thr_worker",confirmed_at:Date.now()}]);
+  vi.advanceTimersByTime(599_999);
+  expect((await post((await prepare()).command)).status).toBe(412);
+  vi.advanceTimersByTime(1);
+  expect((await post((await prepare()).command)).status).toBe(200);
+  expect((await post({...((await prepare()).command),title:uncertain.title})).status).toBe(412);
+  expect(spawn).toHaveBeenCalledTimes(3);
 });

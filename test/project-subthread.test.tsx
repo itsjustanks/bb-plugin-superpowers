@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { afterEach, expect, it, vi } from "vitest";
-import { toast } from "sonner";
+import { toast, type Action } from "sonner";
 import { ProjectSubthread } from "../components/project-subthread";
 import { thread } from "./fixtures";
 
@@ -11,7 +11,7 @@ const environment={id:"env_plan",name:"Plan",branchName:"main",path:"/example/pl
 const parent=thread("thr_lead",{title:"Planning chat",providerId:"provider",environment});
 const receipt={action:"subthread-review",projectId:parent.projectId,parentId:parent.id,
   parent:"Planning chat",token:"a".repeat(32),environmentId:environment.id,location:"Plan · main",base:null,
-  selection:{providerId:parent.providerId,model:"draft",reasoningLevel:""}};
+  selection:{providerId:parent.providerId,model:"draft",reasoningLevel:"",serviceTier:"default"}};
 const success={action:"subthread-launch",projectId:parent.projectId,parentId:parent.id,childId:"thr_child"};
 const respond=(body:unknown)=>({ok:true,json:async()=>body});
 const start=()=>screen.getByRole<HTMLButtonElement>("button",{name:"Start subthread"});
@@ -63,7 +63,47 @@ it("toast-reports verified success after unmount and never calls the stale callb
   expect(fetch).toHaveBeenCalledTimes(2);
   view.unmount();
   await act(async()=>resolve(respond(success)));
-  expect(notify).toHaveBeenCalledWith("Subthread started under Planning chat");
+  expect(notify).toHaveBeenCalledWith("Subthread started under Planning chat",{action:{
+    label:"Open",onClick:expect.any(Function),
+  }});
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("keeps a hidden draft in place and opens the new child only through the toast action",async()=>{
+  let resolve:(value:unknown)=>void=()=>{};
+  const fetch=vi.fn().mockResolvedValueOnce(respond(receipt)).mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+  const notify=vi.spyOn(toast,"success").mockImplementation(()=>1);
+  const {opened,close,view}=open(fetch);
+  await fill();
+  fireEvent.click(start());
+  const props={projectId:parent.projectId,parent,close,opened};
+  view.rerender(<ProjectSubthread {...props} active={false}/>);
+  await act(async()=>resolve(respond(success)));
+  expect(opened).not.toHaveBeenCalled();
+  expect(view.inspection.navigateCalls).toEqual([]);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox",{name:"Instructions"}).value).toBe("Draft a checklist");
+  expect(screen.queryByRole("button",{name:"Start subthread"})).toBeNull();
+  const action=notify.mock.calls[0]?.[1]?.action;
+  expect(action).toMatchObject({label:"Open",onClick:expect.any(Function)});
+  const toastAction=action as Action;
+  act(()=>toastAction.onClick({} as Parameters<Action["onClick"]>[0]));
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_child"}]);
+});
+
+it("reports a hidden launch error by toast and keeps it visible on return",async()=>{
+  let resolve:(value:unknown)=>void=()=>{};
+  const fetch=vi.fn().mockResolvedValueOnce(respond(receipt)).mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));
+  const notify=vi.spyOn(toast,"error").mockImplementation(()=>1);
+  const {opened,close,view}=open(fetch);
+  await fill();
+  fireEvent.click(start());
+  const props={projectId:parent.projectId,parent,close,opened};
+  view.rerender(<ProjectSubthread {...props} active={false}/>);
+  await act(async()=>resolve({ok:false,status:503}));
+  expect(notify).toHaveBeenCalledWith(expect.stringContaining("Couldn’t confirm"));
+  view.rerender(<ProjectSubthread {...props} active/>);
+  expect(screen.getByRole("alert").textContent).toMatch(/Couldn’t confirm/);
+  expect(screen.getByRole<HTMLTextAreaElement>("textbox",{name:"Instructions"}).value).toBe("Draft a checklist");
   expect(opened).not.toHaveBeenCalled();
 });
 
