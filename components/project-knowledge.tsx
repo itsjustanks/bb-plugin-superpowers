@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { experimental_copyToClipboard, useComposer, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import { projectKey } from "@/lib/project-home";
 import { appendToDraft, ownsDraft } from "@/lib/composer-action";
 import {
   ACCEPT_FILES, EXCERPT_LIMIT, FILE_BYTES, FILE_COUNT, LIBRARY_BYTES, PROJECT_KNOWLEDGE,
@@ -11,7 +12,7 @@ import "./project-knowledge.css";
 
 type Props={projectId:string;current?:Thread;inChat:boolean;onWriting?:(value:boolean)=>void};
 type View=
-  | {kind:"upload";name:string;text:string;bytes:number}
+  | {kind:"upload";name:string;text:string;bytes:number;digest?:string}
   | {kind:"read";file:ReferenceFile;text:string}
   | {kind:"remove";file:ReferenceFile};
 
@@ -34,22 +35,89 @@ async function request(cmd:KnowledgeRequest,signal:AbortSignal){
 }
 
 export function ProjectKnowledge({projectId,current,inChat,onWriting}:Props){
+  if(!projectKey.safeParse(projectId).success)return null;
   const chat=inChat?current:undefined;
   if(inChat && (!chat || chat.isArchived || chat.isHidden || chat.archivedAt!=null || chat.projectId!==projectId))return null;
-  const scope=JSON.stringify([projectId,chat?.id,chat?.environment?.id]);
+  const env=chat?.environment;
+  const scope=JSON.stringify([projectId,chat?.id,chat?.host?.id,env?.id,env?.path,env?.branchName]);
   return <Library key={scope} projectId={projectId} current={chat} onWriting={onWriting}/>;
 }
+
+// Preview uses the same filename, text and quota checks as the store. Only
+// the confirmed upload sends content. The store rechecks collisions atomically.
+function checkFile(file:File,files:ReferenceFile[]){
+  const name=knowledgeName.safeParse(file.name);
+  if(!name.success)return "Choose a supported file with a simple name. Keep credentials and environment files out.";
+  if(!file.size || file.size>FILE_BYTES)return "Choose a nonempty file up to 64 KiB.";
+  if(files.length>=FILE_COUNT || usedBytes(files)+file.size>LIBRARY_BYTES)return "This file would exceed the project limit.";
+  if(files.some(f=>f.name.toLowerCase()===name.data.toLowerCase()))return "That name is already in use. Rename the file first.";
+  return {file,name:name.data};
+}
+
+type Selection={file:File;name:string};
+
+async function preview({file,name}:Selection,files:ReferenceFile[],signal:AbortSignal){
+  const buffer=await file.arrayBuffer();
+  signal.throwIfAborted();
+  if(buffer.byteLength!==file.size)throw Error();
+  const text=knowledgeText.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(buffer));
+  let digest:string|undefined;
+  if(globalThis.crypto?.subtle){
+    const hash=await crypto.subtle.digest("SHA-256",buffer);
+    digest=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,"0")).join("");
+    if(files.some(f=>f.digest===digest))return "This content is already in project knowledge.";
+  }
+  return {kind:"upload" as const,name,text,bytes:file.size,digest};
+}
+
+function DropZone({disabled,select}:{disabled:boolean;select:(files:FileList|null)=>void}){
+  const picker=useRef<HTMLInputElement>(null);
+  const hint=useId();
+  const [over,setOver]=useState(false);
+  function drag(event:DragEvent<HTMLButtonElement>){
+    event.preventDefault();event.stopPropagation();
+    event.dataTransfer.dropEffect=disabled?"none":"copy";
+    setOver(!disabled);
+  }
+  return <>
+    <input ref={picker} hidden type="file" aria-label="Choose reference file" accept={ACCEPT_FILES}
+      disabled={disabled} onChange={event=>{
+        select(event.currentTarget.files);
+        event.currentTarget.value="";
+      }}/>
+    <button type="button" className="sp-knowledge-drop" aria-disabled={disabled}
+      data-over={over && !disabled || undefined} aria-describedby={hint} aria-label="Drop a file or browse"
+      onClick={()=>{if(!disabled)picker.current?.click();}}
+      onDragEnter={drag} onDragOver={drag} onDragLeave={()=>setOver(false)}
+      onDrop={event=>{
+        event.preventDefault();event.stopPropagation();setOver(false);
+        if(disabled)return;
+        const transfer=event.dataTransfer;
+        const folder=transfer.items?.[0]?.webkitGetAsEntry?.()?.isDirectory;
+        select(folder?null:transfer.files);
+      }}>
+      <Icon name="FileText"/>
+      <span>{over && !disabled?"Drop to review":<>Drop a file or <u>browse</u></>}</span>
+      <small id={hint}>TXT, MD, MDX, CSV or JSON · Up to 64 KiB</small>
+    </button>
+  </>;
+}
+
+const progress={
+  list:"Loading files…",read:"Opening file…",check:"Checking file on this device…",
+  upload:"Uploading file…",remove:"Removing file…",
+};
 
 function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
   const [files,setFiles]=useState<ReferenceFile[]>();
   const [view,show]=useState<View>();
-  const [busy,wait]=useState(false);
+  const [operation,wait]=useState<keyof typeof progress>();
+  const busy=!!operation;
   const [error,warn]=useState("");
   const [notice,report]=useState("");
   const pending=useRef<AbortController|null>(null);
-  const picker=useRef<HTMLInputElement>(null);
   const heading=useRef<HTMLHeadingElement>(null);
-  const writing=view?.kind==="upload" || view?.kind==="remove";
+  const writing=operation==="check" || view?.kind==="upload" || view?.kind==="remove";
   useLayoutEffect(()=>{onWriting?.(writing);},[writing,onWriting]);
   useLayoutEffect(()=>()=>onWriting?.(false),[onWriting]);
   useLayoutEffect(()=>{
@@ -64,32 +132,48 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
     heading.current?.focus({preventScroll:true});
   }
 
-  async function run(cmd:KnowledgeRequest|File){
+  function dismiss(){
+    change();
+    if(error)void run({action:"list",projectId});
+  }
+
+  function select(selection:FileList|null){
+    if(pending.current || !files || full || view)return;
+    if(!selection || selection.length!==1 || !(selection[0] instanceof File)){
+      report("");warn("Choose one file at a time. Folders can’t be uploaded.");return;
+    }
+    const checked=checkFile(selection[0],files);
+    if(typeof checked==="string"){
+      report("");warn(checked);return;
+    }
+    void run(checked);
+  }
+
+  async function run(cmd:KnowledgeRequest|Selection){
     if(pending.current)return;
     const ctl=new AbortController();
     pending.current=ctl;
-    wait(true);warn("");report("");
+    wait("file" in cmd?"check":cmd.action);warn("");report("");
     try{
-      if(cmd instanceof File){
-        const name=knowledgeName.safeParse(cmd.name);
-        if(!name.success)return warn("Choose a supported file with a simple name. Keep credentials and environment files out.");
-        if(!cmd.size || cmd.size>FILE_BYTES)return warn("Choose a nonempty file up to 64 KiB.");
-        if(total+cmd.size>LIBRARY_BYTES)return warn("This file would exceed the 512 KiB project limit.");
-        if(files?.some(f=>f.name.toLowerCase()===name.data.toLowerCase()))return warn("That name is already in use. Rename the file first.");
-        const buffer=await cmd.arrayBuffer();
+      if("file" in cmd){
+        if(!files)return;
+        const result=await preview(cmd,files,ctl.signal);
         if(ctl.signal.aborted)return;
-        const text=knowledgeText.parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(buffer));
-        change({kind:"upload",name:name.data,text,bytes:buffer.byteLength});
+        if(typeof result==="string")warn(result);
+        else change(result);
         return;
       }
       if(cmd.action==="list")setFiles(undefined);
       const result=await request(cmd,ctl.signal);
       if(ctl.signal.aborted)return;
       if("files" in result){
+        if(cmd.action==="remove" && result.files.some(f=>f.id===cmd.id))throw Error();
+        if(cmd.action==="upload" && (view?.kind!=="upload" || !result.files.some(f=>
+          f.name===view.name && f.bytes===view.bytes && (!view.digest || f.digest===view.digest))))throw Error();
         setFiles(result.files);
         if(cmd.action!=="list"){
           change();
-          report(cmd.action==="upload"?"File uploaded.":"File removed.");
+          report(cmd.action==="upload"?cmd.name+" uploaded.":"File removed.");
         }
       }else{
         const file=files?.find(f=>f.id===result.id && f.digest===result.digest);
@@ -99,39 +183,45 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
     }catch(e){
       if(ctl.signal.aborted)return;
       const code=e instanceof Error?e.message:"";
-      warn(cmd instanceof File?"Choose readable UTF-8 text without binary data or credentials.":
+      if(!("file" in cmd) && (code==="403" || code==="404")){
+        setFiles(undefined);change();
+      }
+      warn("file" in cmd?"Choose readable UTF-8 text without binary data or credentials.":
+        code==="403"?"Only the BB owner can open project knowledge.":
         code==="409"?"A file with this name or content already exists.":
         code==="413"?"This project has reached its file or storage limit.":
         code==="404"?"This file or project is unavailable. Refresh the list.":
         "Couldn’t confirm the request. Refresh the list before trying again.");
     }finally{
-      if(!ctl.signal.aborted){pending.current=null;wait(false);}
+      if(!ctl.signal.aborted){pending.current=null;wait(undefined);}
     }
   }
 
+  const feedback=error?<p role="alert">{error}</p>:
+    operation || notice?<p role="status">{operation?progress[operation]:notice}</p>:null;
+
   return <div className="sp-pr-panels sp-knowledge">
-    <section className="sp-pr-block">
+    <section className="sp-pr-block" aria-label="Project knowledge"
+      onDragOver={e=>{e.preventDefault();e.stopPropagation();}}
+      onDrop={e=>{e.preventDefault();e.stopPropagation();}}
+      onKeyDown={e=>{
+        if(view && !busy && e.key==="Escape" && !e.nativeEvent.isComposing){
+          e.preventDefault();e.stopPropagation();dismiss();
+        }
+      }}>
       <div className="sp-pr-title">
         <h3 tabIndex={-1} ref={heading}>Project knowledge</h3>
         <div className="sp-pr-actions">
-          {!view?<><button type="button" aria-label="Refresh knowledge files" disabled={busy}
+          {!view?<button type="button" aria-label="Refresh knowledge files" disabled={busy}
             onClick={()=>void run({action:"list",projectId})}><Icon name="ArrowReloadHorizontal"/></button>
-            <button type="button" disabled={busy || !files || full} onClick={()=>picker.current?.click()}>
-              <Icon name="Plus"/>Choose file
-            </button></>:view.kind==="read" &&
-            <button type="button" onClick={()=>change()}><Icon name="ArrowLeft"/>All files</button>}
+            :view.kind==="read" && <button type="button" onClick={()=>change()}><Icon name="ArrowLeft"/>All files</button>}
         </div>
       </div>
-      <input ref={picker} hidden type="file" aria-label="Choose reference file" accept={ACCEPT_FILES}
-        onChange={e=>{
-          const file=e.currentTarget.files?.[0];
-          e.currentTarget.value="";
-          if(file)void run(file);
-        }}/>
+      {!view && files && !full && <DropZone disabled={busy} select={select}/>}
+      {!view && feedback}
       {!view && files && <>
-        <small>{files.length} / {FILE_COUNT} files · {bytes(total)} / 512 KiB · 64 KiB each
-          {!full && <span>TXT, MD, MDX, CSV or JSON · Stored only in Superpowers</span>}
-        </small>
+        <p>Files stay in Superpowers, separate from your repository. Chats only receive text you choose to share.</p>
+        <small>{files.length} / {FILE_COUNT} files · {bytes(total)} of 512 KiB used</small>
         {!!files.length && <ul>{files.map(file=><li key={file.id}>
           <button type="button" className="sp-note-open" disabled={busy}
             onClick={()=>void run({projectId,action:"read",id:file.id,digest:file.digest})}>
@@ -146,13 +236,12 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
       {view?.kind==="upload" && <>
         <strong>{view.name} · {bytes(view.bytes)}</strong>
         <textarea readOnly aria-label="Review file before upload" value={view.text}/>
-        <p>Check for sensitive details. Superpowers keeps this copy separate from chats and your repository.</p>
+        <p>Review for sensitive details before uploading. Only Superpowers stores this copy.</p>
       </>}
       {view?.kind==="remove" && <p>Remove <bdi>{view.file.name}</bdi> from project knowledge? This cannot be undone.</p>}
-      {error && <p role="alert">{error}</p>}
-      {(busy || notice) && <p role="status">{busy?"Working…":notice}</p>}
+      {view && feedback}
       {view && view.kind!=="read" && <div className="sp-pr-actions">
-        <button type="button" disabled={busy} onClick={()=>change()}>Cancel</button>
+        <button type="button" disabled={busy} onClick={dismiss}>{error?"Refresh":"Cancel"}</button>
         <button type="button" className="sp-pr-primary" disabled={busy || !!error} onClick={()=>void run(
           view.kind==="upload"?{action:"upload",projectId,name:view.name,text:view.text}:
             {action:"remove",projectId,id:view.file.id,digest:view.file.digest,confirm:true}
