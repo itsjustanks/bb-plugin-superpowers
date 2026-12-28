@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
-  "version": "0.27.0",
-  "description": "Open a BB project from the sidebar to see its chats, tasks, artifacts, storage and MCP access. Keep pinned chats inside each project.",
+  "version": "0.28.0",
+  "description": "Open a project in its lead chat. Keep tasks, artifacts, storage and MCPs beside the conversation, even when you switch providers.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Open a BB project from the sidebar to see its chats, tasks, artifacts, storage and MCP access. Keep pinned chats inside each project.",
+    "description": "Open a project in its lead chat. Keep tasks, artifacts, storage and MCPs beside the conversation, even when you switch providers.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {

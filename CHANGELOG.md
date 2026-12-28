@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0
 
 - A project name opens its lead chat. Choose a parent in the sidebar or project overview. Confirmed provider replacements pass the role on. Projects without an active chat open an unsent draft.
 - Open **Project tools** beside a parent chat or in BB’s phone drawer. The full project page remains available.

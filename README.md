@@ -4,7 +4,7 @@ Run several agents in [BB](https://getbb.app) and pick up where you left off. Se
 
 [**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Lead chats](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![Northstar opens from the sidebar with its pinned checkout chat, subthreads and project tools.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
+[![Northstar opens in its lead chat with project tools beside it.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
 
 ## Where do I start?
 
@@ -86,7 +86,7 @@ Click a project name to open its **lead chat**. For example, keep a launch plan 
 
 Open **Project tools** in a parent chat to bring up the project beside your conversation or in the phone drawer. Use the **Lead** menu to choose a different parent. **Replace** carries that choice across a provider switch. Your other chats, their children and your unsent draft stay where you left them.
 
-[![The Northstar project home shows a live chat tree, attention filters, linked tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
+[![The conversation and its unsent draft stay open while you check Northstar’s chat tree, tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
 Choose **Draft a project check-in** to mention up to five related chats in the current draft. Review and send it yourself. Opening a project never runs an agent or loads other conversations into the prompt.
 
