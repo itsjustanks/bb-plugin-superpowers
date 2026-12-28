@@ -7,16 +7,16 @@ import type { MemoryRequest } from "../lib/project-memory";
 
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const projectId="proj_violet";
-const local={projectId,source:"private",revision:0,rows:[],dos:"",donts:""};
+const local={projectId,source:"private",canShare:true,enabled:false,revision:0,rows:[],dos:"",donts:""};
 const row={id:"mem_sample",version:1,summary:"Label samples"};
-function open(respond:(cmd:MemoryRequest)=>Response|Promise<Response>){
+function open(respond:(cmd:MemoryRequest)=>Response|Promise<Response>,onWriting?:(editing:boolean)=>void){
   const calls:MemoryRequest[]=[];
   vi.stubGlobal("fetch",async (_:string,init:RequestInit)=>{
     const cmd=JSON.parse(String(init.body));
     calls.push(cmd);
     return respond(cmd);
   });
-  const view=renderSlot({component:ProjectMemory},{projectId});
+  const view=renderSlot({component:ProjectMemory},{projectId,onWriting});
   return {view,calls};
 }
 const click=async(name:string|RegExp)=>fireEvent.click(await screen.findByRole("button",{name}));
@@ -39,7 +39,7 @@ it("keeps new entries and editable agreements private when BB Memory is unavaila
   await click("Save");
   expect(await screen.findByText("Record the batch")).toBeTruthy();
   expect(calls.map(c=>c.action)).toEqual(["list","add","agreements"]);
-  expect(calls[2]).toMatchObject({revision:1,source:"private",donts:"Mix batches"});
+  expect(calls[2]).toMatchObject({revision:1,source:"private",donts:"Mix batches",enabled:false});
   await click("Show BB memories");
   expect((await screen.findByRole("alert")).textContent).toContain("BB Memory is unavailable");
   expect(screen.getByText(row.summary)).toBeTruthy();
@@ -100,4 +100,78 @@ it("rejects an inventory returned for a different project",async()=>{
   open(()=>Response.json({...local,projectId:"proj_hill",dos:"Never render this"}));
   await screen.findByRole("alert");
   expect(screen.queryByText("Never render this")).toBeNull();
+});
+
+it("preserves long private drafts and checks credentials before enabling sharing",async()=>{
+  const writing=vi.fn();
+  const {calls}=open(cmd=>Response.json(cmd.action==="agreements"?
+    {...local,dos:cmd.dos,donts:cmd.donts,enabled:cmd.enabled,revision:1}:local),writing);
+  await click("Edit agreements");
+  expect(writing).toHaveBeenLastCalledWith(true);
+  const share=screen.getByRole("checkbox",{name:"Share agreements with all project chats"}) as HTMLInputElement;
+  expect(share.checked).toBe(false);
+  const long="a".repeat(401);
+  change("Do’s",long);
+  fireEvent.click(share);
+  await click("Save");
+  expect((await screen.findByRole("alert")).textContent).toContain("400");
+  expect((screen.getByLabelText("Do’s") as HTMLTextAreaElement).value).toBe(long);
+  change("Do’s","api_key=synthetic");
+  await click("Save");
+  expect(screen.getByRole("alert").textContent).toContain("credentials");
+  expect(calls).toHaveLength(1);
+  change("Do’s","Record weights");
+  await click("Save");
+  await screen.findByText("Shared with agents in all project chats.");
+  expect(calls.at(-1)).toMatchObject({enabled:true,dos:"Record weights"});
+  expect(writing).toHaveBeenLastCalledWith(false);
+  await click("Edit agreements");
+  expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox"));
+  await click("Save");
+  await screen.findByText("Private to you.");
+  expect(calls.at(-1)).toMatchObject({enabled:false});
+});
+
+it("indicates unsupported rows and tracks both drafts through cancel and unmount",async()=>{
+  const writing=vi.fn();
+  const summary="First line\nSecond line";
+  const {view,calls}=open(cmd=>{
+    if(cmd.source==="private")return Response.json(local);
+    if(cmd.action==="inspect")return Response.json({...row,summary,details:"Details",projectId,source:"bb"});
+    return Response.json({projectId,source:"bb",unsupported:2,rows:[{...row,summary,name:"label"}]});
+  },writing);
+  await click("Show BB memories");
+  await screen.findByText(/Some memories need review/);
+  await click(/First line/);
+  await click("Edit");
+  expect(writing).toHaveBeenLastCalledWith(true);
+  await click("Add memory");
+  const fields=screen.getAllByLabelText("Summary") as HTMLTextAreaElement[];
+  expect(fields[1]!.value).toBe(summary);
+  fireEvent.keyDown(fields[0]!,{key:"Escape"});
+  expect(writing).toHaveBeenLastCalledWith(true);
+  await click("Save");
+  await screen.findByText("Memory saved.");
+  expect(calls.at(-1)).toMatchObject({action:"edit",summary});
+  expect(writing).toHaveBeenLastCalledWith(false);
+  await click("Add memory");
+  expect(writing).toHaveBeenLastCalledWith(true);
+  view.unmount();
+  expect(writing).toHaveBeenLastCalledWith(false);
+});
+
+it("keeps oversized edits intact for correction instead of silently clipping them",async()=>{
+  const {calls}=open(cmd=>Response.json(cmd.action==="inspect"?
+    {projectId,source:"private",...row,details:"Notes"}:{...local,revision:1,rows:[row]}));
+  await click(row.summary);
+  await click("Edit");
+  const text="a".repeat(401);
+  change("Summary",text);
+  await click("Save");
+  expect(screen.getByRole("alert").textContent).toContain("400");
+  const field=screen.getByLabelText("Summary") as HTMLTextAreaElement;
+  expect(field.hasAttribute("maxlength")).toBe(false);
+  expect(field.value).toBe(text);
+  expect(calls.map(c=>c.action)).toEqual(["list","inspect"]);
 });
