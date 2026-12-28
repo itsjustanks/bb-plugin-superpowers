@@ -3,7 +3,7 @@ import {
   experimental_ProviderModelPicker as ModelPicker, useBbNavigate, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
-import { PROJECT_WORK, workReply, type WorkRequest, type WorkReply, type WorkReview } from "@/lib/project-work";
+import { PROJECT_WORK, workReply, type WorkRequest, type WorkReply, type WorkReview, type WorkRecovery } from "@/lib/project-work";
 import type { ProjectTaskPage } from "@/lib/project-home";
 import type { TaskRow } from "@/lib/task-contract";
 import { ProjectChatOptions } from "./project-chat-options";
@@ -25,8 +25,8 @@ export async function requestProjectWork<T extends WorkRequest>(cmd:T,signal?:Ab
     ("board" in cmd && (!("board" in result) || result.board!==cmd.board)) ||
     ("taskId" in cmd && (!("taskId" in result) || result.taskId!==cmd.taskId)) ||
     ("parentId" in cmd && (!("parentId" in result) || result.parentId!==cmd.parentId)) ||
-    (result.action==="subthread-launch" && result.childId===result.parentId) ||
-    (result.action==="review" && result.task.id!==result.taskId))throw Error();
+    ("childId" in result && result.childId===result.parentId) ||
+    (result.action==="review" && ("task" in result ? result.task.id!==result.taskId : result.existing===result.parentId)))throw Error();
   return result as Extract<WorkReply,{action:T["action"]}>;
 }
 
@@ -34,6 +34,12 @@ export function useMounted() {
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   return mounted;
+}
+
+export function useCurrent<T>(value:T) {
+  const current=useRef(value);
+  useLayoutEffect(()=>{current.current=value;},[value]);
+  return current;
 }
 
 export function TaskForm({workspace,projectId,boards,close,created}:{
@@ -93,12 +99,13 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
   </form>;
 }
 
-export function TaskReview({workspace,projectId,task,close}:{
-  workspace:TaskWorkspace;projectId:string;task:ProjectTask;close:()=>void;
+export function TaskReview({workspace,projectId,task,close,active=true}:{
+  workspace:TaskWorkspace;projectId:string;task:ProjectTask;close:()=>void;active?:boolean;
 }){
   const [choice,choose]=useState(workspace.initial??"");
   const parent=workspace.parents.find(t=>t.id===choice && t.projectId===projectId);
   const [review,show]=useState<WorkReview|null>();
+  const [recovery,recover]=useState<WorkRecovery>();
   const [session,setSession]=useState<WorkReview["selection"]>();
   const [separate,separateFromParent]=useState(true);
   const [result,finish]=useState<Extract<WorkReply,{action:"launch"}>>();
@@ -106,32 +113,35 @@ export function TaskReview({workspace,projectId,task,close}:{
   const [busy,wait]=useState(false);
   const lock=useRef(false);
   const mounted=useMounted();
+  const visible=useCurrent(active);
   const nav=useBbNavigate();
   const heading=useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(()=>{heading.current?.focus();},[result]);
+  useLayoutEffect(()=>{if(visible.current)heading.current?.focus();},[result,visible]);
   const parentId=parent?.id;
   const envId=parent?.environment?.id??null;
   const {board,id:taskId}=task;
   useEffect(()=>{
     if(!parentId || result || lock.current)return;
     const ctl=new AbortController();
-    show(undefined);setSession(undefined);
+    show(undefined);setSession(undefined);recover(undefined);
     void requestProjectWork({action:"review",projectId,board,parentId,taskId},ctl.signal).then(data=>{
       if(ctl.signal.aborted)return;
+      if("existing" in data){recover(data);return;}
       if(data.environmentId!==envId)throw Error();
       show(data);setSession(data.selection);separateFromParent(!!data.base);
     }).catch(()=>{if(!ctl.signal.aborted)show(null);});
     return ()=>ctl.abort();
   },[board,projectId,parentId,taskId,envId,result]);
+  const existing=recovery?.parentId===parentId?recovery:undefined;
   const ready=review && parentId && review.parentId===parentId && review.environmentId===envId && session;
   async function start(){
-    if(!ready || !review || !parentId || !session || lock.current || error || result)return;
+    if(!visible.current || !ready || !review || !parentId || !session || lock.current || error || result)return;
     lock.current=true;wait(true);
     try {
       const receipt=await requestProjectWork({action:"launch",projectId,board,parentId,taskId,token:review.token,
         workspace:separate?"worktree":"reuse",selection:session});
       if(mounted.current)finish(receipt);
-      else toast.success(receipt.linked?"Subthread started and linked":"Subthread started. Check the task link.",{
+      if(!mounted.current || !visible.current)toast.success(receipt.linked?"Subthread started and linked":"Subthread started. Check the task link.",{
         action:{label:"Open",onClick:()=>nav.toThread(receipt.childId)}});
     }catch(e){
       const message=e instanceof Error && e.message==="422" ?
@@ -140,12 +150,12 @@ export function TaskReview({workspace,projectId,task,close}:{
         "This review expired or the task or chat changed. Check its subthreads before reviewing again.":
         "Couldn’t confirm the launch. Check the parent’s subthreads and BB Tasks before trying again.";
       if(mounted.current)fail(message);
-      else toast.error(message);
-    }finally {wait(false);}
+      if(!mounted.current || !visible.current)toast.error(message);
+    }finally {if(mounted.current)wait(false);}
   }
   return <section className="sp-work-form" aria-label="Review subthread">
     <div className="sp-pr-title"><h3 ref={heading} tabIndex={-1}>{result?"Subthread started":"Review subthread"}</h3>
-      <button type="button" className="sp-pr-link" disabled={busy} onClick={close}>{result||error?"Close":"Cancel"}</button></div>
+      <button type="button" className="sp-pr-link" disabled={busy} onClick={close}>{result||error||existing?"Close":"Cancel"}</button></div>
     <TaskLink task={review?.task??task}>{(review?.task??task).key} · {(review?.task??task).title}</TaskLink>
     {result ? <>
       <p role="status">{result.linked?"Linked in BB Tasks. The child reports back to the parent.":
@@ -159,7 +169,14 @@ export function TaskReview({workspace,projectId,task,close}:{
         <button type="button" onClick={()=>nav.toCompose({projectId,focusPrompt:true})} className="sp-work-add">
           <Icon name="Plus"/>Start a parent chat
         </button></>:
-        !parentId?<p>Choose a parent for the new subthread.</p>:review===null?
+        !parentId?<p>Choose a parent for the new subthread.</p>:existing?
+        <>
+          <p role="status">{existing.existing?"A subthread already exists for this task. Check its link in BB Tasks.":
+            "A previous launch or task link needs checking. Review BB Tasks and the parent’s subthreads."}</p>
+          {existing.existing && <button type="button" className="sp-pr-link" onClick={()=>nav.toThread(existing.existing!)}>
+            Open existing subthread <Icon name="ArrowUpRight"/>
+          </button>}
+        </>:review===null?
         <p role="alert">Can’t dispatch this task. Check for an active worker or choose another parent with an available model.</p>:
         !ready?<p role="status">Checking task and parent…</p>:
         <>
@@ -176,7 +193,7 @@ export function TaskReview({workspace,projectId,task,close}:{
           <small>{separate?"Starts from the committed branch. Local edits stay with the parent.":"Workspace · "+review.location}</small>
           <details><summary>Instructions for the agent</summary><pre>{review.prompt}</pre></details>
           <p>Starts a new agent under <strong>{review.parent}</strong> and uses your provider allowance.</p>
-          {!error && <div className="sp-pr-actions"><button type="button" disabled={busy} onClick={()=>void start()} className="sp-pr-primary">
+          {!error && <div className="sp-pr-actions"><button type="button" disabled={busy || !active} onClick={()=>void start()} className="sp-pr-primary">
             <Icon name="GitBranch"/>{busy?"Starting…":"Start subthread"}</button></div>}
         </>}
       {error && <p role="alert">{error}</p>}
