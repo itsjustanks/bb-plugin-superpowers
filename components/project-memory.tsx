@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   MAX_AGREEMENT, MAX_DETAILS, MAX_SUMMARY, PROJECT_MEMORY, memoryDetail, memoryIndex,
-  type MemoryDetail, type MemoryIndex, type MemoryRequest,
+  sharedAgreement, type MemoryDetail, type MemoryIndex, type MemoryRequest,
 } from "@/lib/project-memory";
 import { Icon } from "./ui/icon";
-import { Input } from "./ui/input";
+import { LESSON_LIMIT } from "@/lib/thread-context";
 import "./project-memory.css";
 
 type Source = MemoryIndex["source"];
@@ -24,19 +24,31 @@ async function request(cmd:MemoryRequest,signal:AbortSignal) {
   return data;
 }
 
-export function ProjectMemory({projectId}:{projectId:string}) {
+type Props={projectId:string;onWriting?:(editing:boolean)=>void};
+export function ProjectMemory(props:Props) {
   // Key both inventories, drafts and pending reads together, even in a reused side panel.
-  return <div key={projectId} className="sp-pr-panels sp-memory">
-    <Collection projectId={projectId} source="private"/>
-    <Collection projectId={projectId} source="bb"/>
+  return <MemoryPanel key={props.projectId} {...props}/>;
+}
+
+function MemoryPanel({projectId,onWriting}:Props) {
+  const [local,setLocal]=useState<Mode>("list");
+  const [native,setNative]=useState<Mode>("list");
+  const editing=[local,native].some(mode=>mode!=="list" && mode!=="inspect");
+  useLayoutEffect(()=>{onWriting?.(editing);},[editing,onWriting]);
+  useLayoutEffect(()=>()=>onWriting?.(false),[onWriting]);
+  return <div className="sp-pr-panels sp-memory">
+    <Collection projectId={projectId} source="private" mode={local} setMode={setLocal}/>
+    <Collection projectId={projectId} source="bb" mode={native} setMode={setNative}/>
   </div>;
 }
 
-function Collection({projectId,source}:{projectId:string;source:Source}) {
+function Collection({projectId,source,mode,setMode}:{
+  projectId:string;source:Source;mode:Mode;setMode:(mode:Mode)=>void;
+}) {
   const native=source==="bb";
   const [data,setData]=useState<MemoryIndex>();
   const [entry,setEntry]=useState<MemoryDetail>();
-  const [mode,setMode]=useState<Mode>("list");
+  const hintId=useId();
   const [busy,setBusy]=useState(false);
   const [error,fail]=useState("");
   const [blocked,block]=useState(false);
@@ -46,6 +58,7 @@ function Collection({projectId,source}:{projectId:string;source:Source}) {
   const opener=useRef<HTMLButtonElement|null>(null);
   const panel=useRef<HTMLDivElement>(null);
   const local=data?.source==="private"?data:undefined;
+  const unsupported=data?.source==="bb"?data.unsupported:0;
   const listing=mode==="list";
   const editingRules=mode==="agreements";
   const title=native?"BB Memory":"Private memories";
@@ -132,17 +145,20 @@ function Collection({projectId,source}:{projectId:string;source:Source}) {
         </div>
       </div>
       <p>{native?"BB can share these project summaries with agents. Changes here update BB Memory.":
-        "Saved in Superpowers for this project. Private memories and agreements stay out of agent context."}</p>
+        "Saved privately in Superpowers. Agents don’t receive these notes."}</p>
       {native && !data && !busy && <button type="button" className="sp-pr-link" onClick={refresh}>
         {error?"Retry BB Memory":"Show BB memories"} <Icon name="ChevronRight"/></button>}
       {busy && listing && <p role="status">Loading…</p>}
-      {!editingRules && message}
+      {!editingRules && mode!=="add" && mode!=="edit" && message}
+      {listing && unsupported>0 && <p role="status">
+        {unsupported===1?"One memory needs":"Some memories need"} review in BB Memory. This tab can’t safely edit {unsupported===1?"it":"them"}.
+      </p>}
       {(listing || editingRules) && data && (data.rows.length?
         <ul>{data.rows.map(row=><li key={row.id}>
           <button type="button" className="sp-memory-row" disabled={busy || !listing} onClick={e=>open(e.currentTarget,row)}>
             <span>{"name" in row && <small>{row.name}</small>}{row.summary}</span><Icon name="ChevronRight"/>
           </button>
-        </li>)}</ul>:<p>{native?"No BB memories for this project.":"No private memories yet."}</p>)}
+        </li>)}</ul>:unsupported?null:<p>{native?"No BB memories for this project.":"No private memories yet."}</p>)}
       {entry && (mode==="inspect" || mode==="forget") &&
         <div tabIndex={-1} ref={panel} className="sp-memory-detail" role="group"
           aria-label={mode==="forget"?"Confirm forget":"Memory details"}>
@@ -170,18 +186,19 @@ function Collection({projectId,source}:{projectId:string;source:Source}) {
           e.preventDefault();
           if(blocked || busy)return;
           const form=new FormData(e.currentTarget);
-          const summary=String(form.get("summary")).trim();
-          const details=String(form.get("details")).trim();
-          if(!summary || (native && !details)){fail("Complete the required fields.");return;}
+          const summary=String(form.get("summary")),details=String(form.get("details"));
+          if(!summary.trim() || (native && !details.trim())){fail("Complete the required fields.");return;}
+          if(summary.length>MAX_SUMMARY){fail(`Shorten the summary to ${MAX_SUMMARY} characters.`);return;}
+          if(details.length>MAX_DETAILS){fail(`Shorten the details to ${MAX_DETAILS} characters.`);return;}
           if(entry)void run({action:"edit",projectId,source,id:entry.id,version:entry.version,summary,details});
           else if(local)void run({action:"add",source:"private",projectId,revision:local.revision,summary,details});
         }}>
-        <label>Summary<Input autoFocus name="summary" maxLength={MAX_SUMMARY} defaultValue={entry?.summary}
+        <label>Summary<textarea rows={2} autoFocus name="summary" defaultValue={entry?.summary}
           required disabled={busy} placeholder="What should you remember?"/></label>
-        <label>{native?"Details":"Details (optional)"}<textarea name="details" rows={5} maxLength={MAX_DETAILS}
+        <label>{native?"Details":"Details (optional)"}<textarea name="details" rows={5}
           required={native} disabled={busy} defaultValue={entry?.details}/></label>
         <small>Keep passwords and secrets out of memory.</small>
-        {actions}
+        {message}{actions}
       </form>}
     </section>
     {local && <section className="sp-pr-block sp-memory-rules" aria-label="Working agreements">
@@ -191,20 +208,33 @@ function Collection({projectId,source}:{projectId:string;source:Source}) {
           opener.current=e.currentTarget;fail("");report("");setMode("agreements");
         }}>Edit agreements</button>}
       </div>
-      <p>Private to this project. Agents don’t receive these automatically.</p>
+      {!editingRules && <p>{local.enabled?"Shared with agents in all project chats.":"Private to you."}</p>}
       {editingRules?<form className="sp-work-form" aria-label="Edit agreements" onKeyDown={e=>{
         if(e.key==="Escape" && !busy && !e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();close();}
       }} onSubmit={e=>{
         e.preventDefault();
         if(blocked || busy)return;
         const form=new FormData(e.currentTarget);
-        void run({action:"agreements",source:"private",projectId,revision:local.revision,
-          dos:String(form.get("dos")),donts:String(form.get("donts"))});
+        const dos=String(form.get("dos")),donts=String(form.get("donts"));
+        const enabled=form.has("enabled");
+        if(Math.max(dos.length,donts.length)>MAX_AGREEMENT){
+          fail(`Shorten each agreement to ${MAX_AGREEMENT} characters.`);return;
+        }
+        const issue=enabled && sharedAgreement(dos,donts).error;
+        if(issue){fail(issue);return;}
+        void run({action:"agreements",source:"private",projectId,revision:local.revision,dos,donts,enabled});
       }}>
-        <label>Do’s<textarea name="dos" autoFocus rows={4} maxLength={MAX_AGREEMENT} disabled={busy}
+        <label>Do’s<textarea name="dos" autoFocus rows={4} disabled={busy}
           defaultValue={local.dos} placeholder="What works well here?"/></label>
-        <label>Don’ts<textarea name="donts" rows={4} maxLength={MAX_AGREEMENT} disabled={busy}
+        <label>Don’ts<textarea name="donts" rows={4} disabled={busy}
           defaultValue={local.donts} placeholder="What should we avoid?"/></label>
+        <div className="sp-memory-share">
+          <label><input type="checkbox" name="enabled" defaultChecked={local.enabled} disabled={busy || !local.canShare}
+            aria-describedby={hintId}/>Share agreements with all project chats</label>
+          <small id={hintId}>{local.canShare?
+            `Up to ${LESSON_LIMIT} characters per field. Omit credentials. Chats may retain earlier agreements.`:
+            "Sharing is unavailable. You can still save private agreements."}</small>
+        </div>
         {message}{actions}
       </form>:<>
         <div><strong>Do’s</strong>{local.dos?<div className="sp-memory-text">{local.dos}</div>:<p>None yet</p>}</div>

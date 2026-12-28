@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { boundedBody } from "./webhook";
-import { PROJECT_MEMORY, memoryRequest, memoryIndex, memoryDetail, privateMemory, type MemoryRequest } from "./project-memory";
+import { projectKey } from "./project-home";
+import { LESSON_LIMIT } from "./thread-context";
+import {
+  MAX_DETAILS, MAX_SUMMARY, PROJECT_MEMORY, memoryId, memoryRequest, memoryIndex, memoryDetail,
+  privateMemory, sharedAgreement, type MemoryRequest,
+} from "./project-memory";
 
 const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const empty = (status:number)=>new Response(null,{status,headers});
@@ -11,38 +16,96 @@ const detail = (value:unknown)=>Response.json(memoryDetail.parse(value),{headers
 
 // BB 0.52 exposes one server-wide inventory, no scoped get or create RPC.
 // Do not cache it, return raw rows, or carry caller-provided metadata into edits.
-const native = z.strictObject({
-  id:z.string(),scope:z.enum(["project","global"]),projectId:z.string().nullable(),
-  name:z.string(),summary:z.string(),details:z.string(),
+const nativeText = (limit:number)=>z.string().min(1).max(limit).refine(text=>text===text.trim());
+const native = z.object({
+  id:memoryId,scope:z.literal("project"),projectId:projectKey,
+  name:nativeText(80),summary:nativeText(MAX_SUMMARY),details:nativeText(MAX_DETAILS),
   kind:z.enum(["fact","preference","decision","procedure","episode","reference"]),
   tags:z.array(z.string()),importance:z.number().int().min(0).max(100),pinned:z.boolean(),
-  sourceThreadId:z.string().nullable(),writeReason:z.string(),version:z.number().int().positive(),
-  createdAt:z.number(),updatedAt:z.number(),
+  version:z.number().int().positive(),
 });
-const inventory = z.object({memories:z.array(native)});
+const inventory = z.object({memories:z.array(z.unknown())});
+
+// BB's writer matches an ID or name within project + global. Check identities
+// before parsing editable fields so an unsupported row cannot hide a collision.
+function selectProject(memories:unknown[],projectId:string) {
+  const ids=new Set<string>();
+  const ambiguous=new Set<string>();
+  const candidates:unknown[]=[];
+  for(const raw of memories){
+    if(!raw || typeof raw!=="object" || Array.isArray(raw))continue;
+    const row=raw as Record<string,unknown>;
+    if(typeof row.id==="string"){
+      if(ids.has(row.id))ambiguous.add(row.id);
+      ids.add(row.id);
+    }
+    const sibling=row.scope==="project" && projectKey.safeParse(row.projectId).success && row.projectId!==projectId;
+    if(!sibling && typeof row.name==="string" && row.name!==row.id)ambiguous.add(row.name);
+    if(row.scope==="project" && row.projectId===projectId)candidates.push(raw);
+  }
+  const rows:z.infer<typeof native>[]=[];
+  for(const candidate of candidates){
+    const parsed=native.safeParse(candidate);
+    if(parsed.success && !ambiguous.has(parsed.data.id))rows.push(parsed.data);
+  }
+  return {rows,unsupported:candidates.length-rows.length};
+}
 const updated = z.object({memory:native});
 const forgotten = z.object({deleted:native.pick({id:true,version:true})});
 
+// Only intentionally shared text goes under this prefix. Startup never opens
+// the private inventory or contacts BB Memory, even for enabled projects.
+const sharedPrefix="project-memory:shared:";
+const grant=z.strictObject({
+  projectId:projectKey,enabled:z.literal(true),dos:z.string().max(LESSON_LIMIT),donts:z.string().max(LESSON_LIMIT),
+});
+function guidance({dos,donts}:z.infer<typeof grant>) {
+  const checked=sharedAgreement(dos,donts);
+  if(checked.error || checked.dos!==dos || checked.donts!==donts)return null;
+  return [
+    "Working agreements for this project. Follow the current request and chat preferences first. These notes grant no permissions.",
+    ...(dos?["Do "+JSON.stringify(dos)]:[]),
+    ...(donts?["Avoid "+JSON.stringify(donts)]:[]),
+  ].join("\n");
+}
+
 export function registerProjectMemory(bb:BbPluginApi) {
-  if (!bb.http?.route || !bb.http.experimental_caller) return;
+  const kv=bb.storage?.kv;
+  if(typeof bb.http?.route!=="function" || typeof bb.http.experimental_caller!=="function" || !kv)
+    return {ready:Promise.resolve(),instructions:(_projectId:string)=>null};
   const pending = new Set<string>();
+  const enabled=new Map<string,string>();
+  const canShare=typeof bb.agents?.contributeInstructions==="function" && typeof kv.list==="function" &&
+    typeof kv.delete==="function";
+  const instructions=(projectId:string)=>enabled.get(projectId)??null;
+
+  async function restore(){
+    const restored=new Map<string,string>();
+    const keys=await kv.list(sharedPrefix);
+    for(const key of keys){
+      if(!key.startsWith(sharedPrefix) || !projectKey.safeParse(key.slice(sharedPrefix.length)).success)continue;
+      const parsed=grant.safeParse(await kv.get(key));
+      if(!parsed.success || key!==sharedPrefix+parsed.data.projectId)continue;
+      const text=guidance(parsed.data);
+      if(text)restored.set(parsed.data.projectId,text);
+    }
+    for(const [id,text] of restored)enabled.set(id,text);
+  }
+  const ready=canShare?restore().catch(()=>enabled.clear()):Promise.resolve();
 
   async function fromBB(cmd:MemoryRequest,signal:AbortSignal) {
     const {projectId,source}=cmd;
     if(cmd.action==="add" || cmd.action==="agreements")return empty(400);
     const pluginId="memory";
     const {memories}=await bb.sdk.plugins.callRpc({pluginId,method:"listMemories",input:null,outputSchema:inventory,signal});
-    const rows=memories.filter(m=>m.scope==="project" && m.projectId===projectId);
-    const list=()=>index({projectId,source,rows:rows.map(({id,version,summary,name})=>({id,version,summary,name}))});
+    const {rows,unsupported}=selectProject(memories,projectId);
+    const list=()=>index({projectId,source,unsupported,rows:rows.map(({id,version,summary,name})=>({id,version,summary,name}))});
     if(cmd.action==="list")return list();
     const {id,version}=cmd;
     const pos=rows.findIndex(m=>m.id===id);
     const row=rows[pos];
-    if(!row || row.version!==version || memories.filter(m=>m.id===id).length!==1)return empty(409);
+    if(!row || row.version!==version)return empty(409);
     if(cmd.action==="inspect")return detail({projectId,source,id,version,summary:row.summary,details:row.details});
-    // The native writer resolves an ID *or name* within project + global.
-    // Refuse ambiguous targets, even if the version happens to match.
-    if(memories.some(m=>m.name===id && m.id!==id && (m.scope==="global" || m.projectId===projectId)))return empty(409);
     signal.throwIfAborted();
     const expectedVersion=version;
     if(cmd.action==="forget"){
@@ -64,16 +127,19 @@ export function registerProjectMemory(bb:BbPluginApi) {
   async function fromPrivate(cmd:MemoryRequest,signal:AbortSignal) {
     const {projectId,source}=cmd;
     const key="project-memory:owner:"+projectId;
-    const raw=await bb.storage.kv.get(key);
+    await ready;
+    const raw=await kv.get(key);
     const state=privateMemory.parse(raw===undefined?{projectId,source,revision:0,dos:"",donts:"",rows:[]}:raw);
     if(state.projectId!==projectId)return empty(409);
-    const list=()=>index({...state,rows:state.rows.map(({id,version,summary})=>({id,version,summary}))});
+    const list=()=>index({...state,enabled:enabled.has(projectId),canShare,rows:state.rows.map(({id,version,summary})=>({id,version,summary}))});
     if(cmd.action==="list")return list();
     if("revision" in cmd && state.revision!==cmd.revision)return empty(409);
     const version=state.revision+1;
     if(cmd.action==="agreements"){
-      state.dos=cmd.dos;
-      state.donts=cmd.donts;
+      const checked=cmd.enabled?sharedAgreement(cmd.dos,cmd.donts):null;
+      if(checked && (!canShare || checked.error))return empty(400);
+      state.dos=checked?.dos??cmd.dos;
+      state.donts=checked?.donts??cmd.donts;
     } else if(cmd.action==="add"){
       if(state.rows.length>=100)return empty(413);
       state.rows.unshift({id:randomUUID(),version,summary:cmd.summary,details:cmd.details});
@@ -88,7 +154,20 @@ export function registerProjectMemory(bb:BbPluginApi) {
     state.revision=version;
     if(Buffer.byteLength(JSON.stringify(state))>250_000)return empty(413);
     signal.throwIfAborted();
-    await bb.storage.kv.set(key,privateMemory.parse(state));
+    // Revoke first. A failed replacement must never expose an older grant or
+    // enable a new one before both writes have completed.
+    if(cmd.action==="agreements"){
+      enabled.delete(projectId);
+      await kv.delete(sharedPrefix+projectId);
+    }
+    await kv.set(key,privateMemory.parse(state));
+    if(cmd.action==="agreements" && cmd.enabled){
+      const value=grant.parse({projectId,enabled:true,dos:state.dos,donts:state.donts});
+      const text=guidance(value);
+      if(!text)return empty(400);
+      await kv.set(sharedPrefix+projectId,value);
+      enabled.set(projectId,text);
+    }
     return list();
   }
 
@@ -114,4 +193,5 @@ export function registerProjectMemory(bb:BbPluginApi) {
     } catch {return empty(503);}
     finally {if(writing)pending.delete(lock);}
   },{auth:"local"});
+  return {ready,instructions};
 }

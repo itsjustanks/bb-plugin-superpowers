@@ -17,7 +17,7 @@ const row={
   kind:"procedure",tags:["labels"],importance:62,pinned:true,sourceThreadId:"thr_origin",
   writeReason:"Original reason",version:3,createdAt:1,updatedAt:2,
 };
-function setup(){
+function setup(seed:Record<string,unknown>={}){
   const memories=[
     {...row},{...row,scope:"global",projectId:null,id:"mem_other",name:"other",summary:"Global"},
     {...row,projectId:"proj_ferry",id:"mem_boat",name:"boat",summary:"Sibling"},
@@ -34,12 +34,19 @@ function setup(){
   });
   const {bb,harness}=createFakePluginHost({pluginId:"superpowers",sdk:{projects:{get},plugins:{callRpc:rpc}} as never});
   clean.push(()=>harness.dispose());
-  registerProjectMemory(bb);
+  const keys=Object.keys(seed);
+  const list=vi.spyOn(bb.storage.kv,"list");
+  const read=vi.spyOn(bb.storage.kv,"get");
+  if(keys.length){
+    list.mockResolvedValueOnce(keys);
+    for(const key of keys)if(key.startsWith("project-memory:shared:"))read.mockResolvedValueOnce(seed[key]);
+  }
+  const store=registerProjectMemory(bb);
   const post=(body:unknown,owner=true)=>harness.fetchHttp("POST",PROJECT_MEMORY,{
     experimental_caller:owner?{kind:"owner",serverHostId:null}:{kind:"machine",hostId:"host_fixture"},
     headers:{"Content-Type":"application/json"},body:JSON.stringify(body),
   });
-  return {post,get,rpc,memories,bb};
+  return {post,get,rpc,memories,bb,store,read,list};
 }
 
 it("requires the owner, a valid project, bounded input and explicit forget confirmation",async()=>{
@@ -58,7 +65,7 @@ it("projects a summary-only list, then returns just the selected details",async(
   const {post}=setup();
   const response=await post({...native,action:"list"});
   expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(await response.json()).toEqual({...native,rows:[{id:row.id,summary:row.summary,version:3,name:row.name}]});
+  expect(await response.json()).toEqual({...native,unsupported:0,rows:[{id:row.id,summary:row.summary,version:3,name:row.name}]});
   expect(await (await post({...target,action:"inspect"})).json()).toEqual({...target,summary:row.summary,details:row.details});
 });
 
@@ -78,7 +85,7 @@ it("uses the current BB metadata and version and verifies receipts",async()=>{
   expect(changed.rows).toEqual([{id:row.id,summary:edit.summary,version:4,name:row.name}]);
   expect(rpc.mock.calls[1]?.[0].input).toEqual({id:row.id,expectedVersion:3,summary:edit.summary,details:edit.details,
     kind:row.kind,pinned:true,tags:row.tags,importance:row.importance});
-  expect(await (await post(forget)).json()).toEqual({...native,rows:[]});
+  expect(await (await post(forget)).json()).toEqual({...native,unsupported:0,rows:[]});
   expect(rpc.mock.calls[3]?.[0].input).toEqual({id:row.id,expectedVersion:3});
   rpc.mockResolvedValueOnce({memories:[row]}).mockResolvedValueOnce({deleted:{id:"mem_wrong",version:4}});
   expect((await post(forget)).status).toBe(503);
@@ -101,7 +108,7 @@ it("isolates private KV, rejects replay and saves agreements without consulting 
   expect((await post(rules)).status).toBe(409);
   expect((await post({...item,action:"forget",confirm:true})).status).toBe(409);
   const result=await post({...item,action:"forget",confirm:true,version:2});
-  expect(await result.json()).toEqual({...local,revision:4,rows:[],dos:rules.dos,donts:rules.donts});
+  expect(await result.json()).toEqual({...local,enabled:false,canShare:true,revision:4,rows:[],dos:rules.dos,donts:rules.donts});
   expect(await (await post({...local,projectId:"proj_ferry",action:"list"})).json()).toMatchObject({rows:[],dos:"",donts:""});
   expect(rpc).not.toHaveBeenCalled();
 });
@@ -114,4 +121,100 @@ it("fails closed on a mismatched saved project and never echoes plugin errors",a
   const response=await post({...native,action:"list"});
   expect(response.status).toBe(503);
   expect(await response.text()).toBe("");
+});
+
+it("tolerates unknown fields and broken unrelated native records, flagging only unsupported local rows",async()=>{
+  const {post,memories,rpc}=setup();
+  Object.assign(memories[0]!,{extra:"not on the wire"});
+  Object.assign(memories[1]!,{details:42});
+  Object.assign(memories[2]!,{version:null});
+  memories.push({...row,id:"mem_long",details:"a".repeat(16001)},{...row,id:"mem_wide",summary:"b".repeat(401)});
+  const response=await post({...native,action:"list"});
+  expect(await response.json()).toEqual({...native,unsupported:2,rows:[{id:row.id,name:row.name,summary:row.summary,version:3}]});
+  for(const id of ["mem_long","mem_wide"])for(const cmd of [edit,forget,{...target,action:"inspect"}])
+    expect((await post({...cmd,id})).status).toBe(409);
+  expect(rpc.mock.calls.every(([req])=>req.method==="listMemories")).toBe(true);
+  expect((await post(edit)).status).toBe(200);
+});
+
+it("checks aliases and duplicate IDs even on rows that fail native validation",async()=>{
+  const {post,rpc}=setup();
+  for(const collision of [{scope:"global",name:row.id},{name:row.id},{id:row.id,projectId:"proj_hill"}]){
+    for(const cmd of [edit,forget]){
+      rpc.mockResolvedValueOnce({memories:[null,row,collision]});
+      expect((await post(cmd)).status).toBe(409);
+    }
+  }
+  expect(rpc.mock.calls.every(([req])=>req.method==="listMemories")).toBe(true);
+});
+
+const share={...local,action:"agreements",revision:0,enabled:true,dos:"Weigh samples",donts:"Mix trays"};
+const prefix="project-memory:shared:";
+it("only contributes explicitly shared agreements, scoped and quoted, then revokes them",async()=>{
+  const {post,store,read,rpc,bb}=setup();
+  await store.ready;
+  expect(store.instructions(projectId)).toBeNull();
+  expect((await post(share,false)).status).toBe(403);
+  expect((await post(add)).status).toBe(200);
+  expect((await post({...target,action:"inspect"})).status).toBe(200);
+  expect(store.instructions(projectId)).toBeNull();
+  const cmd={...share,revision:1,dos:"Weigh\tcarefully\r\nCheck twice"};
+  const result=await post(cmd);
+  expect(await result.json()).toMatchObject({enabled:true,dos:"Weigh carefully\nCheck twice"});
+  expect(await bb.storage.kv.get(prefix+projectId)).toEqual({
+    projectId,enabled:true,dos:"Weigh carefully\nCheck twice",donts:share.donts,
+  });
+  read.mockClear();rpc.mockClear();
+  const text=store.instructions(projectId);
+  expect(text).toContain('Do "Weigh carefully\\nCheck twice"');
+  expect(text).toContain('Avoid "Mix trays"');
+  for(const value of [add.summary,add.details,row.summary,row.details])expect(text).not.toContain(value);
+  expect(store.instructions("proj_sibling")).toBeNull();
+  expect(read).not.toHaveBeenCalled();
+  expect(rpc).not.toHaveBeenCalled();
+  expect((await post({...cmd,enabled:false})).status).toBe(409);
+  expect(store.instructions(projectId)).toBe(text);
+  expect((await post({...cmd,revision:2,enabled:false})).status).toBe(200);
+  expect(store.instructions(projectId)).toBeNull();
+  expect(await bb.storage.kv.get(prefix+projectId)).toBeUndefined();
+});
+
+it("validates credentials, content and short limits only for opt-in",async()=>{
+  const {post,store}=setup();
+  for(const dos of ["password=fixture_only","x".repeat(401),"\t"]){
+    expect((await post({...share,dos,donts:""})).status).toBe(400);
+  }
+  const dos="x".repeat(401);
+  const privateSave=await post({...share,enabled:false,dos,donts:"password=fixture_only"});
+  expect(await privateSave.json()).toMatchObject({dos,enabled:false});
+  expect(store.instructions(projectId)).toBeNull();
+});
+
+it("restores only validated grants and never reads the private inventory at startup",async()=>{
+  const saved={projectId,enabled:true,dos:share.dos,donts:""};
+  const {store,list,read}=setup({
+    ["project-memory:owner:"+projectId]:{...local,dos:"private"},
+    [prefix+projectId]:saved,
+    [prefix+"proj_mismatch"]:saved,
+    [prefix+"proj_disabled"]:{...saved,projectId:"proj_disabled",enabled:false},
+    [prefix+"proj_unsafe"]:{...saved,projectId:"proj_unsafe",donts:"secret=demo_only"},
+    [prefix+"proj_invalid"]:{...saved,projectId:"proj_invalid",rows:[row]},
+  });
+  await store.ready;
+  expect(list).toHaveBeenCalledWith(prefix);
+  expect(read.mock.calls.every(([key])=>key.startsWith(prefix))).toBe(true);
+  expect(store.instructions(projectId)).toContain(share.dos);
+  for(const id of ["proj_mismatch","proj_disabled","proj_unsafe","proj_invalid"])expect(store.instructions(id)).toBeNull();
+});
+
+it("fails closed with missing APIs and discards a previous grant if a replacement fails",async()=>{
+  const {post,store,bb}=setup();
+  const noop=registerProjectMemory({} as typeof bb);
+  await noop.ready;
+  expect(noop.instructions(projectId)).toBeNull();
+  expect((await post(share)).status).toBe(200);
+  vi.spyOn(bb.storage.kv,"set").mockRejectedValueOnce(Error("Unavailable"));
+  expect((await post({...share,revision:1,dos:"Recount"})).status).toBe(503);
+  expect(store.instructions(projectId)).toBeNull();
+  expect(await bb.storage.kv.get(prefix+projectId)).toBeUndefined();
 });

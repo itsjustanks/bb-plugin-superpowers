@@ -20,3 +20,26 @@
   .sp-memory-private,.sp-memory-bb { grid-column:1; }
   .sp-memory-rules { grid-column:2; grid-row:1 / span 2; }
 }
+.sp-memory-share {
+  padding-block-start:.5rem; border-top:1px solid var(--pr-line);
+}
+.sp-memory-share label {
+  grid-template-columns:auto minmax(0,1fr); gap:.625rem; align-items:center;
+  min-height:var(--pr-hit); cursor:pointer; touch-action:manipulation;
+}
+.sp-memory-share input[type="checkbox"] {
+  width:1.125rem; height:1.125rem; min-height:0; margin:0; padding:0;
+  appearance:auto; cursor:pointer; accent-color:var(--foreground);
+}
+.sp-memory-share small { margin-top:.25rem; line-height:1.5; }
+.sp-memory-row span { min-width:0; white-space:pre-wrap; }
+.sp-memory textarea { width:100%; line-height:1.5; }
+@container sp-project (max-width:24rem) {
+  .sp-memory .sp-pr-block { gap:.625rem; }
+  .sp-memory .sp-pr-title { gap:.125rem .5rem; }
+  .sp-memory .sp-pr-title .sp-pr-actions { margin-inline-start:auto; }
+  .sp-memory .sp-pr-actions { gap:.25rem; }
+  .sp-memory .sp-pr-actions button { padding-inline:.5rem; }
+  .sp-memory .sp-memory-detail .sp-pr-actions button { white-space:normal; }
+  .sp-memory textarea { font-size:max(1rem,16px); }
+}
