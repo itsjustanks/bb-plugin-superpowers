@@ -1,0 +1,124 @@
+.sp-delegations {
+  display: grid;
+  min-width: 0;
+  gap: .625rem;
+}
+
+.sp-delegations-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .125rem .625rem;
+}
+
+.sp-delegations-heading > span,
+.sp-delegations-group > h4 {
+  color: var(--muted-foreground);
+  font-size: .75rem;
+}
+
+.sp-delegations-group {
+  min-width: 0;
+  border: 1px solid var(--pr-line, var(--border));
+  border-radius: .625rem;
+}
+
+.sp-delegations-group > h4 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  padding: .5rem .625rem;
+  font-weight: 550;
+}
+
+.sp-delegations ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.sp-delegations-chat,
+.sp-delegations-review li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-width: 0;
+  width: 100%;
+  border-top: 1px solid var(--pr-line, var(--border));
+  padding: .375rem .625rem;
+  font-size: .8125rem;
+  color: var(--foreground);
+  text-align: start;
+}
+
+.sp-delegations-chat > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-delegations-chat > small,
+.sp-delegations-review li > small {
+  flex: none;
+  max-inline-size: 45%;
+  text-align: end;
+}
+
+.sp-delegations-action {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: .375rem;
+  max-width: 100%;
+  border-radius: .5rem;
+  padding: .375rem .5rem;
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+  font-weight: 550;
+  text-align: start;
+}
+
+.sp-delegations-action > svg {
+  width: .875rem;
+  height: .875rem;
+  flex: none;
+}
+
+.sp-delegations-chat,
+.sp-delegations-action {
+  min-height: max(44px, 2.75rem);
+}
+
+.sp-delegations-chat:focus-visible,
+.sp-delegations-action:focus-visible {
+  outline: 2px solid var(--ring, var(--foreground));
+  outline-offset: -2px;
+}
+
+.sp-delegations-group li:last-child > button {
+  border-radius: 0 0 .625rem .625rem;
+}
+
+.sp-delegations-review > div:not([hidden]) {
+  display: grid;
+  gap: .5rem;
+  padding: .625rem;
+  border: 1px solid var(--pr-line, var(--border));
+  border-radius: .625rem;
+}
+
+.sp-delegations-review p strong {
+  display: inline;
+  color: var(--foreground);
+}
+
+@media (hover: hover) {
+  .sp-delegations-chat:hover,
+  .sp-delegations-action:hover {
+    color: var(--foreground);
+    background: var(--pr-surface, var(--muted));
+  }
+}
