@@ -1,0 +1,67 @@
+.sp-context-sources {
+  min-width: 0;
+  border: 1px solid var(--pr-line, var(--border));
+  border-radius: .875rem;
+  color: var(--foreground);
+  background: var(--background);
+  font-size: .8125rem;
+}
+.sp-context-sources > summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding-inline: .75rem;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.sp-context-sources > summary::-webkit-details-marker { display: none; }
+.sp-context-sources > summary > span { flex: 1; }
+.sp-context-sources > summary > svg:last-child { color: var(--muted-foreground); }
+.sp-context-sources[open] > summary > svg:last-child { transform: rotate(180deg); }
+.sp-context-sources :where(summary, button, a):focus-visible {
+  outline: .125rem solid var(--ring);
+  outline-offset: -.125rem;
+}
+.sp-source-body {
+  display: grid;
+  gap: .75rem;
+  padding: 0 .75rem .75rem;
+}
+.sp-source-body :is(h4, p, ul) { margin: 0; }
+.sp-source-body ul { padding: 0; list-style: none; }
+.sp-source-body p { color: var(--muted-foreground); overflow-wrap: anywhere; }
+.sp-source-body section { border-top: 1px solid var(--pr-line, var(--border)); padding-top: .75rem; }
+.sp-source-body h4 { margin-bottom: .25rem; font-size: .8125rem; font-weight: 650; }
+.sp-source-body li { padding-block: .35rem; }
+.sp-source-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: .65rem;
+  min-width: 0;
+}
+.sp-source-label > span { color: var(--muted-foreground); font-size: .75rem; }
+.sp-source-label strong { font-weight: 550; }
+.sp-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 1.75rem;
+  padding: 0;
+  border-radius: .25rem;
+  text-align: start;
+  color: inherit;
+}
+.sp-source-link:hover { text-decoration: underline; }
+.sp-context-sources svg { width: 1rem; height: 1rem; flex: none; }
+.sp-source-link svg { width: .75rem; height: .75rem; }
+.sp-source-preferences { display: grid; margin-bottom: .25rem; }
+
+@media (pointer: coarse) {
+  .sp-source-link { min-height: 2.75rem; }
+}

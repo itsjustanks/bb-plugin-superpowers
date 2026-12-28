@@ -1,0 +1,13 @@
+.sp-project-mcp .sp-pr-link { min-height: var(--pr-hit, 2.25rem); }
+.sp-project-mcp .sp-pr-title .sp-pr-link { text-align: start; }
+.sp-project-mcp .sp-pr-connection > div { flex-basis: 10rem; }
+.sp-project-mcp .sp-pr-connection select { flex: 0 1 auto; }
+.sp-project-mcp .sp-pr-review:focus-visible { outline: .125rem solid var(--ring); }
+.sp-project-mcp .sp-pr-actions button {
+  white-space: normal;
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .sp-project-mcp { --pr-hit: 2.75rem; }
+}
