@@ -79,15 +79,19 @@ export function registerProjectMemory(bb:BbPluginApi) {
     typeof kv.delete==="function";
   const instructions=(projectId:string)=>enabled.get(projectId)??null;
 
+  async function persisted(projectId:string){
+    const parsed=grant.safeParse(await kv.get(sharedPrefix+projectId));
+    return parsed.success && parsed.data.projectId===projectId?guidance(parsed.data):null;
+  }
+
   async function restore(){
     const restored=new Map<string,string>();
     const keys=await kv.list(sharedPrefix);
     for(const key of keys){
       if(!key.startsWith(sharedPrefix) || !projectKey.safeParse(key.slice(sharedPrefix.length)).success)continue;
-      const parsed=grant.safeParse(await kv.get(key));
-      if(!parsed.success || key!==sharedPrefix+parsed.data.projectId)continue;
-      const text=guidance(parsed.data);
-      if(text)restored.set(parsed.data.projectId,text);
+      const projectId=key.slice(sharedPrefix.length);
+      const text=await persisted(projectId);
+      if(text)restored.set(projectId,text);
     }
     for(const [id,text] of restored)enabled.set(id,text);
   }
@@ -131,7 +135,10 @@ export function registerProjectMemory(bb:BbPluginApi) {
     const raw=await kv.get(key);
     const state=privateMemory.parse(raw===undefined?{projectId,source,revision:0,dos:"",donts:"",rows:[]}:raw);
     if(state.projectId!==projectId)return empty(409);
-    const list=()=>index({...state,enabled:enabled.has(projectId),canShare,rows:state.rows.map(({id,version,summary})=>({id,version,summary}))});
+    // Show the durable grant on refresh, even if restoration failed or a
+    // write acknowledgement was lost. Reading never enables instructions.
+    const list=async()=>index({...state,enabled:!!await persisted(projectId),canShare,
+      rows:state.rows.map(({id,version,summary})=>({id,version,summary}))});
     if(cmd.action==="list")return list();
     if("revision" in cmd && state.revision!==cmd.revision)return empty(409);
     const version=state.revision+1;
@@ -157,8 +164,15 @@ export function registerProjectMemory(bb:BbPluginApi) {
     // Revoke first. A failed replacement must never expose an older grant or
     // enable a new one before both writes have completed.
     if(cmd.action==="agreements"){
+      try {await kv.delete(sharedPrefix+projectId);}
+      catch (error) {
+        // A rejected delete may have committed. Keep only the last approved
+        // text if storage confirms it still exists. Never save the draft.
+        const remaining=await persisted(projectId).catch(()=>null);
+        if(remaining!==enabled.get(projectId))enabled.delete(projectId);
+        throw error;
+      }
       enabled.delete(projectId);
-      await kv.delete(sharedPrefix+projectId);
     }
     await kv.set(key,privateMemory.parse(state));
     if(cmd.action==="agreements" && cmd.enabled){

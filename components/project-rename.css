@@ -1,0 +1,23 @@
+.sp-rename {
+  --pr-hit:max(44px,2.75rem);
+  min-width:0; overflow-wrap:anywhere;
+}
+.sp-rename-name {
+  display:flex; min-width:0; align-items:center; justify-content:space-between; gap:.5rem;
+}
+.sp-rename-name > div { min-width:0; }
+.sp-rename small { display:block; color:var(--muted-foreground); font-size:.75rem; }
+.sp-rename-name strong {
+  display:block; color:var(--foreground); font-size:.9375rem; font-weight:570; line-height:1.4;
+}
+.sp-rename.sp-work-form {
+  display:flex; flex-wrap:wrap; align-items:flex-end; gap:.5rem;
+}
+.sp-rename.sp-work-form label { flex:1 1 15rem; min-width:0; }
+.sp-rename.sp-work-form input { width:100%; box-sizing:border-box; }
+.sp-rename .sp-pr-actions { flex-wrap:wrap; margin-inline-start:auto; }
+.sp-rename [role=alert] { flex-basis:100%; font-size:.8125rem; }
+@container sp-project (max-width:26rem) {
+  .sp-rename.sp-work-form label { flex-basis:100%; }
+  .sp-rename.sp-work-form input { font-size:max(1rem,16px); }
+}

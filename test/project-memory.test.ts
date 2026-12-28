@@ -218,3 +218,42 @@ it("fails closed with missing APIs and discards a previous grant if a replacemen
   expect(store.instructions(projectId)).toBeNull();
   expect(await bb.storage.kv.get(prefix+projectId)).toBeUndefined();
 });
+
+it("keeps an unrevoked grant visible for retry, without sharing the proposed private text",async()=>{
+  const {post,store,bb}=setup();
+  expect((await post(share)).status).toBe(200);
+  const previous=store.instructions(projectId);
+  const disable={...share,revision:1,enabled:false,dos:"Only on the private shelf"};
+  const kv=bb.storage.kv;
+  vi.spyOn(kv,"delete").mockRejectedValueOnce(Error("Storage unavailable"));
+  expect((await post(disable)).status).toBe(503);
+  expect(await (await post({...local,action:"list"})).json()).toMatchObject({
+    enabled:true,revision:1,dos:share.dos,donts:share.donts,
+  });
+  expect(store.instructions(projectId)).toBe(previous);
+  expect(previous).not.toContain(disable.dos);
+  const key=prefix+projectId;
+  const reload=setup({[key]:await kv.get(key)});
+  await reload.store.ready;
+  expect(reload.store.instructions(projectId)).toBe(previous);
+  expect(await (await post(disable)).json()).toMatchObject({enabled:false,revision:2,dos:disable.dos});
+  expect(store.instructions(projectId)).toBeNull();
+  expect(await kv.get(key)).toBeUndefined();
+  const after=setup({[key]:await kv.get(key)});
+  await after.store.ready;
+  expect(after.store.instructions(projectId)).toBeNull();
+});
+
+it("does not retain permission when deletion succeeded but acknowledgement failed",async()=>{
+  const {post,store,bb}=setup();
+  expect((await post(share)).status).toBe(200);
+  const kv=bb.storage.kv;
+  const remove=kv.delete.bind(kv);
+  vi.spyOn(kv,"delete").mockImplementationOnce(async key=>{
+    await remove(key);
+    throw Error("Missing confirmation");
+  });
+  expect((await post({...share,revision:1,enabled:false})).status).toBe(503);
+  expect(store.instructions(projectId)).toBeNull();
+  expect(await (await post({...local,action:"list"})).json()).toMatchObject({enabled:false});
+});
