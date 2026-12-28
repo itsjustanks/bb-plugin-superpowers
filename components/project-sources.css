@@ -65,3 +65,19 @@
 @media (pointer: coarse) {
   .sp-source-link { min-height: 2.75rem; }
 }
+
+.sp-context-sources :is(summary, section, li, strong, a, button) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sp-source-body, .sp-source-preferences { grid-template-columns: minmax(0, 1fr); }
+.sp-source-label > strong, .sp-source-link { max-width: 100%; }
+.sp-source-link { white-space: normal; }
+
+@container sp-project (min-width: 46rem) {
+  .sp-source-body ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+}

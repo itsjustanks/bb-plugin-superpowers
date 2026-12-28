@@ -4,23 +4,27 @@ import {
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import {
-  checkout, editableText, projectSkillPath, projectSkills, readProjectDoc, saveProjectDoc,
-  type Checkout, type DocumentTarget, type ProjectDoc,
+  checkout, editableText, projectSkillPath, projectSkills, readProjectDoc, recheckCheckout, saveProjectDoc,
+  type Checkout, type DocumentTarget, type ProjectDoc, type ProjectSkill,
 } from "@/lib/project-context";
 import { folderResult, previewTarget, requestGuide } from "@/lib/project-guides";
 import { ProjectGuide } from "./project-guide";
 import { ProjectNotes } from "./project-notes";
 import { ProjectRename } from "./project-rename";
 import { ProjectKnowledge } from "./project-knowledge";
+import { ProjectSources } from "./project-sources";
 import { Input } from "./ui/input";
 import { Icon } from "./ui/icon";
+import "./project-resources.css";
 
 // Render only the response for the current selection, even for a host which
 // finishes a directory scan after the user has changed checkouts.
-function useRead<T>(key:string,load:(signal:AbortSignal)=>Promise<T>,delay=0) {
+function useRead<T>(key:string,load:(signal:AbortSignal)=>Promise<T>,{delay=0,active=true}={}) {
   const request=useMemo(()=>({key}),[key]);
   const [data,show]=useState<{request:typeof request;result:T|null}>();
   useEffect(()=>{
+    // Pause hidden panels without losing the revision behind an open draft.
+    if(!active || request===data?.request)return;
     const controller=new AbortController();
     const signal=controller.signal;
     const timeout=setTimeout(()=>{
@@ -28,7 +32,7 @@ function useRead<T>(key:string,load:(signal:AbortSignal)=>Promise<T>,delay=0) {
         .catch(()=>{if(!signal.aborted)show({request,result:null});});
     },delay);
     return ()=>{clearTimeout(timeout);controller.abort();};
-  },[request]);
+  },[request,active]);
   return request===data?.request?data.result:undefined;
 }
 
@@ -39,6 +43,7 @@ const label=(s:Checkout)=>[basename(s.root),s.branch].filter(Boolean).join(" · 
 type GuideTab = "context" | "skills" | "files";
 type GuideProps = {
   project: Project; threads: Thread[]; current?: Thread; onReading?: (open: boolean) => void;
+  onNavigate?: (tab: "knowledge" | "skills" | "memory") => void;
   tab: GuideTab | null; selected?: string; select: (id: string) => void; inChat: boolean;
 };
 
@@ -46,11 +51,13 @@ export function ProjectContext(props:GuideProps) {
   return <Context key={props.project.id} {...props}/>;
 }
 
-function Context({project,threads,current,onReading,tab,selected,select,inChat}:GuideProps) {
+function Context({project,threads,current:parent,onReading,onNavigate,tab,selected,select,inChat}:GuideProps) {
+  const visible=(t:Thread)=>t.projectId===project.id && !t.isHidden && !t.isArchived && t.archivedAt==null;
+  const current=parent && visible(parent)?parent:undefined;
   const sources=new Map<string,Thread>();
   for(const t of current?[current,...threads]:threads){
     const env=t.environment;
-    if(t.projectId===project.id && env?.id && !sources.has(env.id))sources.set(env.id,t);
+    if(visible(t) && env?.id && !sources.has(env.id))sources.set(env.id,t);
   }
   const [writing, keepNotes] = useState(false);
   const [renaming,keepName]=useState(false);
@@ -59,17 +66,18 @@ function Context({project,threads,current,onReading,tab,selected,select,inChat}:
   const sdk=useSdk();
   const choice=selected??current?.environment?.id??"";
   const row=sources.get(choice);
-  const key=JSON.stringify([project.id,choice,row?.environment?.path,row?.environment?.branchName,attempt]);
+  const key=JSON.stringify([project.id,project.isPersonal,choice,!!row,row?.host?.id,row?.environment?.path,row?.environment?.branchName,attempt]);
   const [doc,open]=useState<{source:Checkout;target:DocumentTarget;tab:GuideTab}>();
   const scroll=useRef<HTMLDivElement>(null);
   const opener=useRef<HTMLElement|null>(null);
   const source=useRead(key,async signal=>{
     if(!choice && project.isPersonal || (choice && !row))throw Error();
     const s=await checkout(sdk,project.id,choice||null,signal);
+    if(row?.host?.id && row.host.id!==s.hostId)throw Error();
     if(row?.environment?.path && row.environment.path!==s.root)throw Error();
     if(row?.environment?.branchName && row.environment.branchName!==s.branch)throw Error();
     return s;
-  });
+  },{active:!!tab});
   const reading = !!doc && doc.tab===tab;
   const sameCheckout=!!source && !!doc && source.hostId===doc.source.hostId && source.root===doc.source.root &&
     source.environmentId===doc.source.environmentId && source.branch===doc.source.branch;
@@ -94,12 +102,7 @@ function Context({project,threads,current,onReading,tab,selected,select,inChat}:
   {doc && <div hidden={!reading}>
     {"file" in doc.target?<ProjectGuide source={doc.source} file={doc.target.file} active={reading}
       current={sameCheckout} close={back} back={doc.tab==="files"?"Files":"Context"}/>:
-      <Reader source={doc.source} target={doc.target} close={back} origin={doc.tab}/>}
-  </div>}
-  {(writing || renaming || adding || tab==="context") && <div className="sp-pr-profile" hidden={tab!=="context" || reading}>
-    {!project.isPersonal && <ProjectRename projectId={project.id} name={project.name} onWriting={keepName}/>}
-    <ProjectNotes projectId={project.id} threads={threads} current={current} inChat={inChat} onWriting={keepNotes}/>
-    <ProjectKnowledge projectId={project.id} current={current} inChat={inChat} onWriting={keepUpload}/>
+      <Reader source={doc.source} target={doc.target} close={back} origin={doc.tab} active={reading} current={sameCheckout}/>}
   </div>}
   <div className="sp-pr-context" hidden={reading || !tab} ref={scroll} tabIndex={-1}>
     <div className="sp-pr-source">
@@ -120,56 +123,108 @@ function Context({project,threads,current,onReading,tab,selected,select,inChat}:
         <Icon name="ArrowReloadHorizontal"/>
       </button>
     </div>
-    {source===undefined?<p role="status">Checking the workspace…</p>:source===null?
+    {source===undefined?<p role="status">Checking the workspace…</p>:source===null &&
       <p role="alert">{project.isPersonal && !choice?"Personal has no shared project folder. Open a chat with a checkout to see its files.":
-        "This checkout is unavailable. Check the machine or choose another workspace."}</p>:
-    <div key={key} className="sp-pr-panels sp-pr-single">
-      {tab==="context" && <section className="sp-pr-block">
-        <h3>Project guides</h3>
-        <div className="sp-pr-docs sp-guide-pair">
-          {(["AGENTS.md","README.md"] as const).map(file=>
-            <button key={file} type="button" data-doc={file} onClick={()=>inspect({file})}>
-              <Icon name={file==="AGENTS.md"?"Sparkles":"FileText"}/>
-              <span><strong>{file}</strong><small>{file==="AGENTS.md"?"Instructions for agents":"How this project works"}</small></span>
-              <Icon name="ChevronRight"/>
-            </button>)}
-        </div>
-      </section>}
-      {tab==="skills" && <section className="sp-pr-block">
-        <h3>Project skills</h3>
-        <SkillList source={source} open={inspect}/>
-      </section>}
-      {tab==="files" && !reading && <Folder source={source} open={inspect}/>}
-    </div>}
-  </div></>;
+        "This checkout is unavailable. Check the machine or choose another workspace."}</p>}
+    <div className="sp-pr-panels sp-pr-single">
+      {tab==="context" && <Resources ready={!!source} open={inspect} onNavigate={onNavigate} busy={inProgress}/>}
+      {tab==="skills" && source && <SkillList key={key} source={source} open={inspect} active={!reading}/>}
+      {tab==="files" && source && !reading && <Folder key={key} source={source} open={inspect}/>}
+    </div>
+  </div>
+  {(writing || renaming || adding || tab==="context") && <div className="sp-pr-profile" hidden={tab!=="context" || reading}>
+    {!project.isPersonal && <ProjectRename projectId={project.id} name={project.name} onWriting={keepName}/>}
+    <ProjectNotes projectId={project.id} threads={threads} current={current} inChat={inChat} onWriting={keepNotes}/>
+    {!onNavigate && <ProjectKnowledge projectId={project.id} current={current} inChat={inChat} onWriting={keepUpload}/>}
+  </div>}
+  {tab==="context" && !reading && <ProjectSources projectId={project.id} threadId={current?.id}
+    key={JSON.stringify([current?.id,current?.providerId,current?.parentThreadId,current?.sourceThreadId,current?.originKind,
+      current?.environment?.id,current?.host?.id,
+      current?.environment?.path,current?.environment?.branchName])} navigationDisabled={inProgress}/>}
+  </>;
 }
 
-function SkillList({source,open}:{source:Checkout;open:Open}){
-  const sdk=useSdk();
-  const skills=useRead("skills",signal=>projectSkills(sdk,source,signal));
-  const [query,search]=useState("");
-  const [limit,extend]=useState(24);
-  if(skills===undefined)return <p role="status">Checking project skills…</p>;
-  if(!skills)return <p role="alert">BB couldn’t list skills for this checkout. Check the selected machine.</p>;
-  if(!skills.length)return <p>No project skills found. BB looks for project guides in folders such as .bb/skills.</p>;
-  const visible=skills.filter(i=>(i.name+" "+(i.description??"")).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return <>
-    {skills.length>4 && <Input type="search" aria-label="Find project skills" placeholder="Find project skills"
-      value={query} onChange={e=>search(e.target.value)}/>}
-    {!visible.length && <p>No matching project skills.</p>}
-    {(["bb-project","shared-project","provider-project"] as const).map((scope,index)=>{
-      const rows=visible.slice(0,limit).filter(i=>i.scope===scope);
-      return rows.length?<div key={scope} className="sp-pr-docs">
-        <small>{["BB","Shared","Provider"][index]}</small>
-        {rows.map(item=><button type="button" key={item.id} data-doc={item.id} onClick={()=>open({skill:item})}>
-          <span><strong>{item.name}</strong><small>{item.description || projectSkillPath(source,item)}</small>
-            {!!item.providers.length && <small>{item.providers.join(" · ")}</small>}</span>
+const destinations=[
+  ["skills","Skills","Layers","Browse this checkout"],
+  ["knowledge","Knowledge","Folder","Private reference files"],
+  ["memory","Memory","BookOpen","Memories and working agreements"],
+] as const;
+
+function Resources({ready,open,onNavigate,busy}:Pick<GuideProps,"onNavigate"> & {ready:boolean;open:Open;busy:boolean}){
+  return <section className="sp-pr-block sp-resources" aria-label="Project resources">
+    <h3>Project resources</h3>
+    <div className="sp-pr-docs sp-resource-list">
+      {(["AGENTS.md","README.md"] as const).map(file=>
+        <button key={file} type="button" data-doc={file} disabled={!ready || busy} onClick={()=>open({file})}>
+          <Icon name={file==="AGENTS.md"?"Sparkles":"FileText"}/>
+          <span><strong>{file}</strong><small>{file==="AGENTS.md"?"Root instructions":"Project overview"}</small></span>
           <Icon name="ChevronRight"/>
         </button>)}
-      </div>:null;
-    })}
-    {visible.length>limit && <button type="button" className="sp-pr-link" onClick={()=>extend(n=>n+24)}>More skills</button>}
-  </>;
+    </div>
+    {onNavigate && <div className="sp-pr-docs sp-resource-list sp-resource-tabs">
+      {destinations.map(([tab,name,icon,hint])=>
+        <button key={tab} type="button" disabled={busy} onClick={()=>onNavigate(tab)}>
+          <Icon name={icon}/><span><strong>{name}</strong><small>{hint}</small></span>
+          <Icon name="ChevronRight"/>
+        </button>)}
+    </div>}
+    {busy?<p role="status">Finish your edits before opening another resource.</p>:
+      <p>Providers may load AGENTS.md and use skills from this checkout. For a pinned bot, check Bot settings → Rules.</p>}
+  </section>;
+}
+
+const origins=[
+  ["bb-project","BB"],["shared-project","Shared"],["provider-project","Provider"],
+] as const;
+
+function SkillList({source,open,active}:{source:Checkout;open:Open;active:boolean}){
+  const sdk=useSdk();
+  const skills=useRead("skills",async signal=>{
+    const items=await projectSkills(sdk,source,signal);
+    await recheckCheckout(sdk,source,signal);
+    return items;
+  },{active});
+  const [query,search]=useState("");
+  const term=query.trim().toLocaleLowerCase();
+  const visible=!term?skills:skills?.filter(item=>
+    [item.name,item.description,projectSkillPath(source,item),...item.providers]
+      .some(value=>value?.toLocaleLowerCase().includes(term)));
+  return <section className="sp-pr-block sp-skills" aria-label="Project skills">
+    <div className="sp-pr-title">
+      <h3>Project skills</h3>
+      {skills && <small role="status">{term?visible?.length+" of ":""}{skills.length} available</small>}
+    </div>
+    {skills===undefined?<p role="status">Checking project skills…</p>:!skills?
+      <p role="alert">BB couldn’t list skills for this checkout. Check the selected machine.</p>:
+      !skills.length?<p>BB found no project skills in this checkout.</p>:<>
+        <p>BB lists these skills for this checkout. Which ones an agent loads depends on the provider and task.</p>
+        {skills.length>4 && <Input type="search" aria-label="Find project skills" placeholder="Find project skills"
+          value={query} onChange={e=>search(e.target.value)}/>}
+        {!visible?.length && <p>No matching project skills.</p>}
+        {origins.map(([scope,name])=>{
+          const rows=visible?.filter(item=>item.scope===scope);
+          return rows?.length?<SkillGroup key={scope} name={name} rows={rows} source={source} open={open}/>:null;
+        })}
+      </>}
+  </section>;
+}
+
+function SkillGroup({name,rows,source,open}:{name:string;rows:ProjectSkill[];source:Checkout;open:Open}){
+  const [limit,extend]=useState(12);
+  return <section className="sp-skill-group" aria-label={name}>
+    <h4>{name} <span>{rows.length}</span></h4>
+    <div className="sp-pr-docs sp-skill-list">
+      {rows.slice(0,limit).map(item=><button type="button" key={item.id} data-doc={item.id} onClick={()=>open({skill:item})}>
+        <span><strong dir="auto">{item.name}</strong>
+          {item.description && <small dir="auto">{item.description}</small>}
+          <small className="sp-skill-path">{projectSkillPath(source,item)}</small>
+          {!!item.providers.length && <small>{item.providers.join(" · ")}</small>}
+        </span>
+        <Icon name="ChevronRight"/>
+      </button>)}
+    </div>
+    {rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>extend(n=>n+12)}>More {name} skills</button>}
+  </section>;
 }
 
 function Folder({source:s,open}:{source:Checkout;open:Open}) {
@@ -179,7 +234,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   const [limit,extend]=useState(45);
   const query=term.trim();
   const data=useRead(JSON.stringify([folder,query]),async signal=>
-    folderResult.parse(await requestGuide({action:"list",source:s,folder,query},signal)),query?230:0);
+    folderResult.parse(await requestGuide({action:"list",source:s,folder,query},signal)),{delay:query?230:0});
   const [preview,show]=useState<string>();
   const request=useRef<AbortController>(undefined);
   const trigger=useRef<HTMLButtonElement>(null);
@@ -239,14 +294,17 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   </section>;
 }
 
-function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;target:Extract<DocumentTarget,{skill:unknown}>;close:(changed:boolean)=>void}){
+function Reader({source,target,close,origin,active,current}:{
+  origin:GuideTab;source:Checkout;target:{skill:ProjectSkill};close:(changed:boolean)=>void;active:boolean;current:boolean;
+}){
   const sdk=useSdk();
-  const result=useRead("document",signal=>readProjectDoc(sdk,source,target,signal));
+  const result=useRead("document",signal=>readProjectDoc(sdk,source,target,signal),{active:active && current});
   const [saved,update]=useState<ProjectDoc>();
   const [edit,change]=useState<string>();
   const [busy,wait]=useState(false);
   const [failed,fail]=useState(false);
-  const lock=useRef(false);
+  const pending=useRef<AbortController>(undefined);
+  useLayoutEffect(()=>()=>pending.current?.abort(),[active,current]);
   const heading=useRef<HTMLHeadingElement>(null);
   const path=projectSkillPath(source,target.skill);
   const doc=saved??result;
@@ -254,35 +312,51 @@ function Reader({source,target,close,origin}:{origin:GuideTab;source:Checkout;ta
   const changed=content!==undefined && content!==doc?.text;
   useLayoutEffect(()=>{heading.current?.focus();},[]);
   async function save(){
-    if(!changed || lock.current || !content?.trim() || failed || !doc)return;
-    lock.current=true;
+    if(!active || !current || !changed || pending.current || !content?.trim() || failed || !doc)return;
+    const {signal}=pending.current=new AbortController();
     wait(true);
     try {
-      update(await saveProjectDoc(sdk,source,target,doc,content));
+      // The SDK write has no abort signal. Recheck after the asynchronous
+      // skill lookup, immediately before committing the revision.
+      const updated=await saveProjectDoc({
+        projects:sdk.projects,environments:sdk.environments,files:sdk.files,system:sdk.system,
+        skills:{
+          ...sdk.skills,
+          list:args=>sdk.skills.list({...args,signal}),
+          update:async args=>{
+            await recheckCheckout(sdk,source,signal);
+            signal.throwIfAborted();
+            return sdk.skills.update(args);
+          },
+        },
+      },source,target,doc,content,signal);
+      signal.throwIfAborted();
+      update(updated);
       change(undefined);
       heading.current?.focus();
     } catch {fail(true);}
-    finally {lock.current=false;wait(false);}
+    finally {pending.current=undefined;wait(false);}
   }
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block">
       <div className="sp-pr-title">
         <button type="button" className="sp-pr-link" disabled={busy || changed} onClick={()=>close(!!saved)}><Icon name="ArrowLeft"/>{{context:"Context",skills:"Skills",files:"Files"}[origin]}</button>
-        {doc?.editable && edit===undefined && <button type="button" className="sp-pr-link" onClick={()=>change(doc.text)}>Edit</button>}
+        {active && current && doc?.editable && edit===undefined && <button type="button" className="sp-pr-link" onClick={()=>change(doc.text)}>Edit</button>}
       </div>
       <h3 ref={heading} tabIndex={-1}>{path}</h3>
       <small title={source.root}>{label(source)}</small>
-      {doc===undefined?<p role="status">Opening document…</p>:doc===null && edit===undefined?
+      {!current && <p role="alert">The checkout changed. Copy any edits before closing.</p>}
+      {!current && edit===undefined?null:doc===undefined?<p role="status">Opening document…</p>:doc===null && edit===undefined?
         <p role="alert">Couldn’t open this document. Check that it exists here, is UTF-8 text and fits within 128 KiB.</p>:
         edit===undefined && doc?<>{saved && <p role="status">Saved to this checkout.</p>}
           <pre>{doc.text || "Empty file"}</pre></>:
-        <><textarea autoFocus aria-label="Edit document" spellCheck={false} value={edit??""} disabled={busy} onChange={e=>change(e.target.value)}/>
+        <><textarea autoFocus aria-label="Edit document" spellCheck={false} value={edit??""} readOnly={!current} disabled={busy} onChange={e=>change(e.target.value)}/>
           <p>Saving changes this file for everyone using this checkout. Nothing is committed.</p>
           {!editableText(content??"") && <p role="alert">Use a text file up to 128 KiB.</p>}
           {failed && <p role="alert">Couldn’t confirm the save. Copy your edits and reopen the file to check for changes.</p>}
           <div className="sp-pr-actions">
             <button type="button" disabled={busy} onClick={()=>{change(undefined);fail(false);}}>{changed?"Discard edits":"Cancel"}</button>
-            <button type="button" className="sp-pr-primary" disabled={busy || failed || !changed || !content?.trim() || !editableText(content)}
+            <button type="button" className="sp-pr-primary" disabled={!active || !current || busy || failed || !changed || !content?.trim() || !editableText(content)}
               onClick={()=>void save()}>{busy?"Saving…":"Save changes"}</button>
           </div>
         </>}
