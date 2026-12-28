@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from "react";
+import { experimental_ProviderModelPicker as ModelPicker, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
+import { SUBTHREAD_INSTRUCTIONS_MAX, subthreadDraft, type SubthreadReview } from "@/lib/project-work";
+import { requestProjectWork, useMounted } from "./project-work";
+import { Icon } from "./ui/icon";
+
+type Props = { projectId:string; parent:Thread; close:()=>void; opened:(threadId:string)=>void };
+type LaunchState = "idle" | "starting" | "started" | "blocked";
+
+export function ProjectSubthread(props:Props) {
+  const { projectId, parent } = props;
+  if(parent.projectId!==projectId || parent.isHidden || parent.isArchived || parent.archivedAt!=null)return null;
+  return <SubthreadForm key={JSON.stringify([projectId,parent.id,parent.environment?.id,parent.providerId])} {...props}/>;
+}
+
+function SubthreadForm({ projectId,parent,close,opened }:Props) {
+  const [title,setTitle]=useState("");
+  const [instructions,setInstructions]=useState("");
+  const [review,setReview]=useState<SubthreadReview|null>();
+  const [session,setSession]=useState<SubthreadReview["selection"]>();
+  const [workspace,setWorkspace]=useState<"worktree"|"reuse">("reuse");
+  const [state,setState]=useState<LaunchState>("idle");
+  const [error,setError]=useState("");
+  const sent=useRef(false);
+  const mounted=useMounted();
+  const parentId=parent.id;
+  const providerId=parent.providerId;
+  const environmentId=parent.environment?.id??null;
+  const parentName=parent.displayTitle || review?.parent || parentId;
+
+  useEffect(()=>{
+    const ctl=new AbortController();
+    void requestProjectWork({action:"subthread-review",projectId,parentId},ctl.signal).then(data=>{
+      if(ctl.signal.aborted)return;
+      if(data.environmentId!==environmentId || data.selection.providerId!==providerId)throw Error();
+      setSession(data.selection);
+      setWorkspace(data.base?"worktree":"reuse");
+      setReview(data);
+    }).catch(()=>{if(!ctl.signal.aborted)setReview(null);});
+    return ()=>ctl.abort();
+  },[projectId,parentId,environmentId,providerId]);
+
+  const draft=subthreadDraft.safeParse({title:title.trim(),instructions});
+  const ready=review && session?.providerId===providerId && draft.success && state==="idle"
+    ? {token:review.token,fields:draft.data,session} : null;
+  async function start(){
+    if(!ready || sent.current)return;
+    sent.current=true;
+    setState("starting");
+    const {serviceTier,...selection}=ready.session;
+    let childId:string;
+    try {
+      const receipt=await requestProjectWork({action:"subthread-launch",projectId,parentId,token:ready.token,
+        ...ready.fields,workspace,selection:{...selection,...(serviceTier && serviceTier!=="default"?{serviceTier}:{})}});
+      childId=receipt.childId;
+    } catch (err) {
+      const code=err instanceof Error?err.message:"";
+      const message=code==="422"?"This model or workspace can’t start with Accept edits. Close the form and choose another option.":
+        code==="409"?"The parent chat or its launch settings changed. Close the form and review again.":
+        code==="412"?"These instructions were already submitted with this title. Check the parent’s subthreads for the result.":
+        "Couldn’t confirm the start. Check the parent’s subthreads before trying again.";
+      if(mounted.current){setState("blocked");setError(message);}
+      else toast.error(message);
+      return;
+    }
+    if(!mounted.current){toast.success("Subthread started under "+parentName);return;}
+    setState("started");
+    opened(childId);
+  }
+
+  return <form className="sp-pr-block sp-work-form sp-work-subthread" aria-label="New subthread"
+    onSubmit={event=>event.preventDefault()}>
+    <header>
+      <h3>New subthread</h3>
+      <p>Parent chat · <strong>{parentName}</strong></p>
+    </header>
+    <label>Title (optional)<input value={title} maxLength={240} disabled={state!=="idle"}
+      onChange={event=>setTitle(event.target.value)}/></label>
+    <label>Instructions<textarea autoFocus required rows={4} value={instructions}
+      maxLength={SUBTHREAD_INSTRUCTIONS_MAX} disabled={state!=="idle"}
+      onChange={event=>setInstructions(event.target.value)}/></label>
+    {review===undefined && <p role="status">Checking the parent chat…</p>}
+    {review===null && <p role="alert">This chat can’t start a subthread right now. Check its workspace and model in BB.</p>}
+    {review && session && <>
+      <div className="sp-work-model" role="group" aria-label="Model">
+        <strong>Model</strong>
+        <ModelPicker value={session} onChange={setSession} allowProviderChange={false} disabled={state!=="idle"}
+          routing={environmentId?{kind:"environment",environmentId}:{kind:"project",projectId}}/>
+      </div>
+      {review.base ? <label>Workspace<select value={workspace} disabled={state!=="idle"}
+        onChange={event=>setWorkspace(event.target.value==="worktree"?"worktree":"reuse")}>
+        <option value="worktree">New managed worktree</option>
+        <option value="reuse">Share parent checkout</option>
+      </select></label> : <p>Workspace · {review.location}</p>}
+      {review.base && <small>{workspace==="worktree"?<>Starts from <strong>{review.base}</strong>. Parent local edits stay in its checkout.</>:
+        "Shares the parent’s checkout and its local edits."}</small>}
+      <p>Starts an agent with Accept edits and uses your provider allowance. The child reports back to {parentName}.</p>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    {state==="starting" && <p role="status">Starting subthread…</p>}
+    {state==="started" && <p role="status">Subthread started.</p>}
+    <div className="sp-pr-actions">
+      <button type="button" onClick={close} disabled={state==="starting"}>{state==="blocked" || state==="started"?"Close":"Cancel"}</button>
+      <button type="button" className="sp-pr-primary" disabled={!ready} onClick={()=>void start()}>
+        <Icon name="GitBranch"/>Start subthread
+      </button>
+    </div>
+  </form>;
+}

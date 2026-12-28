@@ -14,12 +14,20 @@ const selection=z.object({
 const row=z.object({id,key:z.string().regex(/^[A-Z][A-Z0-9]{0,9}-[1-9]\d*$/),title:z.string().max(240),status:taskStatus});
 const assignment={projectId:projectKey,board:id,taskId:id,parentId};
 const workspace=z.enum(["worktree","reuse"]);
+const subthread={projectId:projectKey,parentId};
+export const SUBTHREAD_INSTRUCTIONS_MAX=6000;
+export const subthreadDraft=z.object({
+  title:z.union([z.literal(""),title]),
+  instructions:z.string().trim().min(1).max(SUBTHREAD_INSTRUCTIONS_MAX).refine(value=>!value.includes("\x00")),
+}).strict();
 export const workRequest=z.discriminatedUnion("action",[
   z.object({action:z.literal("board"),projectId:projectKey,nonce:token,name:title,prefix:z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/)}).strict(),
   z.object({action:z.literal("create"),projectId:projectKey,nonce:token,board:id,title,description:z.string().trim().max(6000),
     priority:z.enum(["none","low","medium","high","urgent"])}).strict(),
   z.object({action:z.literal("review"),...assignment}).strict(),
   z.object({action:z.literal("launch"),...assignment,token,workspace,selection}).strict(),
+  z.object({action:z.literal("subthread-review"),...subthread}).strict(),
+  z.object({action:z.literal("subthread-launch"),...subthread,...subthreadDraft.shape,token,workspace,selection}).strict(),
 ]);
 export const workReply=z.discriminatedUnion("action",[
   z.object({action:z.literal("board"),projectId:projectKey,board:id}),
@@ -27,7 +35,11 @@ export const workReply=z.discriminatedUnion("action",[
   z.object({action:z.literal("review"),...assignment,token,task:row,prompt:z.string().max(16000),parent:title,
     environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
   z.object({action:z.literal("launch"),...assignment,childId:parentId,linked:z.boolean()}),
+  z.object({action:z.literal("subthread-review"),...subthread,token,parent:title,
+    environmentId:id.nullable(),location:z.string().max(360),base:z.string().max(280).nullable(),selection}),
+  z.object({action:z.literal("subthread-launch"),...subthread,childId:parentId}),
 ]);
 export type WorkRequest=z.infer<typeof workRequest>;
 export type WorkReply=z.infer<typeof workReply>;
 export type WorkReview=Extract<WorkReply,{action:"review"}>;
+export type SubthreadReview=Extract<WorkReply,{action:"subthread-review"}>;

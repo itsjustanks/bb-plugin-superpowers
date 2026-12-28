@@ -14,20 +14,23 @@ export type TaskWorkspace={name:string;parents:Thread[];initial?:string};
 export type ProjectTask=TaskRow & {board:string};
 type Boards=ProjectTaskPage["boards"];
 const nonce=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
-async function work<T extends WorkRequest>(cmd:T,signal?:AbortSignal){
+export async function requestProjectWork<T extends WorkRequest>(cmd:T,signal?:AbortSignal){
   const response=await fetch("/api/v1/plugins/superpowers/http"+PROJECT_WORK,{
     method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,
     headers:{"Content-Type":"application/json"},body:JSON.stringify(cmd),
   });
   if(!response.ok)throw Error(String(response.status));
   const result=workReply.parse(await response.json());
-  if(result.action!==cmd.action || result.projectId!==cmd.projectId || ("board" in cmd && result.board!==cmd.board) ||
-    ("taskId" in cmd && (!("taskId" in result) || result.taskId!==cmd.taskId || result.parentId!==cmd.parentId)) ||
+  if(result.action!==cmd.action || result.projectId!==cmd.projectId ||
+    ("board" in cmd && (!("board" in result) || result.board!==cmd.board)) ||
+    ("taskId" in cmd && (!("taskId" in result) || result.taskId!==cmd.taskId)) ||
+    ("parentId" in cmd && (!("parentId" in result) || result.parentId!==cmd.parentId)) ||
+    (result.action==="subthread-launch" && result.childId===result.parentId) ||
     (result.action==="review" && result.task.id!==result.taskId))throw Error();
   return result as Extract<WorkReply,{action:T["action"]}>;
 }
 
-function useMounted() {
+export function useMounted() {
   const mounted=useRef(false);
   useLayoutEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
   return mounted;
@@ -52,8 +55,8 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
     if(lock.current || uncertain || !valid)return;
     lock.current=true;wait(true);fail("");
     try {
-      const result=boardOnly?await work({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
-        await work({action:"create",projectId,nonce:nonce(),board,title:title.trim(),description,priority});
+      const result=boardOnly?await requestProjectWork({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
+        await requestProjectWork({action:"create",projectId,nonce:nonce(),board,title:title.trim(),description,priority});
       if(!mounted.current){toast.success(result.action==="board"?"Board created":"Task saved in BB Tasks");return;}
       if(result.action==="board")created(undefined,result.board);
       else created({...result.task,board:result.board});
@@ -113,7 +116,7 @@ export function TaskReview({workspace,projectId,task,close}:{
     if(!parentId || result || lock.current)return;
     const ctl=new AbortController();
     show(undefined);setSession(undefined);
-    void work({action:"review",projectId,board,parentId,taskId},ctl.signal).then(data=>{
+    void requestProjectWork({action:"review",projectId,board,parentId,taskId},ctl.signal).then(data=>{
       if(ctl.signal.aborted)return;
       if(data.environmentId!==envId)throw Error();
       show(data);setSession(data.selection);separateFromParent(!!data.base);
@@ -125,7 +128,7 @@ export function TaskReview({workspace,projectId,task,close}:{
     if(!ready || !review || !parentId || !session || lock.current || error || result)return;
     lock.current=true;wait(true);
     try {
-      const receipt=await work({action:"launch",projectId,board,parentId,taskId,token:review.token,
+      const receipt=await requestProjectWork({action:"launch",projectId,board,parentId,taskId,token:review.token,
         workspace:separate?"worktree":"reuse",selection:session});
       if(mounted.current)finish(receipt);
       else toast.success(receipt.linked?"Subthread started and linked":"Subthread started. Check the task link.",{
