@@ -45,6 +45,8 @@ it.each([false,true])("keeps pins in their projects, opens the active branch and
   expect([...groups].map(g=>g.getAttribute("data-sp-channel"))).toEqual(["proj_a","proj_b"]);
   const root = button("Open Launch project");
   expect(root.dataset.chatId).toBe("thr_pin");
+  expect(root.title).toContain("Project orchestrator (Rollout)");
+  expect(root.querySelector(".sp-channel-meta")?.textContent).toContain("Rollout");
   expect(root.querySelector(".sp-channel-count")?.textContent).toBe("2");
   expect(ids(groups[0]!)).toEqual(["thr_new"]);
   expect(groups[0]!.querySelector('[data-chat-id="thr_leaf"]')).toBeTruthy();
@@ -156,10 +158,11 @@ it("opens a single chat directly without a disclosure or duplicating it as a chi
   fireEvent.click(studio);
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_beta"}]);
 });
-it("keeps sibling parents and their own branches separate after a main chat change",async()=>{
+it("keeps sibling parents and their own branches separate after a project orchestrator change",async()=>{
   const {view}=await setup(false,{},"thr_new","thr_new");
   const group=view.container.querySelector('[data-sp-channel="proj_a"]')!;
   expect(button("Open Launch project").getAttribute("data-chat-id")).toBe("thr_new");
+  expect(button("Open Launch project").title).toContain("Project orchestrator (Planning)");
   expect(ids(group)).toEqual(["thr_pin"]);
   expect(group.querySelector('[data-chat-id="thr_leaf"]')).toBeNull();
   fireEvent.click(group.querySelector<HTMLButtonElement>("[data-chat-row] .sp-disclosure")!);

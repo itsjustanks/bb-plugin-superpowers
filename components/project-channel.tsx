@@ -43,7 +43,7 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
   const unread = members.reduce((total,c) => total + c.unreadIds.length,0);
   const lane = mostUrgentLane(members);
   const total = members.reduce((total,c) => total + 1 + c.children.length,0);
-  // The name already opens the main chat. Only count conversations revealed by the arrow.
+  // The name already opens the project orchestrator. Only count conversations revealed by the arrow.
   const extra = chats.reduce((n, row) => n + 1 + row.children.length, main?.children.length ?? 0);
   const expands = extra > 0;
   const busy = lane === "attention" || lane === "working";
@@ -64,6 +64,7 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
         {lead && <span aria-hidden="true" className="sp-channel-meta">
           {busy && <>{t(lane==="attention" ? "status.waiting" : "status.working")} · </>}
           {providerLabel(lead.thread.providerId)}
+          {lead.thread.displayTitle!==name && <> · <bdi>{lead.thread.displayTitle}</bdi></>}
         </span>}
       </span>
       {main?.thread.isPinned && <span className="sp-channel-pin" aria-hidden="true"><Icon name="Pin"/></span>}

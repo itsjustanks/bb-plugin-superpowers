@@ -3,6 +3,7 @@ import { useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugi
 import { attentionTime } from "@/lib/chat-activity";
 import { PROJECT_PROGRESS, progressChats, progressReply, type ProgressRow } from "@/lib/project-progress";
 import { beforeOpen } from "@/lib/visits";
+import { projectOrchestratorLabel } from "./project-lead";
 import { Icon } from "./ui/icon";
 import "./project-progress.css";
 
@@ -63,8 +64,7 @@ function Reader({projectId,threads,leadId,close}:Props) {
           return <li key={row.id}>
             <button type="button" onClick={()=>{close?.();beforeOpen(chat);nav.toThread(chat.id);}}>
               <span>{row.text}</span>
-              <small><bdi>{chat.displayTitle}</bdi>
-                {chat.id===leadId && <span>· Main chat</span>}
+              <small><bdi>{chat.id===leadId ? projectOrchestratorLabel(chat.displayTitle) : chat.displayTitle}</bdi>
                 <span>· {row.source==="recap"?"Saved recap":"Last reply"}</span>
                 <Icon name="ArrowUpRight"/>
               </small>
