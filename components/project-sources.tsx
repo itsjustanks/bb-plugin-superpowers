@@ -4,7 +4,7 @@ import { readProjectSources } from "@/lib/project-sources";
 import { Icon } from "./ui/icon";
 import "./project-sources.css";
 
-type Props = { projectId: string; threadId?: string };
+type Props = { projectId: string; threadId?: string; navigationDisabled?: boolean };
 type Summary = Awaited<ReturnType<typeof loadSummary>>;
 const loadSummary = ({ projectId, threadId }: Props, signal: AbortSignal) =>
   readProjectSources({ action: "context", projectId, threadId: threadId ?? null }, signal);
@@ -27,15 +27,16 @@ const pluginState = {
   unknown: "Unknown",
 } as const;
 
-export function ProjectSources({ projectId, threadId }: Props) {
+export function ProjectSources({ projectId, threadId, navigationDisabled }: Props) {
   const [expanded, expand] = useState(false);
   return <details className="sp-context-sources" onToggle={e => expand(e.currentTarget.open)}>
     <summary><Icon name="Layers"/><span>Context sources</span><Icon name="ChevronDown"/></summary>
-    {expanded && <SourceDetails key={JSON.stringify([projectId, threadId])} projectId={projectId} threadId={threadId}/>}
+    {expanded && <SourceDetails key={JSON.stringify([projectId, threadId])} projectId={projectId} threadId={threadId}
+      navigationDisabled={navigationDisabled}/>}
   </details>;
 }
 
-function SourceDetails({ projectId, threadId }: Props) {
+function SourceDetails({ projectId, threadId, navigationDisabled }: Props) {
   const nav = useBbNavigate();
   const { values } = useSettings();
   const [data, show] = useState<Summary | null>();
@@ -49,6 +50,7 @@ function SourceDetails({ projectId, threadId }: Props) {
   }, [projectId, threadId]);
 
   function plugin(id: string, text: string) {
+    if (navigationDisabled) return text;
     return <button type="button" className="sp-source-link" onClick={() => nav.experimental_toPluginManagement(id)}>
       {text}<Icon name="ArrowUpRight"/>
     </button>;
@@ -59,7 +61,7 @@ function SourceDetails({ projectId, threadId }: Props) {
   const configState = data?.chat === "child-or-fork" ? "Top-level only" : undefined;
 
   return <div className="sp-source-body">
-    <p>Current settings and possible instruction sources. An open session may still use earlier settings. Its exact prompt is unknown here.</p>
+    <p>These settings can affect new sessions. This view can’t verify what an agent loaded or which instruction files exist.</p>
     {data === undefined && <p role="status">Checking BB settings…</p>}
     {data === null && <p role="status">BB couldn’t confirm this scope. Live statuses are unknown.</p>}
     <section aria-label="Server and user context">
@@ -69,15 +71,15 @@ function SourceDetails({ projectId, threadId }: Props) {
           BB can add its introduction when a provider session starts.
         </Source>
         <Source name={plugin("custom-instructions", "BB Custom instructions")} state={custom === "active" ? "Plugin active" : pluginState[custom ?? "unknown"]}>
-          Saved text applies across this BB server. Whether text is configured is unknown here.
+          Server-wide instructions, if configured. The status only checks the plugin.
         </Source>
         <Source name="BB data-folder AGENTS.md" state="Inherited if present">
-          BB adds the user instructions to new provider sessions across projects.
+          BB can include these user instructions across projects. This file is separate from the checkout’s AGENTS.md.
         </Source>
         <Source name={plugin("memory", "BB Memory index")} state={memory}>
-          The active plugin can add a limited index of global and project summaries. Full records are available on demand.
+          When enabled, BB Memory can offer global and project summaries. Agents may request more detail.
         </Source>
-        <Source name={<a className="sp-source-link" href={nav.experimental_settingsHref()}>Superpowers defaults<Icon name="ArrowUpRight"/></a>}
+        <Source name={navigationDisabled ? "Superpowers defaults" : <a className="sp-source-link" href={nav.experimental_settingsHref()}>Superpowers defaults<Icon name="ArrowUpRight"/></a>}
           state="New sessions">
           <span className="sp-source-preferences">
             <span>Progress guidance · {configState ?? setting(values?.suggestTaskPlans, "Opted in")}</span>
@@ -91,14 +93,14 @@ function SourceDetails({ projectId, threadId }: Props) {
     <section aria-label="Project context">
       <h4>Project</h4>
       <ul>
-        <Source name="Workspace rules" state="Unknown">
-          BB adds the checkout’s .bb/AGENTS.md when present. The provider may also load its own rule files, such as a root AGENTS.md.
+        <Source name="Checkout instructions" state="Unverified">
+          BB can include .bb/AGENTS.md when present. A provider may also read the root AGENTS.md shown in Project resources.
         </Source>
         <Source name="Working agreements and folder briefs" state="Opt-in">
           Superpowers offers only approved agreements and briefs to eligible chats. Sharing status is unknown here.
         </Source>
         <Source name="Skills and project references" state="On demand">
-          Agents can open available skills. Project references can be added to a draft from Context.
+          Skill access depends on the checkout and provider. In Knowledge, choose which text to share with a chat.
         </Source>
       </ul>
     </section>
@@ -106,8 +108,9 @@ function SourceDetails({ projectId, threadId }: Props) {
       <h4>Chat</h4>
       <ul>
         <Source name="Chat preferences and bot rules" state="Opt-in">
-          Approved preferences apply only to their chat. Bot rules apply to eligible top-level chats.
-          {threadId ? " The selected chat’s opt-ins are unknown here." : " Open Context from a chat to check its scope."}
+          Preferences belong to one chat. For a pinned bot, enable Use bot rules in Bot settings → Rules for the next eligible session.
+          {data?.chat === "child-or-fork" ? " Bot rules skip child chats and forks." :
+            threadId ? " This view doesn’t check the chat’s opt-ins." : ""}
         </Source>
         <Source name="Conversation and provider context" state="Unknown">
           The provider assembles the live context for each turn.
