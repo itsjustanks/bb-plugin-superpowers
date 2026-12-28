@@ -1,0 +1,70 @@
+.sp-guide-panel,.sp-guide-preview { overflow-wrap:anywhere; }
+.sp-guide-panel [role=alert] { color:var(--destructive); }
+.sp-guide,.sp-guide-diff { display:grid; grid-template-columns:minmax(0,1fr); gap:.625rem; min-width:0; }
+.sp-guide-tools {
+  position:sticky; top:0; z-index:1; display:flex; align-items:center; justify-content:space-between;
+  flex-wrap:wrap; gap:.375rem .625rem; background:var(--background); padding-block:.375rem;
+  border-block:1px solid var(--pr-line);
+}
+.sp-guide-tools > :is(div,form) { display:flex; flex-wrap:wrap; align-items:center; gap:.125rem; min-width:0; }
+.sp-guide-tools > :is(form,small) { flex-basis:100%; }
+.sp-guide-tools input { flex:1 0 min(100%,12rem); min-width:0; min-height:var(--pr-hit); font-size:.875rem; }
+.sp-guide-tools button {
+  min-width:var(--pr-hit); min-height:var(--pr-hit); padding-inline:.45rem; border-radius:.5rem;
+  color:var(--muted-foreground); font-size:.8125rem; font-weight:510;
+}
+.sp-guide-tools button[aria-pressed=true] { background:var(--pr-soft); color:var(--foreground); }
+.sp-guide-tools :is(b,i,code) { font-size:.9375rem; color:var(--foreground); }
+.sp-guide-tools i { font-family:serif; font-weight:650; }
+.sp-guide-paper { width:min(100%,44rem); justify-self:center; padding-block:.5rem; }
+.sp-guide-row {
+  display:flex; align-items:baseline; font-size:.9375rem; line-height:1.6; color:var(--foreground);
+  scroll-margin-top:8rem;
+}
+.sp-guide-row[data-style^=h] { margin-top:.625em; font-weight:630; line-height:1.32; letter-spacing:-.018em; }
+.sp-guide-row[data-style=h1] { font-size:1.55rem; }
+.sp-guide-row[data-style=h2] { font-size:1.3rem; }
+.sp-guide-row[data-style=h3] { font-size:1.1rem; }
+.sp-guide-row:first-child { margin-top:0; }
+.sp-guide-row > span { flex:none; margin-inline:.5rem; color:var(--muted-foreground); }
+.sp-guide-row [role=textbox] {
+  cursor:text; flex:1; min-width:0; min-height:var(--pr-hit); white-space:pre-wrap;
+  padding:.35rem .45rem; border-radius:.4rem; scroll-margin-top:8rem;
+}
+.sp-guide-row [role=textbox]:focus { outline:1px solid var(--ring); outline-offset:0; }
+.sp-guide-paper[data-empty] [role=textbox]:empty::before,.sp-guide-row [role=textbox]:empty:focus::before { content:"Write here…"; color:var(--muted-foreground); }
+.sp-guide-row [role=textbox] strong { display:inline; font-weight:700; }
+.sp-guide-row [role=textbox] span { color:var(--pr-ink); text-decoration:underline; text-underline-offset:.18em; }
+.sp-guide-row code { background:var(--pr-soft); padding:.05em .25em; border-radius:.25rem; font-size:.9em; }
+.sp-guide-raw {
+  display:grid; width:100%; min-width:0; text-align:start; white-space:pre-wrap;
+  gap:.4rem; padding:.625rem; margin-block:.5rem; border-radius:.625rem; background:var(--pr-surface);
+}
+.sp-guide-raw code { max-height:9rem; font-size:.8125rem; overflow:auto; }
+.sp-guide-footer {
+  position:sticky; bottom:0; background:var(--background); border-top:1px solid var(--pr-line);
+  padding-block:.5rem; z-index:1;
+}
+.sp-guide-row [role=textbox] { scroll-margin-bottom:6rem; }
+.sp-guide-diff del { background:color-mix(in srgb,var(--destructive) 14%,transparent); }
+.sp-guide-diff ins { background:color-mix(in srgb,#36aa74 20%,transparent); }
+.sp-guide-preview > div { height:clamp(18rem,60dvh,44rem); min-width:0; overflow:auto; }
+.sp-guide-preview pre { white-space:pre-wrap; font-size:.8125rem; padding:.75rem; }
+.sp-pr-folder .sp-pr-crumbs button { max-width:100%; min-width:var(--pr-hit); overflow-wrap:anywhere; }
+@media (hover:hover) {
+  .sp-guide-tools button:enabled:hover,.sp-guide-raw:hover,.sp-guide-row [role=textbox]:hover {
+    background:var(--pr-soft); color:var(--foreground);
+  }
+}
+@media (pointer:coarse) {
+  .sp-guide-panel,.sp-guide-preview,.sp-pr-folder { --pr-hit:2.75rem; }
+  .sp-guide-row { font-size:1rem; }
+}
+@container sp-project (max-width:25rem) {
+  .sp-project .sp-guide-panel .sp-pr-actions button { white-space:normal; }
+  .sp-guide-tools { position:static; }
+  .sp-guide-tools > div { flex:1 0 100%; }
+  .sp-guide-tools select { flex-basis:100%; }
+  .sp-guide-tools button { flex:auto; }
+  .sp-guide-row[data-style=h1] { font-size:1.3rem; }
+}
