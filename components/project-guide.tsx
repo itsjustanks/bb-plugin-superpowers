@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { editableText, type Checkout, type ProjectDoc } from "@/lib/project-context";
-import { guideDocument, type GuideFile } from "@/lib/project-guides";
+import { editableText, type Checkout } from "@/lib/project-context";
+import { guideDocument, type GuideDocument, type GuideFile } from "@/lib/project-guides";
 import { delta } from "@/lib/guide-markdown";
 import { GuideEditor } from "./guide-editor";
 import { Icon } from "./ui/icon";
@@ -13,11 +13,11 @@ type Props={
 // BB can unmount the entire project panel when another side tab is opened.
 // Keep a few unsaved drafts in this JS session only. Require a fresh owner
 // response and the exact same checkout before offering recovery.
-const drafts=new Map<string,{text:string;revision:string|null;expires:number}>();
-function remember(key:string,text:string,revision:string|null) {
+const drafts=new Map<string,{text:string;binding:string|null;expires:number}>();
+function remember(key:string,text:string,binding:string|null) {
   drafts.delete(key);
   if(drafts.size>=8)drafts.delete(drafts.keys().next().value!);
-  drafts.set(key,{text,revision,expires:Date.now()+30*60_000});
+  drafts.set(key,{text,binding,expires:Date.now()+30*60_000});
 }
 
 function Review({before,after}:{before:string;after:string}){
@@ -38,14 +38,17 @@ export function ProjectGuide(props:Props){
 }
 
 function GuideSession({scope,source,file,active,current,back,close}:Props & {scope:string}){
-  const [doc,setDoc]=useState<ProjectDoc|null>();
+  const [doc,setDoc]=useState<GuideDocument>();
   const [draft,edit]=useState<string>();
   const [error,fail]=useState("");
   const [notice,report]=useState("");
   const [step,move]=useState<"edit"|"discard"|"review">("edit");
   const [busy,wait]=useState(false);
   const write=useRef<AbortController>(undefined);
-  const unsaved=useRef<{text:string;revision:string|null}>(undefined);
+  const unsaved=useRef<{text:string;binding:string|null}>(undefined);
+  // A recovered draft that belongs to another branch stays tied to its
+  // original binding, even if the user closes and reopens the pane again.
+  const originalBinding=useRef<string>(undefined);
   const saved=useRef(false);
   const heading=useRef<HTMLHeadingElement>(null);
   const changed=draft!==undefined && draft!==(doc?.text??"");
@@ -58,31 +61,33 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
     if(!active || !current || doc!==undefined || error)return;
     const controller=new AbortController();
     const {signal}=controller;
-    function load(result:ProjectDoc|null){
+    function load(result:GuideDocument){
       if(signal.aborted)return;
       setDoc(result);
       const prior=drafts.get(scope);
       drafts.delete(scope);
       if(prior && prior.expires>Date.now() && prior.text!==result?.text){
         edit(prior.text);
-        if(prior.revision!==(result?.revision??null))fail("The file changed. Copy the recovered draft before reopening.");
-        else report("Recovered an unsaved draft.");
-      }else edit(result?.text);
+        if(prior.binding!==result.binding || !result.binding){
+          originalBinding.current=prior.binding??undefined;
+          fail("The file or checkout changed. Copy the recovered draft before reopening.");
+        }else report("Recovered an unsaved draft.");
+      }else edit(result.text??undefined);
     }
     void guideDocument({action:"open",source,file},signal).then(load).catch(reason=>{
       if(signal.aborted)return;
-      if(reason.message==="unreadable")load(null);
-      else fail(reason.message==="403"?"Only the BB owner can open project guides.":"Couldn’t reach the project. Reopen to retry.");
+      fail(reason.message==="409"?"The checkout changed while opening. Reopen to check the latest version.":
+        reason.message==="403"?"Only the BB owner can open project guides.":"Couldn’t reach the project. Reopen to retry.");
     });
     return ()=>controller.abort();
   },[active,current,doc,error,scope]);
 
   useLayoutEffect(()=>()=>{write.current?.abort();},[current]);
   useLayoutEffect(()=>{
-    unsaved.current=changed && draft!==undefined?{text:draft,revision:doc?.revision??null}:undefined;
+    unsaved.current=changed && draft!==undefined?{text:draft,binding:originalBinding.current??doc?.binding??null}:undefined;
   },[changed,draft,doc]);
   useLayoutEffect(()=>()=>{
-    if(unsaved.current)remember(scope,unsaved.current.text,unsaved.current.revision);
+    if(unsaved.current)remember(scope,unsaved.current.text,unsaved.current.binding);
   },[scope]);
   useLayoutEffect(()=>{
     if(!changed)return;
@@ -92,25 +97,26 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
   },[changed]);
 
   async function save(){
-    if(!active || !current || !valid || !changed || error || step!=="review" || write.current)return;
+    if(!doc?.binding || !active || !current || !valid || !changed || error || step!=="review" || write.current)return;
     const controller=write.current=new AbortController();
     wait(true);
     try{
-      const result=await guideDocument({action:"save",source,file,revision:doc?.revision??null,text:draft},controller.signal);
+      const result=await guideDocument({action:"save",source,file,binding:doc.binding,revision:doc.revision,text:draft},controller.signal);
       if(controller.signal.aborted)return;
       saved.current=true;
-      setDoc(result);edit(result.text);report("Saved to this checkout.");move("edit");
-    }catch{
-      if(!controller.signal.aborted){
-        fail("Couldn’t confirm the save. Copy your draft and reopen to check for changes.");
-        move("edit");
-      }
+      setDoc(result);edit(result.text??undefined);report("Saved to this checkout.");move("edit");
+    }catch(reason){
+      fail(reason instanceof Error && reason.message==="409"
+        ?"The file or checkout changed. Nothing was saved. Copy your draft and reopen."
+        :"The write may have completed. Copy your draft and check the file and branch before trying again.");
+      move("edit");
     }finally{
       write.current=undefined;
       wait(false);
     }
   }
-  const blocked=!current || !!error;
+  const unverified=doc?.binding===null;
+  const blocked=!current || !!error || unverified;
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block sp-guide-panel" aria-label={file}>
       <div className="sp-pr-title">
@@ -120,27 +126,29 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
       </div>
       <div>
         <h3 tabIndex={-1} ref={heading}>{file}</h3>
-        <small>{source.root}{source.branch && " · "+source.branch}</small>
+        <small>{source.root}{doc?.branch && " · "+doc.branch}</small>
       </div>
-      {!current?<p role="alert">The checkout changed. Copy any edits before closing.</p>:error?
-        <p role="alert">{error}</p>:notice && <small role="status">{notice}</small>}
+      {error?<p role="alert">{error}</p>:!current?
+        <p role="alert">The checkout changed. Copy any edits before closing.</p>:unverified?
+        <p role="status">Read only. BB couldn’t verify this checkout. Choose a ready workspace to edit.</p>:
+        notice && <small role="status">{notice}</small>}
       {step==="discard"?<>
         <p>Discard unsaved changes to {file}?</p>
         <div className="sp-pr-actions">
           <button type="button" onClick={()=>move("edit")}>Keep editing</button>
-          <button type="button" onClick={()=>{edit(doc?.text);move("edit");report("");fail("");}}>Discard edits</button>
+          <button type="button" onClick={()=>{originalBinding.current=undefined;edit(doc?.text??undefined);move("edit");report("");fail("");}}>Discard edits</button>
         </div>
       </>:draft===undefined?(!blocked && (doc===undefined?<p role="status">Opening guide…</p>:<>
         <p>Couldn’t read this guide. Check for a UTF-8 file up to 128 KiB, or start a new file if it’s missing.</p>
         <button type="button" className="sp-pr-link" onClick={()=>edit("")}><Icon name="Plus"/>New {file}</button>
-      </>)):blocked?<textarea readOnly aria-label="Unsaved Markdown" value={draft}/>:
+      </>)):blocked?<textarea readOnly aria-label={changed?"Unsaved Markdown":"Markdown source"} value={draft}/>:
       step==="review"?<>
         <Review before={doc?.text??""} after={draft}/>
-        <p>{doc?"Save to this checkout for everyone who uses it.":"Create only if the file is still missing."} Nothing is committed.</p>
+        <p>{doc?.revision?"Save to this checkout for everyone who uses it.":"Create only if the file is still missing."} Nothing is committed.</p>
         <div className="sp-pr-actions">
           <button type="button" disabled={busy} onClick={()=>move("edit")}>Keep editing</button>
           <button type="button" className="sp-pr-primary" disabled={busy} onClick={()=>void save()}>
-            {busy?"Saving…":doc?"Save changes":"Create file"}
+            {busy?"Saving…":doc?.revision?"Save changes":"Create file"}
           </button>
         </div>
       </>:<>

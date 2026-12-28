@@ -130,6 +130,8 @@ export async function readProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,si
   return {text,revision,editable};
 }
 
+export class GuideConflict extends Error {}
+
 // Writes are explicit, scoped to the same origin and revision as the open
 // document. No path from the tree, chat text or URL is writable.
 export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,doc:ProjectDoc,content:string,signal?:AbortSignal){
@@ -145,6 +147,7 @@ export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,do
   }else{
     const result=await sdk.files.write({rootPath:s.root,path:pathOf(s,target.file),hostId:s.hostId,
       content,contentEncoding:"utf8",expectedSha256:doc.revision,createParents:false});
+    if(result.outcome==="conflict")throw new GuideConflict();
     if(result.outcome!=="written")throw Error();
     revision=result.sha256;
   }
@@ -164,6 +167,7 @@ export async function createProjectGuide(
     rootPath: source.root, path, hostId: source.hostId, content, contentEncoding: "utf8",
     expectedSha256: null, createParents: false,
   });
+  if(result.outcome==="conflict")throw new GuideConflict();
   if (result.outcome !== "written" || !digest.test(result.sha256)) throw Error();
   return { text: content, revision: result.sha256, editable: true };
 }

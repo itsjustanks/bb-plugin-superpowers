@@ -8,13 +8,13 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 const button=(name:string)=>screen.getByRole("button",{name});
 const source={projectId:"proj_a",environmentId:"env_edit",hostId:"host_work",root:"/workspace/example",branch:"main"};
 const props={source,active:true,current:true,back:"Context",close:vi.fn(),file:"AGENTS.md" as const};
-const revision="a".repeat(64);
+const revision="a".repeat(64),binding="b".repeat(64);
 const text="# Guide\r\n\nUse **care** and `code`.\n<img src=x>\n";
 function fixture(conflict=false) {
   const fetch=vi.fn(async (_:string,options:RequestInit)=>{
     const input=JSON.parse(String(options.body));
     if(conflict && input.action==="save")return new Response(null,{status:409});
-    return Response.json({...input,text:input.text??text,revision,editable:true});
+    return Response.json({...input,text:input.text??text,revision,binding,branch:"main",editable:true});
   });
   vi.stubGlobal("fetch",fetch);
   return fetch;
@@ -45,7 +45,7 @@ it("renders literal Markdown safely, formats in place and sends the reviewed byt
   await screen.findByText("Saved to this checkout.");
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(JSON.parse(String(fetch.mock.calls[1]![1].body))).toEqual({
-    action:"save",source,file:props.file,revision,text:text.replace("Guide","**Guide**").replace("care","caution"),
+    action:"save",source,file:props.file,binding,revision,text:text.replace("Guide","**Guide**").replace("care","caution"),
   });
 });
 
@@ -120,7 +120,7 @@ it("resets the document and creation precondition when a reused surface changes 
 
 it("creates a missing file with an explicit null digest after review",async()=>{
   const fetch=fixture();
-  fetch.mockResolvedValueOnce(Response.json({source,action:"open",file:props.file,unreadable:true}));
+  fetch.mockResolvedValueOnce(Response.json({source,action:"open",file:props.file,text:null,revision:null,binding,branch:"main"}));
   render(<ProjectGuide {...props}/>);
   fireEvent.click(await screen.findByRole("button",{name:"New AGENTS.md"}));
   const line=screen.getByRole("textbox",{name:"Paragraph 1"});
@@ -132,6 +132,45 @@ it("creates a missing file with an explicit null digest after review",async()=>{
   fireEvent.click(button("Create file"));
   await screen.findByText("Saved to this checkout.");
   expect(JSON.parse(String(fetch.mock.calls[1]![1].body))).toEqual({
-    action:"save",source,file:props.file,revision:null,text:"# Start",
+    action:"save",source,file:props.file,binding,revision:null,text:"# Start",
   });
+});
+
+it("shows an unverified guide as read-only even when its source and digest are valid",async()=>{
+  const fetch=fixture();
+  fetch.mockResolvedValueOnce(Response.json({
+    source,action:"open",file:props.file,text,revision,binding:null,branch:null,editable:false,
+  }));
+  render(<ProjectGuide {...props}/>);
+  const field=await screen.findByLabelText("Markdown source") as HTMLTextAreaElement;
+  expect(field.readOnly).toBe(true);
+  expect(field.value).toContain("# Guide");
+  expect(screen.queryByText("Review changes")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("Read only");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("warns on an ambiguous write and never retries or rebinds the recovered draft to a different branch",async()=>{
+  const fetch=fixture();
+  const view=render(<ProjectGuide {...props}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Source"}));
+  fireEvent.change(screen.getByLabelText("Markdown source"),{target:{value:"Keep this draft"}});
+  fireEvent.click(button("Review changes"));
+  fetch.mockResolvedValueOnce(new Response(null,{status:502}));
+  fireEvent.click(button("Save changes"));
+  expect((await screen.findByRole("alert")).textContent).toContain("may have completed");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  view.unmount();
+  for(let i=0;i<2;i++){
+    fetch.mockResolvedValueOnce(Response.json({
+      source,action:"open",file:props.file,text,revision,binding:"c".repeat(64),branch:"other",editable:true,
+    }));
+    const restored=render(<ProjectGuide {...props}/>);
+    expect((await screen.findByRole("alert")).textContent).toContain("checkout changed");
+    expect((screen.getByLabelText("Unsaved Markdown") as HTMLTextAreaElement).value).toBe("Keep this draft");
+    expect(screen.queryByText("Review changes")).toBeNull();
+    if(i){fireEvent.click(button("Context"));fireEvent.click(button("Discard edits"));}
+    restored.unmount();
+  }
+  expect(fetch).toHaveBeenCalledTimes(4);
 });
