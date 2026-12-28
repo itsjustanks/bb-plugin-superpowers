@@ -42,8 +42,8 @@ export function useCurrent<T>(value:T) {
   return current;
 }
 
-export function TaskForm({workspace,projectId,boards,close,created}:{
-  workspace:TaskWorkspace;projectId:string;boards:Boards;close:()=>void;created:(task?:ProjectTask,board?:string)=>void;
+export function TaskForm({workspace,projectId,boards,close,created,active=true}:{
+  workspace:TaskWorkspace;projectId:string;boards:Boards;close:()=>void;created:(task?:ProjectTask,board?:string)=>void;active?:boolean;
 }){
   const boardOnly=boards.length===0;
   const [board,select]=useState(boards[0]?.id??"");
@@ -56,27 +56,37 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
   const [failed,fail]=useState("");
   const [uncertain,block]=useState(false);
   const mounted=useMounted();
+  const latest=useCurrent({active,created});
   const valid=title.trim() && (boardOnly?/^[A-Z][A-Z0-9]{0,9}$/.test(prefix):boards.some(b=>b.id===board));
   async function save() {
-    if(lock.current || uncertain || !valid)return;
+    if(!latest.current.active || lock.current || uncertain || !valid)return;
     lock.current=true;wait(true);fail("");
+    let result:Extract<WorkReply,{action:"board"|"create"}>;
     try {
-      const result=boardOnly?await requestProjectWork({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
+      result=boardOnly?await requestProjectWork({action:"board",projectId,nonce:nonce(),name:title.trim(),prefix}):
         await requestProjectWork({action:"create",projectId,nonce:nonce(),board,title:title.trim(),description,priority});
-      if(!mounted.current){toast.success(result.action==="board"?"Board created":"Task saved in BB Tasks");return;}
-      if(result.action==="board")created(undefined,result.board);
-      else created({...result.task,board:result.board});
     } catch(error) {
       const code=error instanceof Error?error.message:"";
-      if(!mounted.current){toast.error("Check BB Tasks before saving again.");return;}
-      if(code==="409")fail("The board changed. Close this form and refresh your tasks.");
-      else if(["400","422"].includes(code))fail("BB Tasks couldn’t accept these details. Check the fields and try again.");
-      else {
-        block(true);
-        fail(boardOnly?"Couldn’t confirm the board. Check BB Tasks for this prefix before trying again.":
-          "Couldn’t confirm the save. Check BB Tasks before creating another task.");
-      }
-    } finally {lock.current=false;wait(false);}
+      const ambiguous=!["400","409","422"].includes(code);
+      const message=code==="409"?"The board changed. Close this form and refresh your tasks.":
+        !ambiguous?"BB Tasks couldn’t accept these details. Check the fields and try again.":
+        boardOnly?"Couldn’t confirm the board. Check BB Tasks for this prefix before trying again.":
+        "Couldn’t confirm the save. Check BB Tasks before creating another task.";
+      if(ambiguous && mounted.current)block(true);
+      if(mounted.current)fail(message);
+      if(!mounted.current || !latest.current.active)toast.error(message);
+      lock.current=false;
+      if(mounted.current)wait(false);
+      return;
+    }
+    if(!mounted.current || !latest.current.active)toast.success(result.action==="board"?"Board created":"Task saved in BB Tasks",{
+      description:<TaskLink task={result.action==="create"?result.task:undefined}>Open BB Tasks</TaskLink>,
+    });
+    if(!mounted.current)return;
+    block(true);
+    wait(false);
+    if(result.action==="board")latest.current.created(undefined,result.board);
+    else latest.current.created({...result.task,board:result.board});
   }
   return <form className="sp-work-form" aria-label={boardOnly?"Create project board":"New task"}
     onSubmit={e=>{e.preventDefault();void save();}}>
@@ -84,7 +94,7 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
     {boardOnly?<p>Create a board for {workspace.name} in BB Tasks.</p>:
       boards.length>1?<label>Board<select value={board} onChange={e=>select(e.target.value)} disabled={busy}>
         {boards.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>:<small>{boards[0]?.name}</small>}
-    <label>{boardOnly?"Board name":"Task title"}<input autoFocus required disabled={busy} value={title}
+    <label>{boardOnly?"Board name":"Task title"}<input autoFocus={active} required disabled={busy} value={title}
       maxLength={240} onChange={e=>name(e.target.value)} placeholder={boardOnly?"Project name":"What needs doing?"}/></label>
     {boardOnly?<label>Task prefix<input required value={prefix} maxLength={10} pattern="[A-Z][A-Z0-9]{0,9}" disabled={busy}
       placeholder="TEAM" onChange={e=>code(e.target.value.toUpperCase())}/><small>Use up to 10 letters or numbers, starting with a letter.</small></label>:
@@ -95,7 +105,7 @@ export function TaskForm({workspace,projectId,boards,close,created}:{
         </select></label><small>Saves to To do. No agent starts.</small></>}
     {failed && <p role="alert">{failed}</p>}
     <div className="sp-pr-actions"><button type="button" onClick={close} disabled={busy}>{uncertain?"Close":"Cancel"}</button>
-      <button type="submit" disabled={busy || !valid || uncertain} className="sp-pr-primary">{busy?"Saving…":boardOnly?"Create board":"Save task"}</button></div>
+      <button type="submit" disabled={!active || busy || !valid || uncertain} className="sp-pr-primary">{busy?"Saving…":boardOnly?"Create board":"Save task"}</button></div>
   </form>;
 }
 
@@ -111,6 +121,9 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
   const [result,finish]=useState<Extract<WorkReply,{action:"launch"}>>();
   const [error,fail]=useState("");
   const [busy,wait]=useState(false);
+  const [confirmed,confirmRelease]=useState<string>();
+  const [released,setReleased]=useState(false);
+  const [reviewNumber,reviewAgain]=useState(0);
   const lock=useRef(false);
   const mounted=useMounted();
   const visible=useCurrent(active);
@@ -131,9 +144,26 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
       show(data);setSession(data.selection);separateFromParent(!!data.base);
     }).catch(()=>{if(!ctl.signal.aborted)show(null);});
     return ()=>ctl.abort();
-  },[board,projectId,parentId,taskId,envId,result]);
+  },[board,projectId,parentId,taskId,envId,result,reviewNumber]);
   const existing=recovery?.parentId===parentId?recovery:undefined;
   const ready=review && parentId && review.parentId===parentId && review.environmentId===envId && session;
+  const releaseToken=existing?.releaseToken;
+  async function release(){
+    if(!visible.current || !releaseToken || confirmed!==releaseToken || !parentId || lock.current || error || released)return;
+    lock.current=true;wait(true);
+    try {
+      await requestProjectWork({action:"release",projectId,board,parentId,taskId,token:releaseToken,confirmed:true});
+      if(mounted.current)setReleased(true);
+      if(!mounted.current || !visible.current)toast.success("Launch claim released. Review the task again to start a subthread.");
+    } catch {
+      const message="Couldn’t confirm the release. Check BB Tasks and the parent’s subthreads, then reopen this review.";
+      if(mounted.current)fail(message);
+      if(!mounted.current || !visible.current)toast.error(message);
+    } finally {
+      lock.current=false;
+      if(mounted.current){confirmRelease(undefined);wait(false);}
+    }
+  }
   async function start(){
     if(!visible.current || !ready || !review || !parentId || !session || lock.current || error || result)return;
     lock.current=true;wait(true);
@@ -148,7 +178,7 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
         "This model can’t start here with workspace editing permissions. No child started. Review again with a compatible model or workspace.":
         e instanceof Error && e.message==="409" ?
         "This review expired or the task or chat changed. Check its subthreads before reviewing again.":
-        "Couldn’t confirm the launch. Check the parent’s subthreads and BB Tasks before trying again.";
+        "Couldn’t confirm the launch. Check the parent’s subthreads and BB Tasks, then reopen this review.";
       if(mounted.current)fail(message);
       if(!mounted.current || !visible.current)toast.error(message);
     }finally {if(mounted.current)wait(false);}
@@ -163,19 +193,35 @@ export function TaskReview({workspace,projectId,task,close,active=true}:{
       <div className="sp-pr-actions"><button className="sp-pr-primary" type="button" onClick={()=>nav.toThread(result.childId)}>
         Open subthread <Icon name="ArrowUpRight"/></button></div>
     </>:<>
-      {!!workspace.parents.length && <label>Parent chat<select value={parentId??""} disabled={busy || !!error} onChange={e=>choose(e.target.value)}>
+      {!!workspace.parents.length && <label>Parent chat<select value={parentId??""} disabled={busy || !!error || released} onChange={e=>choose(e.target.value)}>
         <ProjectChatOptions threads={workspace.parents}/></select></label>}
       {!workspace.parents.length?<><p>The task is saved. Create a chat to own this work before delegating it.</p>
         <button type="button" onClick={()=>nav.toCompose({projectId,focusPrompt:true})} className="sp-work-add">
           <Icon name="Plus"/>Start a parent chat
         </button></>:
-        !parentId?<p>Choose a parent for the new subthread.</p>:existing?
+        !parentId?<p>Choose a parent for the new subthread.</p>:released?
+        <>
+          <p role="status">Launch claim released. Review the task again before starting a subthread.</p>
+          <button type="button" className="sp-pr-link" disabled={!active} onClick={()=>{
+            recover(undefined);setReleased(false);reviewAgain(reviewNumber+1);
+          }}>Review subthread again</button>
+        </>:existing?
         <>
           <p role="status">{existing.existing?"A subthread already exists for this task. Check its link in BB Tasks.":
             "A previous launch or task link needs checking. Review BB Tasks and the parent’s subthreads."}</p>
           {existing.existing && <button type="button" className="sp-pr-link" onClick={()=>nav.toThread(existing.existing!)}>
             Open existing subthread <Icon name="ArrowUpRight"/>
           </button>}
+          {releaseToken && !error && <>
+            <p>The previous launch has no confirmed worker. A worker may still appear after a lost reply.
+              Check BB Tasks and this parent’s subthreads, including pending and archived chats.
+              If you find a worker for this task, keep the claim and review that worker.</p>
+            <label><span><input type="checkbox" checked={confirmed===releaseToken} disabled={busy || !active}
+              onChange={event=>confirmRelease(event.target.checked?releaseToken:undefined)}/>{" "}
+              I checked and found no worker for this task.</span></label>
+            <button type="button" className="sp-pr-link" disabled={busy || !active || confirmed!==releaseToken}
+              onClick={()=>void release()}>{busy?"Releasing…":"Release launch claim"}</button>
+          </>}
         </>:review===null?
         <p role="alert">Can’t dispatch this task. Check for an active worker or choose another parent with an available model.</p>:
         !ready?<p role="status">Checking task and parent…</p>:

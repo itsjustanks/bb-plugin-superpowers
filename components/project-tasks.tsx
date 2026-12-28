@@ -97,7 +97,7 @@ export function ProjectTasks({projectId,more,workspace,onWriting,startNew=false,
     {workspace && state && <button type="button" className="sp-work-add" disabled={busy} hidden={!!form}
       onClick={e=>begin(e.currentTarget,"new")}><Icon name="Plus"/>{state.boards.length?"New task":"Create linked board"}</button>}
     {writing && state && workspace && (writing==="new"?
-      <TaskForm workspace={workspace} projectId={projectId} boards={state.boards} close={close} created={(task,board)=>{
+      <TaskForm active={active} workspace={workspace} projectId={projectId} boards={state.boards} close={close} created={(task,board)=>{
         if (board) requested.current=board;
         notify(task?task.key+" saved in BB Tasks.":"Board linked to this project.");
         onWriting?.(false);confirm(task);edit(undefined);load({});
