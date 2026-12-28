@@ -58,7 +58,7 @@ function HandoffDialog({origin}:{origin:Request}) {
       <header>
         <div>
           <DialogTitle>Continue in a project</DialogTitle>
-          <DialogDescription>Start a fresh chat with a short handoff. The original stays in {source?name(source):"its project"}.</DialogDescription>
+          <DialogDescription>The original chat stays in {source?name(source):"its project"}.</DialogDescription>
         </div>
         <button type="button" aria-label="Close handoff" onClick={close}><Icon name="X"/></button>
       </header>
@@ -137,7 +137,7 @@ function Review({chat,source,projects,close}:{
       navigate.toCompose({focusPrompt:false});
       const composer=await emptyNewComposer(()=>activeComposers.current,signal);
       if(!composer) {
-        warn("Your New thread draft is still in place. Copy this handoff or finish that draft first.");
+        warn("Your New thread draft is still in place. Copy the handoff or finish that draft first.");
         return;
       }
       // Check again after mounting, which can take time on remote hosts.
@@ -184,13 +184,13 @@ function Review({chat,source,projects,close}:{
       <label className="sp-ho-reference">
         <input type="checkbox" checked={linked} disabled={busy} onChange={e=>link(e.target.checked)}/>
         <span>Link the original chat
-          <small>{elsewhere?"A link lets the new agent look up the source. Check for private details first.":"The new agent can look up earlier messages if needed."}</small>
+          <small>{elsewhere?"Check for private details before sharing across projects.":"The new agent can look up earlier messages."}</small>
         </span>
       </label>
-      <small>Existing drafts stay in place. Files and permissions stay with the original. You review the new draft before sending.</small>
-      {error && <p role="alert">{error}</p>}
+      {!error && <small>Only an empty draft is filled. No files or permissions are copied.</small>}
     </div>
     <footer>
+      {error && <p role="alert">{error}</p>}
       <button type="button" disabled={busy || !value.trim()} onClick={()=>void copy()}>
         <Icon name={copied?"Check":"Copy"}/>{copied?"Copied":"Copy text"}
       </button>

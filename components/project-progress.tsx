@@ -49,7 +49,9 @@ function Reader({projectId,threads,leadId,close}:Props) {
   return <section className="sp-pr-progress">
     <h3><button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>
       Work so far
-      <small>{threads.length===1?"1 recent chat":threads.length+" recent chats"}</small>
+      <small>{open && Array.isArray(state)
+        ? (state.length===1?"1 update":state.length+" updates")
+        : (threads.length===1?"1 recent chat":threads.length+" recent chats")}</small>
       <Icon name={open?"ChevronUp":"ChevronDown"}/>
     </button></h3>
     <div id={id} hidden={!open} aria-live="polite">

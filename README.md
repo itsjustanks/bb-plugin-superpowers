@@ -2,9 +2,9 @@
 
 Run several agents in [BB](https://getbb.app) and pick up where you left off. See **who needs a decision**, **what changed** and **where the work lives** without reading every thread again.
 
-[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Lead chats](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[**Install from the Marketplace**](https://getbb.app/marketplace/superpowers) · [Quick start](#install) · [Projects](#open-a-project) · [Artifacts](#open-a-dashboard-in-the-chat) · [Companion plugins](#choose-your-companions) · [Guide](docs/guide.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
-[![Northstar opens in its lead chat with project tools beside it.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
+[![Northstar opens in its main chat with project tools beside it.](screenshots/showcase/projects.png)](docs/guide.md#project-channels)
 
 ## Where do I start?
 
@@ -82,23 +82,21 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 ## Open a project
 
-Click a project name to open its **lead chat**. For example, keep a launch plan in one chat while the checkout review and release notes run in their own threads. The arrow beside the project lets you browse the tree without switching chats. Pins stay inside their projects by default.
+Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its main chat. Expand it to see the other chats and subthreads. Switch back to Threads to see the original titles. You can change views on one device without changing anyone else’s layout.
 
-On desktop, **Project tools** opens beside the conversation. On a phone, the project opens in **Chat**. Swipe the tabs above the messages for **Overview**, **Tasks**, **Context**, **Artifacts**, **Storage** and **MCPs**. Tap **Chat** to return to your draft.
+Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing a main chat. In any parent chat, **Project tools** opens beside your draft on desktop. Phones start in **Chat**. Swipe the tabs or use the view menu to jump straight to a section.
 
-Use the **Lead** menu to choose a different parent. **Replace** carries that role across a provider switch. Your other chats and their children stay where you left them.
+[![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
-[![The conversation and its unsent draft stay open while you check Northstar’s chat tree, tasks and project tools.](screenshots/project-home.png)](docs/guide.md#project-channels)
+**Catch up.** Open **Overview → Work so far** for recent updates with a link to each source chat. **Chats** has the full tree, archive and storage by chat. Use **Change** beside the main chat to choose another parent. A confirmed provider **Replace** carries the role forward.
 
-Choose **Draft a project check-in** to mention up to five related chats in the current draft. Review and send it yourself. Opening a project never runs an agent or loads other conversations into the prompt.
+**Split the work.** Choose **New chat** for a separate conversation or **New subthread** for an agent that reports to its parent. In **Tasks**, write a task, track existing subthreads or delegate a task from a linked BB board. Review the model, checkout and instructions before starting a worker.
 
-**Turn a task into a subthread.** Open **Tasks → New task** to write a title, description and priority. Save it to BB Tasks for later, or choose **Delegate**. Review the parent chat, model, workspace and instructions before you select **Start subthread**. The worker reports back to the parent.
+**Keep the right context.** In **Context**, set the project name and description, describe a chat’s purpose, upload a short reference or edit the checkout’s `AGENTS.md`. Browse **Files** and **Skills** separately. **Memory** keeps private notes apart from the agreements you choose to share with agents.
 
-**See what guides the agent.** Open **Context** to browse the selected checkout’s folders, read its README and review its `AGENTS.md` and project skills. You can edit the two guides and the skills BB lets you manage. Saving changes the selected checkout without committing it.
+**Continue elsewhere.** If a chat started in Personal or has grown too long, choose **Continue in a project…**. Review the short handoff and the destination before opening an unsent draft. The original history and files stay in place.
 
-Open **Needs you** to find the exact chat waiting for a decision. Check a linked task, find a saved page or inspect recorded storage by chat. In **MCPs**, review a connection change for just this project, or check access in one chat.
-
-New installations use **Project channels**. If you already chose a layout, switch in **Settings → Plugins → Superpowers → Projects**. Turn on **Show pinned chats above projects** for one separate pin group. [Project settings and limits](docs/guide.md#project-channels)
+New installations start in **Threads**. Projects keeps pins inside each project by default. Enable **Show pinned chats above projects** for a separate pin group. [Project settings and limits](docs/guide.md#project-channels)
 
 **Group chats across projects.** Create a custom folder in **View options → Edit folders**. Drag a chat onto its name below the tabs, or open the folder and choose **Add chats**. The folder brings the chats, work counts and a short brief together. Sharing the brief is optional. [Choose which chats inherit it](docs/guide.md#folder-homes)
 

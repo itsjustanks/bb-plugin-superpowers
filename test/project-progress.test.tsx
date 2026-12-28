@@ -14,6 +14,16 @@ const toggle=()=>fireEvent.click(screen.getByRole("button",{name:/Work so far/})
 const mount=()=>renderSlot({component:ProjectProgress},props);
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
+it("counts actual updates when only one recent chat has text",async()=>{
+  vi.stubGlobal("fetch",vi.fn(async()=>Response.json({...reply,rows:[row]})));
+  mount();
+  expect(screen.getByText("2 recent chats")).toBeTruthy();
+  toggle();
+  expect(await screen.findByText("1 update")).toBeTruthy();
+  toggle();
+  expect(screen.getByText("2 recent chats")).toBeTruthy();
+});
+
 it("reads only on expansion, shows provenance, navigates by ID and discards on close",async()=>{
   const fetch=vi.fn(async()=>Response.json(reply));
   vi.stubGlobal("fetch",fetch);

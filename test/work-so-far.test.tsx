@@ -47,6 +47,8 @@ it("keeps distinct outcomes and links them to the original messages",() => {
 it("omits links, paths, code blocks, credentials and app directives in the text preview",() => {
   expect(conciseUpdate("## [Version one](https://example.com/a) \n ::mcp-app{server=x}")).toBe("Version one");
   expect(conciseUpdate("See /home/demo/results.png and https://example.org/now")).toBe("See and");
+  expect(conciseUpdate("**Done.**\n- Tested phone. - Desktop passed.")).toBe("Done. Tested phone. Desktop passed.");
+  expect(conciseUpdate("Delta - 3. - 2 is still pending.")).toBe("Delta - 3. - 2 is still pending.");
   expect(conciseUpdate("API key = example")).toBe("");
   expect(conciseUpdate("Updated\n"+String.fromCharCode(96).repeat(3)+"ui\nplaceholder")).toBe("Updated");
   expect(conciseUpdate("A complete sentence. ".repeat(32)).length).toBeLessThanOrEqual(190);

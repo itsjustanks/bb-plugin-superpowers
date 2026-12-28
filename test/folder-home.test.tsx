@@ -18,7 +18,7 @@ afterEach(() => {
   window.dispatchEvent(new StorageEvent("storage", {key:null}));
 });
 
-async function setup({phone=false, shared=false, conflict=false, hasProject=false, refuse=false}={}) {
+async function setup({phone=false, shared=false, conflict=false, hasProject=false, refuse=false, channels=false}={}) {
   const layout = defaultLayout({projects:"tabs",sectionFolders:true,archiveFolder:true});
   layout.entries.push(
     {...customEntry("Launch","Folder",{chats:["thr_intro"], projects:hasProject ? ["proj_a"] : []}),id:"launch"},
@@ -44,11 +44,12 @@ async function setup({phone=false, shared=false, conflict=false, hasProject=fals
     ({ok:true,layout,revision:5,sharing:shared ? {launch:"v1"} : {}}));
   renderSlot(loaded.threadLists[0]!, {activeThreadId:"thr_intro",activeProjectId:null,onNavigate:vi.fn(),
     isCompactViewport:phone,experimental_scrollElement:document.createElement("div")}, {
-    settings:{language:"English",foldChildren:true},
+    settings:{language:"English",foldChildren:true,...(channels ? {projects:"Project channels"} : {})},
     sidebarThreads:{status:"ready",projects:[project("proj_a","Studio"),project("proj_b","Design")],
       threads:[thread("thr_intro",{title:"Intro"}),thread("thr_cut",{title:"Rough cut",projectId:"proj_b"}),
         thread("thr_clip",{title:"Trailer"}),thread("thr_child",{title:"Subtask",parentThreadId:"thr_intro"})],sections:[]},
-    rpc:{folders_get:()=>({layout,revision:4}),folders_set:input=>save(input as {layout:FolderLayout})},
+    rpc:{folders_get:()=>({layout,revision:4}),folders_set:input=>save(input as {layout:FolderLayout}),
+      project_leads_get:()=>({revision:1,replacements:[],picks:[{projectId:"proj_a",threadId:"thr_intro"}]})},
   });
   const nav=await screen.findByRole("navigation",{name:"Custom folders"});
   const open=async () => {
@@ -62,12 +63,16 @@ async function setup({phone=false, shared=false, conflict=false, hasProject=fals
 
 describe("Folder home", () => {
   it("groups inside a custom folder without including other chats", async () => {
-    const {open}=await setup({hasProject:true});
+    const {open}=await setup({hasProject:true,channels:true});
     await open();
     const group=screen.getByRole("button",{name:"Collapse Studio"});
-    expect(screen.queryByRole("button",{name:"Collapse Design"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Open Design project"})).toBeNull();
+    const studio=screen.getByRole("button",{name:"Open Studio project"});
+    await waitFor(()=>expect(studio.dataset.chatId).toBe("thr_intro"));
+    expect(document.querySelector('[data-chat-row="thr_clip"]')).toBeTruthy();
     fireEvent.click(group);
-    expect(document.querySelector('[data-chat-row="thr_intro"]')).toBeNull();
+    expect(studio.isConnected).toBe(true);
+    expect(document.querySelector('[data-chat-row="thr_clip"]')).toBeNull();
     expect(screen.getByRole("region",{name:"Launch folder home"})).toBeTruthy();
     fireEvent.click(screen.getByRole("button",{name:"Expand Studio"}));
     expect(document.querySelector('[data-chat-row="thr_clip"]')).toBeTruthy();
@@ -84,7 +89,7 @@ describe("Folder home", () => {
     expect(document.querySelector('[data-chat-row="thr_cut"]')).toBeNull();
     fireEvent.click(screen.getByRole("button",{name:"All"}));
     expect(home.isConnected).toBe(false);
-    fireEvent.click(screen.getByRole("button",{name:"Expand Design"}));
+    expect(screen.queryByRole("button",{name:"Expand Design"})).toBeNull();
     expect(document.querySelector('[data-chat-row="thr_cut"]')).toBeTruthy();
   });
   it.each([false,true])("files only selected chats across searches and confirms sharing separately (shared %s)",async shared=>{

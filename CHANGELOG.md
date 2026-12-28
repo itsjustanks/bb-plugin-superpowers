@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.29.0
+
+- New installations start with parent threads. Switch views per device, find every project from the Projects menu and open project tools from any parent. Projects mode puts the main chat on the project row and shows an arrow when there is more to see.
+- Overview shows recent work on request. Chats brings together conversations, archives and storage. Phone navigation starts in Chat and adds a direct view menu. Settings group related controls and show the installed version.
+- Start a separate chat or delegate to a child. Tasks includes subthread progress, provider activity on request and reviewed launch recovery. A hidden form reports the result without interrupting another tab.
+- Rename projects, label their purpose and take private notes. Manage permissions, skills, files, working agreements and knowledge from the project. Bot directory searches respect each bot’s existing access.
+- Continue a conversation in the same or another project with a reviewed draft. The original history stays in place. Existing drafts keep their contents and destination.
+
 ## 0.28.1
 
 - Existing provider replacements can predate project leads. These switches now load without a saved timestamp, so project names, lead menus and mobile tabs work with older chat histories.

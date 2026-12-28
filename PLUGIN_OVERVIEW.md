@@ -10,16 +10,15 @@ A checkout test is running, a teammate needs a decision and yesterday’s launch
 
 ## Keep work organised
 
-Click a project name to open the lead chat. Pick the parent that coordinates your work from the **Lead** menu in **Project tools**. A provider switch with **Replace** keeps that role. Use the arrow beside a project to browse its chats without switching conversations.
+Switch between **Threads** and **Projects** in the sidebar’s **View options**. In Projects, the project row doubles as its main chat. Expand it to see other chats and their children. The original chat titles and pins are preserved.
 
-Open **Project tools** beside a parent chat. On phones, start in **Chat** and swipe through the tabs above the conversation. **Draft a project check-in** adds the chats you choose as mentions to your unsent message.
+Choose **Projects** from BB’s menu, or open **Project tools** in a parent chat. On a phone, **Chat** opens first. Swipe the tabs or use the view menu.
 
-- **Tasks** lets you write a task and save it to BB Tasks. Choose **Delegate** when you want a worker. Review the parent, model, workspace and instructions before starting a subthread.
-- **Context** shows the selected checkout’s folders and project skills. Read or update its AGENTS.md, README.md and editable skill definitions.
-
-Project channels keep pins inside each project by default. Choose **Show pinned chats above projects** for a single pin group.
-
-Find a child chat that needs your reply, open a task on a linked board, browse saved artifacts and check storage by chat. Under **MCPs**, review changes to a project’s connection defaults and check an individual chat’s access.
+- Catch up in **Work so far**, then open the source conversation. **Chats** includes past work and storage by chat.
+- Choose **New chat** to work independently. Choose **New subthread** to send a worker back to the parent with its result. **Tasks** shows child chats alongside linked BB Tasks boards.
+- In **Context**, rename a project, describe a chat, keep a reference or edit the checkout’s guides. Open **Skills** or **Files** for that workspace.
+- Set working agreements in **Memory**. Sharing with agents is optional. Review **MCPs** for access by project or chat.
+- If a conversation belongs somewhere else, choose **Continue in a project…**. Edit the handoff and review the destination. You decide when to send it.
 
 Put related chats in a custom folder. Drag them onto its shortcut or open **Add chats** to select several. The folder home shows what needs attention and what’s running. Keep a short project brief there and choose which chats receive it when their next session starts. Each chat keeps its own history.
 

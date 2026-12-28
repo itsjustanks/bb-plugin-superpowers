@@ -27,6 +27,8 @@ function excerpt(line: string, limit: number) {
     .replace(rawUrl, "")
     .replace(/(?:^|\s)\/{1,2}(?:Users|home|private|tmp)\/\S*/g, "")
     .replace(/^(?:#{1,6}|[-+*>])\s+|\*\*|__|`/g, "")
+    // BB flattens Markdown lists into prose in timeline previews.
+    .replace(/([.!?。！？])\s+[-•]\s+(?=\p{L})/gu, "$1 ")
     .replace(/\s+/g, " ").trim();
   if (text.length <= limit) return text;
   const head = text.slice(0, limit - 1);

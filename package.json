@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-superpowers",
   "version": "0.29.0",
-  "description": "Open a project in its lead chat. Keep tasks, artifacts, storage and MCPs beside the conversation, even when you switch providers.",
+  "description": "Organize chats by thread or project. Delegate tasks, keep project knowledge close and hand off long chats without losing your place.",
   "license": "MIT",
   "homepage": "https://github.com/itsjustanks/bb-plugin-superpowers#readme",
   "repository": {
@@ -19,7 +19,7 @@
   },
   "bb": {
     "name": "Superpowers",
-    "description": "Open a project in its lead chat. Keep tasks, artifacts, storage and MCPs beside the conversation, even when you switch providers.",
+    "description": "Organize chats by thread or project. Delegate tasks, keep project knowledge close and hand off long chats without losing your place.",
     "branding": {
       "icon": "./assets/bolt.svg",
       "experimental_icons": {

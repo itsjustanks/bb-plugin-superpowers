@@ -36,7 +36,7 @@
 .sp-ho-reference { align-items:flex-start; cursor:pointer; gap:.65rem; font-weight:540; }
 .sp-ho-reference small { display:block; margin-top:.125rem; }
 .sp-ho-reference input { flex:none; margin-top:.19rem; accent-color:var(--foreground); }
-.sp-project-handoff [role=alert] { color:var(--destructive); }
+.sp-project-handoff [role=alert] { flex-basis:100%; color:var(--destructive); }
 .sp-project-handoff footer { border-top:1px solid var(--border); padding-top:.75rem; flex-wrap:wrap; }
 .sp-ho-pick {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem;
@@ -59,4 +59,20 @@
   .sp-project-handoff button,.sp-ho-field select { min-height:44px; }
   .sp-project-handoff header button { min-width:44px; }
   .sp-ho-field :is(select,textarea) { font-size:max(16px,1rem); }
+}
+
+/* Keep the actions in reach on short phone screens, including when the
+   keyboard reduces the drawer height. At extreme zoom keep one scroller. */
+@media (max-height:43rem) {
+  .sp-project-handoff { gap:.625rem; }
+  .sp-project-handoff .sp-ho-body { gap:.625rem; }
+  .sp-project-handoff .sp-ho-field textarea { min-height:5rem; height:16dvh; }
+  .sp-project-handoff footer { padding-block-start:.5rem; }
+}
+@media (min-height:26rem) {
+  .sp-project-handoff { grid-template-rows:auto minmax(6rem,1fr) auto; }
+  .sp-project-handoff .sp-ho-body {
+    overflow-y:auto; overflow-x:hidden; grid-auto-rows:max-content;
+    margin:-.25rem; padding:.25rem; scroll-padding-block:.25rem;
+  }
 }

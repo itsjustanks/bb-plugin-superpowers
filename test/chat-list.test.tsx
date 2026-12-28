@@ -115,7 +115,7 @@ describe("chat list", () => {
 
   it("opens through bb's navigation and closes the mobile drawer", async () => {
     const { view, onNavigate } = await render({language:"English"});
-    fireEvent.click(screen.getByRole("button", {name:"Expand Beta"}));
+    expect(screen.queryByRole("button", { name: "Expand Beta" })).toBeNull();
     const anchor = view.container.querySelector<HTMLAnchorElement>('a[data-sidebar-thread-id="thr_calm"]');
     if (anchor === null) throw new Error("row missing");
     fireEvent.click(anchor, { button: 0 });
@@ -361,7 +361,6 @@ describe("chat list", () => {
           ]
         : [],
     );
-    fireEvent.click(screen.getByRole("button", {name:"Expand Beta"}));
     const muted = screen.getAllByLabelText("Notifications off");
     expect(muted).toHaveLength(1);
     expect(muted[0]?.closest("li")?.getAttribute("data-chat-row")).toBe("thr_calm");
