@@ -2,13 +2,15 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { createHash, randomBytes } from "node:crypto";
 import {
   FILE_BYTES, FILE_COUNT, LIBRARY_BYTES, PROJECT_KNOWLEDGE, knowledgeDetail,
-  knowledgeIndex, knowledgeRequest, usedBytes, type KnowledgeRequest,
+  knowledgeIndex, knowledgeRequest, knowledgeReviewRequest, usedBytes, type KnowledgeRequest,
 } from "./project-knowledge";
+import { projectKey } from "./project-home";
 import { boundedBody } from "./webhook";
 
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const empty=(status:number)=>new Response(null,{status,headers});
 const hash=(text:string)=>createHash("sha256").update(text,"utf8").digest("hex");
+const command=knowledgeRequest.or(knowledgeReviewRequest);
 
 function openLibrary(bb:BbPluginApi) {
   const db=bb.storage.database();
@@ -38,7 +40,13 @@ function openLibrary(bb:BbPluginApi) {
     }
     return Response.json(index(projectId),{headers});
   });
-  return (cmd:KnowledgeRequest)=>{
+  function review(listed:string[],after=""){
+    const projects=db.prepare<[string,string],{project:string}>(`SELECT DISTINCT project FROM project_knowledge
+      WHERE project > ? AND project NOT IN (SELECT value FROM json_each(?)) ORDER BY project LIMIT 2`)
+      .all(after,JSON.stringify(listed));
+    return Response.json({index:projects[0]?index(projects[0].project):null,more:projects.length>1},{headers});
+  }
+  function serve(cmd:KnowledgeRequest){
     const {projectId}=cmd;
     if(cmd.action==="list")return Response.json(index(projectId),{headers});
     if(cmd.action==="read"){
@@ -48,7 +56,8 @@ function openLibrary(bb:BbPluginApi) {
       return hash(result.text)===cmd.digest?Response.json(result,{headers}):empty(503);
     }
     return change.immediate(cmd);
-  };
+  }
+  return {serve,review};
 }
 
 export function registerProjectKnowledge(bb:BbPluginApi) {
@@ -63,15 +72,27 @@ export function registerProjectKnowledge(bb:BbPluginApi) {
     let data:unknown;
     try { data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)); }
     catch { return empty(400); }
-    const input=knowledgeRequest.safeParse(data);
+    const input=command.safeParse(data);
     if(!input.success)return empty(400);
     try {
-      const {projectId}=input.data;
+      const cmd=input.data;
+      // project:changed is ephemeral and its id is optional. Absence is
+      // never a deletion event. Review and confirmation each check BB anew.
+      if(cmd.action==="review" || cmd.action==="remove-unlisted"){
+        const projects=await bb.sdk.projects.list({includePersonal:true,signal:raw.signal});
+        raw.signal.throwIfAborted();
+        if(!projects.length)return empty(503);
+        const listed=projects.map(p=>projectKey.parse(p.id));
+        if(cmd.action==="remove-unlisted" && listed.includes(cmd.projectId))return empty(409);
+        library??=openLibrary(bb);
+        return cmd.action==="review"?library.review(listed,cmd.after):library.serve({...cmd,action:"remove"});
+      }
+      const {projectId}=cmd;
       const project=await bb.sdk.projects.get({projectId,signal:raw.signal});
       if(project.id!==projectId)return empty(404);
       raw.signal.throwIfAborted();
       library??=openLibrary(bb);
-      return library(input.data);
+      return library.serve(cmd);
     } catch { return empty(503); }
   },{auth:"local"});
 }

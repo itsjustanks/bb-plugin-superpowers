@@ -32,5 +32,14 @@ export const knowledgeRequest=z.discriminatedUnion("action",[
   z.object({action:z.literal("remove"),projectId:projectKey,...target,confirm:z.literal(true)}).strict(),
 ]);
 export type KnowledgeRequest=z.infer<typeof knowledgeRequest>;
+// A separate owner review can show metadata and remove one confirmed file.
+// It cannot retrieve content or add files outside a live project.
+export const knowledgeReviewRequest=z.discriminatedUnion("action",[
+  z.object({action:z.literal("review"),after:projectKey.optional()}).strict(),
+  z.object({action:z.literal("remove-unlisted"),projectId:projectKey,...target,confirm:z.literal(true)}).strict(),
+]);
+export const knowledgeReview=z.object({index:knowledgeIndex.nullable(),more:z.boolean()}).strict();
+export type ReviewRequest=z.infer<typeof knowledgeReviewRequest>;
+export type ReviewPage=z.infer<typeof knowledgeReview>;
 export type ReferenceFile=z.infer<typeof meta>;
 export const usedBytes=(files:ReferenceFile[])=>files.reduce((sum,file)=>sum+file.bytes,0);

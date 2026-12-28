@@ -3,8 +3,8 @@ import { experimental_copyToClipboard, useComposer, type PluginSidebarThread as 
 import { appendToDraft, ownsDraft } from "@/lib/composer-action";
 import {
   ACCEPT_FILES, EXCERPT_LIMIT, FILE_BYTES, FILE_COUNT, LIBRARY_BYTES, PROJECT_KNOWLEDGE,
-  knowledgeDetail, knowledgeIndex, knowledgeName, knowledgeText, usedBytes,
-  type KnowledgeRequest, type ReferenceFile,
+  knowledgeDetail, knowledgeIndex, knowledgeName, knowledgeReview, knowledgeText, usedBytes,
+  type KnowledgeRequest, type ReferenceFile, type ReviewPage, type ReviewRequest,
 } from "@/lib/project-knowledge";
 import { Icon } from "./ui/icon";
 import "./project-knowledge.css";
@@ -16,13 +16,17 @@ type View=
   | {kind:"remove";file:ReferenceFile};
 
 const bytes=(n:number)=>n.toLocaleString()+" B";
-async function request(cmd:KnowledgeRequest,signal:AbortSignal){
+async function post(cmd:KnowledgeRequest|ReviewRequest,signal:AbortSignal):Promise<unknown>{
   const response=await fetch("/api/v1/plugins/superpowers/http"+PROJECT_KNOWLEDGE,{
     method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",signal,
     headers:{"Content-Type":"application/json"},body:JSON.stringify(cmd),
   });
   if(!response.ok)throw Error(String(response.status));
-  const json=await response.json();
+  return response.json();
+}
+
+async function request(cmd:KnowledgeRequest,signal:AbortSignal){
+  const json=await post(cmd,signal);
   const data=cmd.action==="read"?knowledgeDetail.parse(json):knowledgeIndex.parse(json);
   if(data.projectId!==cmd.projectId || ("id" in data &&
     (cmd.action!=="read" || data.id!==cmd.id || data.digest!==cmd.digest)))throw Error();
@@ -160,6 +164,7 @@ function Library({projectId,current,onWriting}:Omit<Props,"inChat">){
 
 function Excerpt({file,text,current}:{file:ReferenceFile;text:string;current?:Thread}){
   const hint=useId();
+  const field=useRef<HTMLTextAreaElement>(null);
   const [excerpt,select]=useState("");
   const [notice,report]=useState("");
   const valid=!!excerpt.trim() && excerpt.length<=EXCERPT_LIMIT;
@@ -172,13 +177,20 @@ function Excerpt({file,text,current}:{file:ReferenceFile;text:string;current?:Th
   }
   return <>
     <strong>{file.name} · {bytes(file.bytes)}</strong>
-    <textarea readOnly aria-label="Reference text" aria-describedby={hint} value={text} onSelect={e=>{
+    <textarea ref={field} readOnly aria-label="Reference text" aria-describedby={hint} value={text} onSelect={e=>{
       const {value,selectionStart,selectionEnd}=e.currentTarget;
       select(value.slice(selectionStart,selectionEnd));report("");
     }}/>
     <small id={hint}>{excerpt.length?excerpt.length+" / "+EXCERPT_LIMIT+" characters selected":
       "Select up to "+EXCERPT_LIMIT+" characters to reuse."}</small>
     <div className="sp-pr-actions">
+      {text.length<=EXCERPT_LIMIT && <button type="button" onClick={()=>{
+        const area=field.current;
+        if(!area)return;
+        area.focus({preventScroll:true});
+        area.select();
+        select(area.value);report("");
+      }}>Select all</button>}
       <button type="button" disabled={!valid} onClick={copy}>Copy selection</button>
       {current && <Insert current={current} name={file.name} excerpt={valid?excerpt:""} report={report}/>}
     </div>
@@ -199,4 +211,74 @@ function Insert({current,name,excerpt,report}:{current:Thread;name:string;excerp
     }catch{ /* BB may have closed this composer. */ }
     report("Open the original chat to add this selection.");
   }}>Add to draft</button>;
+}
+
+// Mount in the Projects directory so review still works without a project
+// route. Opening this control is the only way to start the inventory read.
+export function ProjectKnowledgeReview(){
+  const [open,toggle]=useState(false);
+  return <div className="sp-knowledge">
+    <button type="button" className="sp-pr-link" aria-expanded={open} onClick={()=>toggle(!open)}>
+      Review files from unlisted projects <Icon name={open?"ChevronUp":"ChevronDown"}/>
+    </button>
+    {open && <Review/>}
+  </div>;
+}
+
+function Review(){
+  const [page,setPage]=useState<ReviewPage>();
+  const [selected,choose]=useState<ReferenceFile>();
+  const [busy,wait]=useState(false);
+  const [error,warn]=useState(false);
+  const pending=useRef<AbortController|null>(null);
+  useLayoutEffect(()=>{
+    void run({action:"review"});
+    return ()=>{pending.current?.abort();pending.current=null;};
+  },[]);
+  async function run(cmd:ReviewRequest){
+    if(pending.current)return;
+    const ctl=new AbortController();
+    pending.current=ctl;
+    wait(true);warn(false);
+    try{
+      const result=await post(cmd,ctl.signal);
+      if(ctl.signal.aborted)return;
+      if(cmd.action==="review")setPage(knowledgeReview.parse(result));
+      else{
+        const index=knowledgeIndex.parse(result);
+        if(index.projectId!==cmd.projectId || index.files.some(f=>f.id===cmd.id))throw Error();
+        setPage({index,more:!!page?.more});
+      }
+    }catch{
+      if(!ctl.signal.aborted){setPage(undefined);warn(true);}
+    }finally{
+      if(!ctl.signal.aborted){pending.current=null;wait(false);choose(undefined);}
+    }
+  }
+  const index=page?.index;
+  return <section className="sp-pr-block sp-knowledge-review">
+    {busy && <p role="status">Checking stored files…</p>}
+    {error && <p role="alert">Couldn’t verify the project list or file. Close and reopen to check again.</p>}
+    {page && !index && <p>No files outside the current project list.</p>}
+    {index && <>
+      <p>BB isn’t listing <bdi>{index.projectId}</bdi>. The project may still exist. Remove only copies you no longer need.</p>
+      {selected?<div>
+        <p>Permanently remove <bdi>{selected.name}</bdi> ({bytes(selected.bytes)}) from Superpowers?</p>
+        <div className="sp-pr-actions">
+          <button type="button" disabled={busy} onClick={()=>choose(undefined)}>Cancel</button>
+          <button type="button" className="sp-pr-primary" disabled={busy} onClick={()=>void run({
+            action:"remove-unlisted",projectId:index.projectId,id:selected.id,digest:selected.digest,confirm:true,
+          })}>Confirm removal</button>
+        </div>
+      </div>:<>
+        {index.files.length?<ul>{index.files.map(file=><li key={file.id}>
+          <strong>{file.name}</strong><small>{bytes(file.bytes)}</small>
+          <button type="button" className="sp-pr-link" disabled={busy} aria-label={"Remove "+file.name}
+            onClick={()=>choose(file)}>Remove</button>
+        </li>)}</ul>:<p role="status">Last file removed.</p>}
+        {page?.more && <button type="button" className="sp-pr-link" disabled={busy}
+          onClick={()=>void run({action:"review",after:index.projectId})}>Next project <Icon name="ChevronRight"/></button>}
+      </>}
+    </>}
+  </section>;
 }

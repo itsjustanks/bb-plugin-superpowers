@@ -21,3 +21,10 @@
 @media (pointer:coarse) {
   .sp-knowledge textarea { font-size:max(1rem,16px); }
 }
+.sp-knowledge > .sp-pr-link { color:var(--muted-foreground); font-size:.8125rem; }
+.sp-knowledge-review {
+  display:grid; grid-template-columns:minmax(0,1fr); padding:.75rem;
+  border:1px solid var(--pr-line); border-radius:.75rem;
+}
+.sp-knowledge-review li strong { flex:1; }
+.sp-knowledge-review li small { margin-inline:.5rem; }

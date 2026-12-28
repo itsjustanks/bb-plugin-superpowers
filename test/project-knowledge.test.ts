@@ -12,7 +12,8 @@ afterEach(async()=>{for(const end of cleanup.splice(0))await end();});
 
 function setup(){
   const get=vi.fn(async({projectId:id}:{projectId:string})=>({id}));
-  const {bb,harness}=createFakePluginHost({pluginId:"superpowers",sdk:{projects:{get} as never}});
+  const projects=vi.fn(async()=>[{id:"proj_personal"}]);
+  const {bb,harness}=createFakePluginHost({pluginId:"superpowers",sdk:{projects:{get,list:projects} as never}});
   cleanup.push(()=>harness.dispose());
   const database=vi.spyOn(bb.storage,"database");
   registerProjectKnowledge(bb);
@@ -26,7 +27,7 @@ function setup(){
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     return knowledgeIndex.parse(await response.json()).files;
   }
-  return {post,index,get,database};
+  return {post,index,get,database,projects};
 }
 
 it("requires the owner and current project before opening storage for any operation",async()=>{
@@ -109,4 +110,45 @@ it("enforces byte and count caps per project without evicting files",async()=>{
   for(let i=0;i<FILE_COUNT;i++)await index({...upload,projectId:other,name:i+".json",text:String(i)});
   expect((await post({...upload,projectId:other})).status).toBe(413);
   expect(await index({...list,projectId:other})).toHaveLength(FILE_COUNT);
+});
+
+it("keeps unlisted-file review owner-only, paged, metadata-only and separate from active projects",async()=>{
+  const {projects,index,post}=setup();
+  const review={action:"review"};
+  const remove={action:"remove-unlisted",...target,confirm:true};
+  for(const cmd of [review,remove])expect((await post(cmd,false)).status).toBe(403);
+  for(const cmd of [{...review,projectId},{...remove,confirm:false},{...remove,digest:null}])
+    expect((await post(cmd)).status).toBe(400);
+  expect(projects).not.toHaveBeenCalled();
+  const [paper]=await index(upload);
+  const [clay]=await index({...upload,projectId:other});
+  const active=await index({...upload,projectId:"proj_personal"});
+  const first=await post(review);
+  expect(first.headers.get("Cache-Control")).toBe("no-store");
+  expect(await first.json()).toEqual({index:{projectId:other,files:[clay]},more:true});
+  expect(await (await post({...review,after:other})).json()).toEqual({index:{projectId,files:[paper]},more:false});
+  expect(projects).toHaveBeenCalledWith(expect.objectContaining({includePersonal:true}));
+  const cmd={...remove,id:paper!.id,digest:paper!.digest};
+  expect((await post({...cmd,projectId:other})).status).toBe(404);
+  expect((await post({...cmd,digest:target.digest})).status).toBe(404);
+  expect(await index(cmd)).toEqual([]);
+  expect(await index({...list,projectId:other})).toEqual([clay]);
+  expect(await index({...list,projectId:"proj_personal"})).toEqual(active);
+});
+
+it("never removes files on failed or empty inventories, or if the project reappears before confirmation",async()=>{
+  const {projects,index,post}=setup();
+  const [file]=await index(upload);
+  const review={action:"review"};
+  const remove={action:"remove-unlisted",projectId,id:file!.id,digest:file!.digest,confirm:true};
+  expect((await post(review)).status).toBe(200);
+  for(const cmd of [review,remove]){
+    projects.mockResolvedValueOnce([]).mockRejectedValueOnce(Error("disconnected"));
+    expect((await post(cmd)).status).toBe(503);
+    expect((await post(cmd)).status).toBe(503);
+  }
+  projects.mockResolvedValue([{id:projectId}]);
+  expect((await post(remove)).status).toBe(409);
+  expect(await (await post(review)).json()).toEqual({index:null,more:false});
+  expect(await index()).toEqual([file]);
 });

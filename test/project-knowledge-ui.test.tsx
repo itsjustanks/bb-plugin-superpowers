@@ -2,7 +2,7 @@
 import { renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ProjectKnowledge } from "../components/project-knowledge";
+import { ProjectKnowledge, ProjectKnowledgeReview } from "../components/project-knowledge";
 import { EXCERPT_LIMIT, FILE_BYTES, byteLength, type KnowledgeRequest } from "../lib/project-knowledge";
 import { thread } from "./fixtures";
 
@@ -87,6 +87,7 @@ it("only copies or appends a short selection on explicit request and never submi
   expect(calls).toEqual([{projectId,action:"list"}]);
   await click(/^Colours[.]md/);
   await screen.findByLabelText("Reference text");
+  expect(screen.queryByRole("button",{name:"Select all"})).toBeNull();
   expect(calls[1]).toEqual({action:"read",projectId,id:file.id,digest:file.digest});
   expect(view.container.querySelector("img")).toBeNull();
   await click("Add to draft");
@@ -156,4 +157,61 @@ it("discards a local review on a chat switch without uploading or retaining writ
   expect(onWriting).toHaveBeenLastCalledWith(false);
   await screen.findByText(/0 \/ 16 files/);
   expect(calls.every(cmd=>cmd.action==="list")).toBe(true);
+});
+
+it("selects a short reference without copying or inserting, then respects manual reselection",async()=>{
+  const short="Blue\n"+"x".repeat(EXCERPT_LIMIT-5);
+  const meta={...file,bytes:byteLength(short)};
+  const {view}=mount(cmd=>Response.json(cmd.action==="read"?{projectId,...meta,text:short}:{projectId,files:[meta]}));
+  await click(/^Colours[.]md/);
+  await click("Select all");
+  const area=screen.getByLabelText("Reference text") as HTMLTextAreaElement;
+  expect([area.selectionStart,area.selectionEnd]).toEqual([0,short.length]);
+  expect(view.composer.text).toBe("Draft");
+  expect(view.inspection.experimental_clipboardWrites).toEqual([]);
+  await click("Copy selection");
+  expect(view.inspection.experimental_clipboardWrites).toEqual([{text:short}]);
+  select(4);
+  await click("Add to draft");
+  expect(view.composer.text).toBe("Draft\n\nReference from Colours.md\n\n> Blue");
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("reviews only on demand and confirms a single removal with the displayed project, id and digest",async()=>{
+  const calls:unknown[]=[];
+  vi.stubGlobal("fetch",async(_url:string,init:RequestInit)=>{
+    const cmd=JSON.parse(String(init.body));
+    calls.push(cmd);
+    return Response.json(cmd.action==="review"?{index,more:false}:empty);
+  });
+  const view=renderSlot({component:ProjectKnowledgeReview},{});
+  const review="Review files from unlisted projects";
+  expect(calls).toEqual([]);
+  await click(review);
+  await screen.findByText(projectId);
+  await click("Remove "+file.name);
+  await click("Cancel");
+  await click("Remove "+file.name);
+  expect(calls).toEqual([{action:"review"}]);
+  await click("Confirm removal");
+  await screen.findByText("Last file removed.");
+  expect(calls[1]).toEqual({action:"remove-unlisted",projectId,id:file.id,digest:file.digest,confirm:true});
+  expect(screen.queryByText(file.name)).toBeNull();
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("discards a pending inventory on close and does not reuse it on reopening",async()=>{
+  let finish!:(response:Response)=>void;
+  const pending=new Promise<Response>(resolve=>{finish=resolve;});
+  const fetch=vi.fn().mockReturnValueOnce(pending).mockResolvedValueOnce(Response.json({index:null,more:false}));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectKnowledgeReview},{});
+  const review="Review files from unlisted projects";
+  await click(review);
+  await click(review);
+  expect(fetch.mock.calls[0]![1].signal.aborted).toBe(true);
+  await click(review);
+  await act(async()=>finish(Response.json({index,more:false})));
+  await screen.findByText("No files outside the current project list.");
+  expect(screen.queryByText(file.name)).toBeNull();
 });
