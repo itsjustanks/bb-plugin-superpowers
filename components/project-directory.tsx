@@ -8,6 +8,7 @@ import { beforeOpen } from "@/lib/visits";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 import { ProjectKnowledgeReview } from "./project-knowledge";
+import { projectOrchestratorLabel } from "./project-lead";
 import { ProjectSettings } from "./project-settings";
 
 type Summary = { chats:number; working:number; waiting:number };
@@ -40,7 +41,9 @@ export function ProjectDirectory() {
   const query=term.trim().toLocaleLowerCase();
   const all=projects.map(p=>{
     const lead=error?undefined:leads?.get(p.id)?.thread;
-    return {id:p.id, name:p.isPersonal?"Personal":p.name,lead,summary:counts.get(p.id)};
+    const name=p.isPersonal?"Personal":p.name;
+    const role=lead && (lead.displayTitle===name?"Project orchestrator":projectOrchestratorLabel(lead.displayTitle));
+    return {id:p.id,name,lead,role,summary:counts.get(p.id)};
   });
   const rows=all.filter(p=>(filter==="all" || p.summary?.[filter]) &&
     (!query || [p.name,p.lead?.displayTitle].some(name=>name?.toLocaleLowerCase().includes(query))))
@@ -63,17 +66,17 @@ export function ProjectDirectory() {
           {(Object.keys(filters) as Filter[]).map(key=><button type="button" key={key} aria-pressed={key===filter}
             onClick={()=>{choose(key);more(36);}}>{filters[key]} <span>{key==="all"?all.length:all.filter(p=>p.summary?.[key]).length}</span></button>)}
         </div>
-        <label><Icon name="Search"/><Input type="search" aria-label="Find a project" placeholder="Project or main chat"
+        <label><Icon name="Search"/><Input type="search" aria-label="Find a project" placeholder="Project or orchestrator"
           value={term} maxLength={160} onChange={e=>{search(e.target.value);more(36);}}/></label>
       </div>
       {status==="loading"?<p role="status">Loading projects…</p>:status!=="ready"?<p role="alert">Projects are unavailable.</p>:
         !rows.length ? <p>{query||filter!=="all"?"No matching projects.":"No projects to show."}</p> :
-        <ul className="sp-dir-list">{rows.slice(0,limit).map(({name,id,lead,summary})=>
+        <ul className="sp-dir-list">{rows.slice(0,limit).map(({name,id,lead,role,summary})=>
           <li key={id}>
             <button type="button" className="sp-dir-open" onClick={()=>visit(id,lead)}
-              aria-label={lead?"Open "+name+" with main chat · "+lead.displayTitle:"Open "+name+" overview"}>
+              aria-label={lead?"Open "+name+" · "+role:"Open "+name+" overview"}>
               <span><Icon name="Folder"/><strong>{name}</strong><Icon name="ChevronRight"/></span>
-              <small>{lead?[providerLabel(lead.providerId),lead.displayTitle!==name && lead.displayTitle].filter(Boolean).join(" · "):summary?"Project overview":"No chats yet"}</small>
+              <small title={role}>{lead ? role+" · "+providerLabel(lead.providerId) : summary?"Project overview":"No chats yet"}</small>
             </button>
             <div>
               <button type="button" className="sp-pr-link" aria-label={"View "+name+" chats"}

@@ -30,7 +30,8 @@ it("reads only on expansion, shows provenance, navigates by ID and discards on c
   const view=mount();
   expect(fetch).not.toHaveBeenCalled();
   toggle();
-  fireEvent.click(await screen.findByText("Corrected the scale."));
+  fireEvent.click(await screen.findByRole("button",{name:/Corrected the scale.*Project orchestrator \(Trail guide\)/}));
+  expect(screen.getByText("Trail guide").closest("button")?.textContent).toContain(row.text);
   expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/v1/plugins/superpowers/http/project-progress",
     expect.objectContaining({method:"POST",cache:"no-store",credentials:"same-origin",
       body:JSON.stringify({projectId:chat.projectId,chats:[{id:chat.id,at:42},{id:other.id,at:12}]})}));

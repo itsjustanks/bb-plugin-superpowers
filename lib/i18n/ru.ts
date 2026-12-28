@@ -2,11 +2,11 @@ import type { Messages } from "./en";
 
 export const ru: Messages = {
   "project.open": "Открыть проект {name}",
-  "project.role": "Основной",
-  "project.lead": "Открыть основной чат · {title}",
+  "project.role": "Оркестратор",
+  "project.lead": "Оркестратор проекта ({title})",
   "project.overview": "Обзор проекта",
-  "project.makeLead": "Сделать основным чатом проекта",
-  "project.resetLead": "Выбирать основной чат автоматически",
+  "project.makeLead": "Сделать оркестратором проекта",
+  "project.resetLead": "Выбирать оркестратора проекта автоматически",
   "project.unused": "Проекты без чатов",
   "project.startLead": "Начать чат",
   "project.start": "Начать чат в проекте {name}",
