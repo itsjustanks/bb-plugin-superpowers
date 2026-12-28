@@ -41,9 +41,11 @@ export function createProjectLeadStore(bb:BbPluginApi) {
     if (!confirmed.length) return [];
     const ages=leadOrigins.safeParse(await bb.storage.kv.get(ORIGINS)).data??[];
     const byTo=new Map(ages.map(edge=>[edge.to,edge]));
-    return confirmed.map(edge=>{
+    return confirmed.map<typeof confirmed[number] & {originAt?:number}>(edge=>{
       const age=byTo.get(edge.to);
-      return {...edge,originAt:age?.from===edge.from ? age.originAt : undefined};
+      // BB rejects explicit undefined values, even for optional RPC fields.
+      // Earlier versions recorded the switch without recording its age.
+      return age?.from===edge.from ? {...edge,originAt:age.originAt} : edge;
     });
   }
   async function inherit(state:Switches,from:string,to:string,createdAt:number) {

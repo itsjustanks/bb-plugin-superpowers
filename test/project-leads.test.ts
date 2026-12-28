@@ -67,6 +67,22 @@ it("keeps saved choices per user, serializes stale writes and only invalidates r
   expect(leadRpc.project_lead_set.input.safeParse({...edit,user:"other"}).success).toBe(false);
 });
 
+it("returns JSON-safe lead records for switches created before the age index existed",async()=>{
+  const store=createProjectLeadStore({storage:{kv:{get:async()=>undefined}}} as never);
+  const replacements=await store.replacements({revision:1,links:[first]});
+  const result=leadRpc.project_leads_get.output.parse({...EMPTY_LEADS,replacements});
+  expect(result.replacements).toStrictEqual([first]);
+  expect(lead(rows,replacements,active)?.thread.id).toBe(c.id);
+});
+
+it("preserves only the known origins in a mix of old, mismatched and indexed replacements",async()=>{
+  const ages=[{from:"thr_old",to:first.to,originAt:11},{from:second.from,to:second.to,originAt:0}];
+  const store=createProjectLeadStore({storage:{kv:{get:async()=>ages}}} as never);
+  const replacements=await store.replacements({revision:1,links:[first,second]});
+  expect(replacements).toStrictEqual([first,{...second,originAt:0}]);
+  expect(JSON.parse(JSON.stringify(replacements))).toStrictEqual(replacements);
+});
+
 it("retains the original age when an automatic lead switches twice and earlier chats are archived",async()=>{
   const state=new Map<string,unknown>();
   const init=()=>createProjectLeadStore({storage:{kv:{

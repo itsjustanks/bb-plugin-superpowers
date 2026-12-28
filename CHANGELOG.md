@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.1
+
+- Existing provider replacements can predate project leads. These switches now load without a saved timestamp, so project names, lead menus and mobile tabs work with older chat histories.
+
 ## 0.28.0
 
 - A project name opens its lead chat. Choose a parent in the sidebar or project overview. Confirmed provider replacements pass the role on. Projects without an active chat open an unsent draft.
