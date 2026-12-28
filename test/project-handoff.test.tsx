@@ -64,7 +64,7 @@ it("treats inaccessible or bogus context measurements as unknown and uses the ac
   expect(contextLevel({...sample,usedTokens:NaN})).toBeNull();
 });
 
-function open(list=async()=>[visible]) {
+function open(list=async()=>[visible],text="",attachmentCount=0) {
   const timeline=vi.fn(async()=>({rows:[
     {threadId:source.id,kind:"conversation",role:"user",messageSeq:20,createdAt:200,text:"Check the annual total."},
     {threadId:"thr_wrong",kind:"conversation",role:"assistant",messageSeq:21,createdAt:202,text:"Must never show."},
@@ -72,6 +72,7 @@ function open(list=async()=>[visible]) {
   ],timelinePage:{olderCursor:null}}));
   const sdk={threads:{list,timeline},projects:{get:async()=>projectRow}};
   const view=renderSlot({component:HandoffOverlay},{},{
+    composer:{scope:{kind:"new-thread",projectId:source.projectId},text,attachmentCount},
     sidebarThreads:{status:"ready",threads:[source],projects,sections:[]},
     rpc:{visit_recap:()=>null},sdk:sdk as never,
   });
@@ -95,7 +96,7 @@ it("previews a bounded handoff, switches off cross-project mentions, respects ed
   fireEvent.change(field,{target:{value:"Continue by checking taxes."}});
   expect(view.inspection.navigateCalls).toEqual([]);
   fireEvent.click(screen.getByRole("button",{name:"Open draft"}));
-  await waitFor(()=>expect(view.inspection.navigateCalls).toEqual([{
+  await waitFor(()=>expect(view.inspection.navigateCalls).toEqual([{method:"toCompose",options:{focusPrompt:false}},{
     method:"toCompose",options:continuationDraft(source,"proj_docs","Continue by checking taxes.",false),
   }]));
   expect(view.composer.submits).toEqual([]);
@@ -111,4 +112,27 @@ it("does nothing on a late verification after dismissal",async()=>{
   fireEvent.click(screen.getByRole("button",{name:"Close handoff"}));
   await act(async()=>unlock([visible]));
   expect(view.inspection.navigateCalls).toEqual([]);
+});
+
+it.each([["Existing draft",0],["",1],[" ",0]] as const)("leaves an existing new thread draft and its destination intact (%s, %i)",async(text,files)=>{
+  const {view}=open(undefined,text,files);
+  const field=await screen.findByRole("textbox",{name:"Handoff"}) as HTMLTextAreaElement;
+  await waitFor(()=>expect(field.value).toContain("Updated"));
+  fireEvent.change(screen.getByLabelText("Destination project"),{target:{value:"proj_docs"}});
+  fireEvent.change(field,{target:{value:"Keep this handoff available."}});
+  fireEvent.click(screen.getByRole("button",{name:"Open draft"}));
+  await screen.findByText(/Your New thread draft is still in place/);
+  expect(field.value).toBe("Keep this handoff available.");
+  expect(view.inspection.navigateCalls).toEqual([{method:"toCompose",options:{focusPrompt:false}}]);
+  expect(view.composer.submits).toEqual([]);
+});
+
+it("preserves the draft after the destination moves while BB mounts New thread",async()=>{
+  let reads=0;
+  const {view}=open(async()=>++reads===1?[visible]:[]);
+  await waitFor(()=>expect((screen.getByRole("textbox",{name:"Handoff"}) as HTMLTextAreaElement).value).toContain("Updated"));
+  fireEvent.change(screen.getByLabelText("Destination project"),{target:{value:"proj_docs"}});
+  fireEvent.click(screen.getByRole("button",{name:"Open draft"}));
+  await screen.findByText(/Couldn’t verify/);
+  expect(view.inspection.navigateCalls).toEqual([{method:"toCompose",options:{focusPrompt:false}}]);
 });

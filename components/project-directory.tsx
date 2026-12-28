@@ -7,6 +7,7 @@ import { providerLabel } from "@/lib/provider-sessions";
 import { beforeOpen } from "@/lib/visits";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
+import { ProjectKnowledgeReview } from "./project-knowledge";
 import { ProjectSettings } from "./project-settings";
 
 type Summary = { chats:number; working:number; waiting:number };
@@ -84,6 +85,7 @@ export function ProjectDirectory() {
             </div>
           </li>)}</ul>}
       {rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>more(n=>n+36)}>More projects</button>}
+      {status==="ready" && <ProjectKnowledgeReview/>}
     </div></div>
   </section>;
 }

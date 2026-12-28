@@ -1,29 +1,29 @@
-.sp-handoff {
+.sp-project-handoff {
   max-height:calc(100dvh - 2rem); overflow-y:auto; width:min(100%,30rem); gap:1rem; padding:1.25rem; min-width:0;
   font-size:.875rem; line-height:1.45; overflow-wrap:anywhere; color:var(--foreground);
 }
-.sp-handoff :is(header,footer),.sp-ho-field > span,.sp-ho-level {
+.sp-project-handoff :is(header,footer),.sp-ho-field > span,.sp-ho-level {
   display:flex; justify-content:space-between; align-items:center; gap:.5rem;
 }
-.sp-handoff header { align-items:flex-start; }
-.sp-handoff header h2 { font-size:1.0625rem; line-height:1.3; font-weight:600; margin-bottom:.25rem; }
-.sp-handoff header p,.sp-handoff small,.sp-ho-level span {
+.sp-project-handoff header { align-items:flex-start; }
+.sp-project-handoff header h2 { font-size:1.0625rem; line-height:1.3; font-weight:600; margin-bottom:.25rem; }
+.sp-project-handoff header p,.sp-project-handoff small,.sp-ho-level span {
   font-size:.8125rem; line-height:1.4; color:var(--muted-foreground); font-weight:400;
 }
-.sp-handoff button,.sp-ho-level span,.sp-ho-source,.sp-ho-reference {
+.sp-project-handoff button,.sp-ho-level span,.sp-ho-source,.sp-ho-reference {
   display:flex; align-items:center; gap:.45rem; min-width:0;
 }
-.sp-handoff button {
+.sp-project-handoff button {
   min-height:2.375rem; padding:0 .625rem; font-weight:520; flex:none; border-radius:.625rem;
   justify-content:center; cursor:pointer;
 }
-.sp-handoff header button { min-width:2.375rem; margin:-.375rem; }
-.sp-handoff button:disabled { opacity:.5; cursor:default; }
-.sp-handoff button:not(:disabled):hover { background:var(--muted); }
-.sp-handoff button[data-primary] { color:var(--background); background:var(--foreground); padding-inline:1rem; }
-.sp-handoff button[data-primary]:not(:disabled):hover { background:var(--foreground); opacity:.85; }
-.sp-handoff svg { width:1rem; height:1rem; flex:none; }
-.sp-handoff :focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.sp-project-handoff header button { min-width:2.375rem; margin:-.375rem; }
+.sp-project-handoff button:disabled { opacity:.5; cursor:default; }
+.sp-project-handoff button:not(:disabled):hover { background:var(--muted); }
+.sp-project-handoff button[data-primary] { color:var(--background); background:var(--foreground); padding-inline:1rem; }
+.sp-project-handoff button[data-primary]:not(:disabled):hover { background:var(--foreground); opacity:.85; }
+.sp-project-handoff svg { width:1rem; height:1rem; flex:none; }
+.sp-project-handoff :focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
 .sp-ho-source { color:var(--muted-foreground); }
 .sp-ho-source span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .sp-ho-body,.sp-ho-field { display:grid; grid-template-columns:minmax(0,1fr); gap:.875rem; min-width:0; }
@@ -36,8 +36,8 @@
 .sp-ho-reference { align-items:flex-start; cursor:pointer; gap:.65rem; font-weight:540; }
 .sp-ho-reference small { display:block; margin-top:.125rem; }
 .sp-ho-reference input { flex:none; margin-top:.19rem; accent-color:var(--foreground); }
-.sp-handoff [role=alert] { color:var(--destructive); }
-.sp-handoff footer { border-top:1px solid var(--border); padding-top:.75rem; flex-wrap:wrap; }
+.sp-project-handoff [role=alert] { color:var(--destructive); }
+.sp-project-handoff footer { border-top:1px solid var(--border); padding-top:.75rem; flex-wrap:wrap; }
 .sp-ho-pick {
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem;
   padding:0 .75rem; font-size:.8125rem; background:var(--pr-surface); border-radius:.625rem;
@@ -55,8 +55,8 @@
 .sp-ho-level[data-high] meter::-webkit-meter-optimum-value { background:currentColor; }
 .sp-ho-level[data-high] span { color:var(--foreground); font-weight:570; }
 @media (pointer:coarse) {
-  .sp-handoff { padding:.5rem 1rem 1rem; width:100%; }
-  .sp-handoff button,.sp-ho-field select { min-height:44px; }
-  .sp-handoff header button { min-width:44px; }
+  .sp-project-handoff { padding:.5rem 1rem 1rem; width:100%; }
+  .sp-project-handoff button,.sp-ho-field select { min-height:44px; }
+  .sp-project-handoff header button { min-width:44px; }
   .sp-ho-field :is(select,textarea) { font-size:max(16px,1rem); }
 }

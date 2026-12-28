@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  experimental_THREAD_ACTION_GROUPS as GROUPS, experimental_useSidebarThreads, useBbNavigate, useSdk,
+  experimental_THREAD_ACTION_GROUPS as GROUPS, experimental_useSidebarThreads, useBbNavigate, useComposers, useSdk,
   type PluginSidebarProject as Project, type PluginSidebarThread as Thread, type PluginThreadActionRegistration,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
@@ -53,7 +53,7 @@ function HandoffDialog({origin}:{origin:Request}) {
     if(origin.anchor?.isConnected && document.activeElement===document.body)origin.anchor.focus({preventScroll:true});
   };
   return <Dialog open onOpenChange={open=>{if(!open)close();}}>
-    <DialogContent className="sp-handoff" hideCloseButton onAfterCloseAutoFocus={restore}
+    <DialogContent className="sp-project-handoff" hideCloseButton onAfterCloseAutoFocus={restore}
       onCloseAutoFocus={event=>{if(origin.anchor?.isConnected){event.preventDefault();origin.anchor.focus({preventScroll:true});}}}>
       <header>
         <div>
@@ -69,11 +69,35 @@ function HandoffDialog({origin}:{origin:Request}) {
   </Dialog>;
 }
 
+type Composers=ReturnType<typeof useComposers>;
+function onlyEmptyComposer(composers:Composers) {
+  const candidates=composers.filter(c=>c.scope.kind==="new-thread");
+  const c=candidates[0];
+  return candidates.length===1 && c && c.scope.projectId && c.isEmpty && !c.isSubmitting &&
+    !c.text && !c.draft.text && !c.draft.mentions.length && !c.draft.attachments.length &&
+    !c.attachmentCount ? c : undefined;
+}
+
+async function emptyNewComposer(read:()=>Composers,signal:AbortSignal) {
+  // Wait for the root composer and its initial draft. Reject ambiguity and
+  // never wait for occupied drafts to become empty.
+  const until=Date.now()+3500;
+  while(Date.now()<until) {
+    await new Promise<void>(resolve=>setTimeout(resolve,40));
+    signal.throwIfAborted();
+    const composers=read();
+    if(composers.some(c=>c.scope.kind==="new-thread" && c.scope.projectId))return onlyEmptyComposer(composers);
+  }
+}
+
 function Review({chat,source,projects,close}:{
   chat:Thread;source:Project;projects:readonly Project[];close:()=>void;
 }) {
   const sdk=useSdk();
   const navigate=useBbNavigate();
+  const composers=useComposers();
+  const activeComposers=useRef(composers);
+  useLayoutEffect(()=>{activeComposers.current=composers;},[composers]);
   const started=useRef(chat).current;
   const brief=useHandoff(started);
   const [destination,choose]=useState(source);
@@ -107,6 +131,22 @@ function Review({chat,source,projects,close}:{
       const next=continuationDraft(chat,target.id,value,linked);
       if(!next || !await confirmContinuation(sdk,chat,target,signal))throw Error();
       signal.throwIfAborted();
+      // BB keeps an existing prompt but applies project and pin changes even
+      // when it drops initialPrompt. Mount the untouched screen under this
+      // dialog first. No pending action or cached prompt survives dismissal.
+      navigate.toCompose({focusPrompt:false});
+      const composer=await emptyNewComposer(()=>activeComposers.current,signal);
+      if(!composer) {
+        warn("Your New thread draft is still in place. Copy this handoff or finish that draft first.");
+        return;
+      }
+      // Check again after mounting, which can take time on remote hosts.
+      if(!await confirmContinuation(sdk,chat,target,signal))throw Error();
+      signal.throwIfAborted();
+      if(onlyEmptyComposer(activeComposers.current)!==composer) {
+        warn("The draft changed. Your handoff is still here to copy.");
+        return;
+      }
       navigate.toCompose(next);
       close();
     } catch {
@@ -147,7 +187,7 @@ function Review({chat,source,projects,close}:{
           <small>{elsewhere?"A link lets the new agent look up the source. Check for private details first.":"The new agent can look up earlier messages if needed."}</small>
         </span>
       </label>
-      <small>Only an empty draft is filled. Files, worktrees, permissions and the main chat stay where they are. Review before sending.</small>
+      <small>Existing drafts stay in place. Files and permissions stay with the original. You review the new draft before sending.</small>
       {error && <p role="alert">{error}</p>}
     </div>
     <footer>
