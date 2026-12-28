@@ -1,3 +1,4 @@
+import { experimental_PluginRpcCallError as RpcError } from "@get-bb/plugin-sdk";
 import { createFakePluginHost } from "@get-bb/plugin-sdk/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import { registerProjectWork } from "../lib/project-dispatch";
@@ -58,7 +59,8 @@ function setup(){
   const defaults=vi.fn(async()=>({model:"lead",reasoningLevel:"high"}));
   const knownWorkers:Array<{id:string;projectId:string;parentThreadId:string;archivedAt:number|null;originPluginId:string;
     status:string;runtime:{displayStatus:string};queuedWork:string;hasPendingInteraction:boolean;activity:Record<string,number>}>= [];
-  const list=vi.fn(async({archived}:{archived:boolean})=>knownWorkers.filter(row=>(row.archivedAt!==null)===archived));
+  const list=vi.fn(async({archived,offset=0,limit}:{archived:boolean;offset?:number;limit:number})=>
+    knownWorkers.filter(row=>(row.archivedAt!==null)===archived).slice(offset,offset+limit));
   const getProject=vi.fn(async()=>project);
   const sdk={
     projects:{get:getProject},plugins:{callRpc:rpc},environments:{get:async()=>env},
@@ -591,4 +593,196 @@ it("deduplicates concurrent saves across plugin instances and newly opened forms
   expect(results.map(r=>r.status).sort()).toEqual([200,412]);
   expect((await restart()({...first,nonce:"c".repeat(32)})).status).toBe(412);
   expect(rpc.mock.calls.filter(([a])=>a.method==="createTask")).toHaveLength(1);
+});
+
+it.each(["invalid_input","conflict","plugin_not_running","explicit"] as const)("releases a definitive board refusal (%s) for a manual retry",async code=>{
+  const {boards,task,post,rpc,restart}=setup();
+  boards.length=0;
+  task.projectId="second";task.key="CHEC-1";
+  const native=rpc.getMockImplementation()!;
+  rpc.mockImplementation(async args=>{
+    if(args.method!=="createProject")return native(args);
+    if(code==="explicit")return args.outputSchema.parse({ok:false});
+    throw new RpcError({code,message:"Refused"});
+  });
+  expect((await post(first)).status).toBe(406);
+  expect(rpc.mock.calls.some(([a])=>a.method==="createTask")).toBe(false);
+  rpc.mockImplementation(native);
+  expect((await restart()(retry)).status).toBe(200);
+  expect(boards).toHaveLength(1);
+});
+
+it.each(["transport_error","invalid_output","handler_error"] as const)("never re-provisions after %s, but accepts a manual link",async code=>{
+  const {boards,post,rpc,restart}=setup();
+  const saved=boards.pop()!;
+  rpc.mockResolvedValueOnce({projects:[]}).mockResolvedValueOnce({projects:[]})
+    .mockRejectedValueOnce(new RpcError({code,message:"Unknown"}));
+  expect((await post(first)).status).toBe(424);
+  const fresh=restart();
+  expect((await fresh(retry)).status).toBe(424);
+  boards.push(saved);
+  expect((await fresh({...create,nonce:"c".repeat(32)})).status).toBe(200);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createProject")).toHaveLength(1);
+});
+
+it.each(["invalid_input","invalid_output","transport_error"] as const)("distinguishes task refusal from uncertain %s",async code=>{
+  const {boards,post,rpc,restart}=setup();
+  rpc.mockResolvedValueOnce({projects:boards}).mockResolvedValueOnce({projects:boards})
+    .mockRejectedValueOnce(new RpcError({code,message:"No details"}));
+  const definitive=code==="invalid_input";
+  expect((await post(first)).status).toBe(definitive?422:503);
+  expect((await restart()(retry)).status).toBe(definitive?200:412);
+  expect(rpc.mock.calls.filter(([a])=>a.method==="createTask")).toHaveLength(definitive?2:1);
+});
+
+it("offers only owner review after an interrupted process, never automatic release",async()=>{
+  const {post,prepare,spawn,restart,database}=setup();
+  spawn.mockRejectedValueOnce(Error("No receipt"));
+  await post(await prepare());
+  database().prepare("UPDATE project_task_attempts SET id=?, state='pending'").run("previous-boot");
+  const fresh=restart();
+  expect((await fresh(review,false)).status).toBe(403);
+  const receipt=await (await fresh(review)).json();
+  expect(receipt.releaseToken).toBeTruthy();
+  expect(receipt.token).toBeUndefined();
+  expect(spawn).toHaveBeenCalledTimes(1);
+  expect(database().prepare("SELECT state FROM project_task_attempts").get()).toEqual({state:"unconfirmed"});
+});
+
+it.each([{providerId:"other"},{projectId:"proj_foreign"},{visibility:"hidden"},{parentThreadId:"thr_other"},
+  {environmentId:null},{environmentId}])("retains an unexpected child without attaching or retrying %o",async patch=>{
+  const {post,prepare,spawn,restart,child,database,attach}=setup();
+  Object.assign(child,patch);
+  expect((await post(await prepare())).status).toBe(503);
+  expect(database().prepare("SELECT child_id FROM project_task_launches").get()).toEqual({child_id:child.id});
+  expect(database().prepare("SELECT state FROM project_task_attempts").get()).toEqual({state:"unconfirmed"});
+  const receipt=await (await restart()(review)).json();
+  expect(receipt.releaseToken).toBeUndefined();
+  expect(receipt.token).toBeUndefined();
+  expect(receipt.existing).toBe(child.visibility==="visible" && child.projectId===projectId && child.parentThreadId===parentId?child.id:null);
+  expect(attach).not.toHaveBeenCalled();
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+it.each([{status:"pending"},{runtime:{displayStatus:"provisioning"}},{queuedMessageCount:1}])(
+  "handles a queued child without an environment and never ages out its ID %o",async patch=>{
+    vi.useFakeTimers({toFake:["Date"]});
+    const {post,prepare,child,spawn,restart,attach}=setup();
+    Object.assign(child,{environmentId:null},patch);
+    expect(await (await post(await prepare())).json()).toMatchObject({childId:child.id,linked:false,pending:true});
+    vi.advanceTimersByTime(86_400_000);
+    expect(await (await restart()(review)).json()).toEqual({...review,existing:child.id});
+    expect(attach).not.toHaveBeenCalled();
+    expect(spawn).toHaveBeenCalledTimes(1);
+  });
+
+it("opens a provisioning direct child without expiring the uncertain launch",async()=>{
+  vi.useFakeTimers({toFake:["Date"]});
+  const {post,prepare,child,spawn,database}=directSetup();
+  Object.assign(child,{environmentId:null,status:"pending",runtime:{displayStatus:"provisioning"}});
+  expect(await (await post((await prepare()).command)).json()).toMatchObject({childId:child.id});
+  vi.advanceTimersByTime(86_400_000);
+  expect((await post((await prepare()).command)).status).toBe(412);
+  expect(database().prepare("SELECT child_id FROM project_subthread_uncertain").get()).toEqual({child_id:child.id});
+  expect(spawn).toHaveBeenCalledTimes(1);
+});
+
+async function failedLaunch(){
+  const fixture=setup();
+  const {post,prepare,child,knownWorkers}=fixture;
+  Object.assign(child,{environmentId:null,status:"error",runtime:{displayStatus:"error",failure:"provisioning"},
+    failedTurn:null,originPluginId:"superpowers",queuedMessageCount:0,activeBackgroundAgentCount:0});
+  expect((await post(await prepare())).status).toBe(503);
+  knownWorkers.push({...worker,...child,status:"error",runtime:{displayStatus:"error"}});
+  return fixture;
+}
+
+it("permits explicit release only for a verified failed start and rechecks it before replacement",async()=>{
+  const {child,restart,spawn,attach,knownWorkers}=await failedLaunch();
+  const fresh=restart();
+  const result=await (await fresh(review)).json();
+  expect(result).toMatchObject({existing:child.id,failed:true,releaseToken:expect.any(String)});
+  expect((await fresh(release(result.releaseToken))).status).toBe(200);
+  const reviewed=await (await fresh(review)).json();
+  expect(reviewed.token).toBeTruthy();
+  knownWorkers[0]!.queuedWork="waiting";
+  expect((await fresh(launch(reviewed.token))).status).toBe(409);
+  expect(attach).not.toHaveBeenCalled();
+  expect(spawn).toHaveBeenCalledTimes(1);
+  knownWorkers[0]!.queuedWork="none";
+  const next=await (await fresh(review)).json();
+  spawn.mockResolvedValueOnce({id:"thr_new",parentThreadId:parentId,projectId,providerId:"worker",environmentId:"env_new",
+    visibility:"visible",parentNotifications:"auto"});
+  expect((await fresh(launch(next.token))).status).toBe(200);
+  expect(attach).toHaveBeenCalledExactlyOnceWith({taskId,threadId:"thr_new"});
+});
+
+it.each([{queuedMessageCount:1},{activeBackgroundAgentCount:1},{failedTurn:{inputAccepted:true,retryQueued:false}},
+  {failedTurn:{inputAccepted:false,retryQueued:true}},{runtime:{displayStatus:"error",failure:null}},
+  {originPluginId:"foreign"}])("withholds release for uncertain or active failure %o",async patch=>{
+  const {child,post}=await failedLaunch();
+  Object.assign(child,patch);
+  expect(await (await post(review)).json()).toEqual({...review,existing:child.id});
+});
+
+it("walks live and archived offsets and catches queued work on the last page",async()=>{
+  const {post,prepare,spawn,list,knownWorkers}=setup();
+  for(let i=0;i<302;i++)knownWorkers.push({...worker,id:"thr_"+i,archivedAt:i<151?null:1});
+  spawn.mockRejectedValueOnce(Error("lost"));
+  await post(await prepare());
+  expect(list.mock.calls.map(([a])=>[a.archived,a.offset])).toEqual([[false,0],[false,150],[true,0],[true,150]]);
+  knownWorkers[301]!.queuedWork="waiting";
+  expect(await (await post(review)).json()).toEqual({...review,existing:null});
+  knownWorkers[301]!.queuedWork="none";
+  expect((await (await post(review)).json()).releaseToken).toBeTruthy();
+});
+
+it("fails closed on a repeated inventory page and a truncated inventory",async()=>{
+  const {post,prepare,spawn,list,knownWorkers}=setup();
+  spawn.mockRejectedValueOnce(Error("lost"));
+  await post(await prepare());
+  for(let i=0;i<1500;i++)knownWorkers.push({...worker,id:"thr_"+i,parentThreadId:"thr_other",originPluginId:"other"});
+  list.mockClear();
+  expect(await (await post(review)).json()).toEqual({...review,existing:null});
+  expect(list).toHaveBeenCalledTimes(10);
+  list.mockClear();
+  list.mockImplementation(async()=>knownWorkers.slice(0,150));
+  expect(await (await post(review)).json()).toEqual({...review,existing:null});
+  expect(list).toHaveBeenCalledTimes(2);
+});
+
+it("never releases a previously started worker on the evidence of a later failed turn",async()=>{
+  const {post,prepare,child,attach,knownWorkers}=setup();
+  attach.mockRejectedValueOnce(Error("Lost link"));
+  Object.assign(child,{status:"active",originPluginId:"superpowers"});
+  expect((await post(await prepare())).status).toBe(200);
+  Object.assign(child,{status:"error",runtime:{displayStatus:"error"},activeBackgroundAgentCount:0,queuedMessageCount:0,
+    failedTurn:{inputAccepted:false,retryQueued:false,turnRequestId:"another"}});
+  knownWorkers.push({...worker,...child,status:"error",runtime:{displayStatus:"error"}});
+  expect(await (await post(review)).json()).toEqual({...review,existing:child.id});
+});
+
+it("rechecks a task changed during worker pagination before spawning",async()=>{
+  const {post,prepare,task,list,spawn}=setup();
+  const command=await prepare();
+  list.mockImplementationOnce(async()=>{
+    task.description="Updated";
+    return [];
+  });
+  expect((await post(command)).status).toBe(409);
+  expect(spawn).not.toHaveBeenCalled();
+});
+
+it("binds a refused first turn to the exact request before allowing release",async()=>{
+  const {child,post,prepare,knownWorkers}=setup();
+  const turn={inputAccepted:false,retryQueued:false,turnRequestId:"initial"};
+  Object.assign(child,{status:"error",runtime:{displayStatus:"error",failure:null},activeBackgroundAgentCount:0,
+    queuedMessageCount:0,originPluginId:"superpowers",failedTurn:turn});
+  expect((await post(await prepare())).status).toBe(503);
+  knownWorkers.push({...worker,...child,status:"error",runtime:{displayStatus:"error"}});
+  const {releaseToken}=await (await post(review)).json();
+  expect(releaseToken).toBeTruthy();
+  turn.turnRequestId="another";
+  expect((await post(release(releaseToken))).status).toBe(409);
+  expect(await (await post(review)).json()).toEqual({...review,existing:child.id});
 });
