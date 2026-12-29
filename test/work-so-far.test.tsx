@@ -281,3 +281,19 @@ it("defers a saved recap while hidden and handles returning to the pane once",as
     expect(read).toHaveBeenCalledOnce();
   } finally { hidden.mockRestore(); }
 });
+
+it("keeps the running glow without stacking an empty card over the first task",async()=>{
+  const {view,read,plan}=await mount({active:true,updates:[]});
+  expect(view.container.querySelector('[data-sp-composer-glow="working"]')).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(plan).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+});
+
+it("keeps earlier work one tap away without showing a waiting message as progress",async()=>{
+  await mount({active:true,updates:[line(3,"Earlier test result")]});
+  expect(toggle().textContent).toMatch(/1 earlier update/);
+  expect(toggle().textContent).not.toMatch(/Waiting|Earlier test result/);
+  fireEvent.click(toggle());
+  expect(screen.getByRole("region").textContent).toContain("Earlier test result");
+});

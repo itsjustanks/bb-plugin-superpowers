@@ -116,3 +116,41 @@ export function activityOrder(a:ActivityRow, b:ActivityRow) {
   return priority[a.kind] - priority[b.kind] || b.thread.updatedAt - a.thread.updatedAt ||
     a.thread.id.localeCompare(b.thread.id);
 }
+
+// Keep the preview stable when an unrelated thread is read or renamed.
+// Prefer work delegated by this chat, then a peer, then this chat itself.
+export function featuredActivity(rows: readonly ActivityRow[], currentId: string) {
+  const rank = (row: ActivityRow) => {
+    if (row.kind === "attention") return 3;
+    if (row.kind === "waiting") return 4;
+    if (row.thread.id === currentId) return 2;
+    return row.parent?.id === currentId ? 0 : 1;
+  };
+  let best: ActivityRow | undefined;
+  for (const row of rows) {
+    if (row.kind === "quiet") continue;
+    if (!best || rank(row) < rank(best) || (rank(row) === rank(best) &&
+        row.thread.experimental_statusChangedAt > best.thread.experimental_statusChangedAt)) best = row;
+  }
+  return best;
+}
+
+export function activityDetails({thread, status}: ActivityRow) {
+  const {backgroundAgents, backgroundCommands, workflows} = thread.activity;
+  const details: string[] = [];
+  if (backgroundAgents) details.push(backgroundAgents === 1 ? "1 background agent" : backgroundAgents+" background agents");
+  if (backgroundCommands) details.push(backgroundCommands === 1 ? "1 command" : backgroundCommands+" commands");
+  if (workflows) details.push(workflows === 1 ? "1 workflow" : workflows+" workflows");
+  if (thread.queuedWork === "waiting" && status !== "Queued") details.push("Message queued");
+  return details;
+}
+
+export function activityDuration({thread, status}: ActivityRow, now: number) {
+  // A thread's transition time isn't the start of its background jobs.
+  const start = thread.experimental_statusChangedAt;
+  if (status !== "Working" || thread.status !== "active" || !start || start > now) return "";
+  const mins = Math.floor((now - start) / 60_000);
+  if (!mins) return "<1m";
+  if (mins < 60) return mins+"m";
+  return Math.floor(mins / 60)+"h"+(mins % 60 ? " "+mins % 60+"m" : "");
+}

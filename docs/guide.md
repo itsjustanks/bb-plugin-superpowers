@@ -40,9 +40,13 @@ If work changed while you were away, open **Since your last visit**. See what fi
 
 ## Thread activity
 
-Open the thread count above the composer on a phone or desktop. **Related** shows your project’s threads and their children, even when a child runs in a different project. **All working** shows live work across your visible projects. Pick a row to open that thread. Escape returns to the composer area.
+The row above the composer names a running thread and counts additional work. When the open chat has an active plan, **Now** shows the current step. BB shows progress for provider plans. Superpowers shows the count for agent-reported checklists. **Blocked** marks a step waiting on a dependency. If other controls share the row, expand the count to see details.
 
-Each working thread counts once, even with several background agents. BB reports waiting, unstarted, idle and attention states separately. Long lists support search by thread or parent title. No prompts, model calls or history scans are involved. Discussing a topic in a chat does not create a separate thread.
+Open the row on a phone or desktop. **Related** shows your project’s threads and their children, even when a child runs in a different project. **All working** shows live work across your visible projects. Pick a row to open that thread. Escape returns to the composer area.
+
+Each working thread counts once, even with several background agents. BB reports waiting, unstarted, idle and attention states separately. A duration next to **Working** measures time since BB marked that thread active. Long lists support search by thread title, parent title or provider.
+
+Only the open chat’s live checklist is read for the preview. A visible row refreshes it when Superpowers receives a plan report and every 30 seconds while the chat is active. Other threads use BB’s sidebar metadata. No prompts, model calls or history scans are involved. Discussing a topic in a chat does not create a separate thread.
 
 The row stays hidden in a one-thread project without background agents or other active threads. Turn it off in **This device → Reading and history → Thread activity above the composer**.
 

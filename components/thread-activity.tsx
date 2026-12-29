@@ -5,9 +5,13 @@ import {
   type ExperimentalThreadContextSegmentRegistration as Segment, type PluginSidebarProject as Project,
 } from "@get-bb/plugin-sdk/app";
 import { composerActivity } from "@/lib/device-toggle";
-import { activityOrder, projectActivity, type ActivityRow } from "@/lib/thread-activity";
+import { useNow } from "@/hooks/use-now";
+import { providerLabel } from "@/lib/provider-sessions";
+import { conciseUpdate } from "@/lib/work-so-far";
+import { activityDetails, activityDuration, activityOrder, featuredActivity, projectActivity, type ActivityRow } from "@/lib/thread-activity";
 import { beforeOpen } from "@/lib/visits";
 import { useDeviceToggle } from "./device-settings";
+import { useTaskPlan } from "./chat-tasks";
 import { Icon } from "./ui/icon";
 import "./thread-activity.css";
 
@@ -27,24 +31,82 @@ function useActivity({projectId,threadId}:Input) {
   }, [enabled,status,threads,projects,projectId,threadId]);
 }
 
+function StatusMark({kind}: Pick<ActivityRow,"kind">) {
+  return <span className="sp-activity-mark" data-kind={kind} aria-hidden="true">
+    {kind === "attention" && "!"}
+  </span>;
+}
+
+function ActivityLabel({kind, label, text}: Pick<ActivityRow,"kind"> & {label:string; text:string}) {
+  return <>
+    <StatusMark kind={kind}/>
+    <span className="sp-activity-verb">{label}</span>{" "}
+    <strong title={text} dir="auto">{text}</strong>
+  </>;
+}
+
+function Preview({row}: {row: ActivityRow}) {
+  const {backgroundAgents,backgroundCommands} = row.thread.activity;
+  let label: string = row.status;
+  if (row.status === "Working") label = "Working on";
+  if (row.status === "Background agent") label = backgroundAgents>1 ? backgroundAgents+" agents on" : "Agent on";
+  if (row.status === "Background command") label = backgroundCommands>1 ? backgroundCommands+" commands in" : "Command in";
+  return <ActivityLabel kind={row.kind} label={label} text={row.thread.displayTitle}/>;
+}
+
+// At most one live plan, scoped to the open chat. Never ask other threads
+// for their steps. The observer also pauses reads in hidden panes.
+function CurrentStep({row, fallback}: {row: ActivityRow; fallback: ActivityRow}) {
+  const {root, plan, visible} = useTaskPlan<HTMLSpanElement>({
+    threadId:row.thread.id, projectId:row.thread.projectId,
+  }, true, 0, 30_000);
+  const step = visible && typeof plan === "object" && plan.live
+    ? plan.steps.find(s=>s.status === "active" || s.status === "blocked") : null;
+  const text = step && conciseUpdate(step.text, 140);
+  const blocked = step?.status === "blocked";
+  return <span className="sp-activity-line" ref={root} data-step={text ? true : undefined}>
+    {text && typeof plan === "object" ? <>
+      <ActivityLabel kind={blocked ? "attention" : "running"} label={blocked ? "Blocked" : "Now"} text={text}/>{" "}
+      {/* BB already renders its own progress row for provider plans. */}
+      {plan.source === "reported" && plan.total > 1 && <span className="sp-activity-fraction" title={plan.completed+" of "+plan.total+" steps complete"}>
+        {plan.completed}/{plan.total}<span className="sr-only"> steps complete</span>
+      </span>}
+    </> : <Preview row={fallback}/>}
+  </span>;
+}
+
 function Summary(props:Props) {
   const data = useActivity(props);
   if (!data) return null;
-  const {rows, working, attention, waiting} = data;
+  const {rows, working, attention, waiting, current} = data;
   const total = rows.length + (rows.length === 1 ? " thread" : " threads");
   const needs = attention+(attention===1 ? " needs" : " need")+" attention";
   const states = [working && working+" working", attention && needs, waiting && waiting+" waiting"].filter(Boolean);
-  const main = working ? "running" : attention ? "attention" : waiting ? "waiting" : null;
-  const preview = main && !props.isExpanded && props.segments.length <= 1
-    ? rows.find(row => row.kind === main && row.thread.id !== props.threadId)?.thread.displayTitle
-    : null;
-  const title = ["Project threads", total, ...states, preview].filter(Boolean).join(" · ");
+  const featured = featuredActivity(rows,props.threadId);
+  const compact = props.segments.length > 1 && !props.isExpanded;
+  const title = ["Project threads", total, ...states].join(" · ");
+  const currentPlan = current.status === "Working" && current.thread.status === "active";
+  const more = (working || attention || waiting)-1;
+  let content;
+  if (!featured || compact) {
+    content = <span className="sp-activity-line" aria-hidden="true">
+      {featured ? <StatusMark kind={featured.kind}/> : <Icon name="Layers"/>}
+      <span className="sp-activity-verb">{states[0] || total}</span>
+    </span>;
+  } else if (currentPlan) {
+    content = <CurrentStep key={JSON.stringify([props.projectId,props.threadId,current.thread.experimental_statusChangedAt])}
+      row={current} fallback={featured}/>;
+  } else {
+    content = <span className="sp-activity-line"><Preview row={featured}/></span>;
+  }
   return <button type="button" className="sp-activity-peek" ref={props.toggleRef} onClick={props.onToggle}
-    title={title} aria-label={title} aria-expanded={props.isExpanded}>
-    <Icon name="Layers"/>
-    <span>{main ? "Threads · "+states[0] : total}</span>
-    {working>0 && attention>0 && <b>{attention}</b>}
-    {preview && <span className="sp-activity-label">{preview}</span>}
+    title={title} aria-expanded={props.isExpanded}>
+    <span className="sr-only">{title}{featured && !compact && " ·"}</span>{" "}
+    {content}
+    {!compact && more>0 && <span className="sp-activity-more" aria-hidden="true">+{more}</span>}
+    {working>0 && attention>0 && <span className="sp-activity-alert" aria-hidden="true" title={needs}>
+      <StatusMark kind="attention"/>{attention}
+    </span>}
     <Icon name={props.isExpanded ? "ChevronDown":"ChevronUp"}/>
   </button>;
 }
@@ -54,35 +116,46 @@ function Results({rows,projectNames,threadId,open}:{
   rows:readonly ActivityRow[]; projectNames:ReadonlyMap<string,string>; threadId:string;
   open:(row:ActivityRow)=>void;
 }) {
+  const now = useNow(30_000);
   const [limit,setLimit] = useState(pageSize);
   const [query,setQuery] = useState("");
   const matches = useMemo(()=>{
     const terms = query.toLocaleLowerCase().split(/[\s/]+/u).filter(Boolean);
     const matches = terms.length ? rows.filter(({thread,parent})=>{
-      const text = [thread.displayTitle, parent?.displayTitle, projectNames.get(thread.projectId)]
+      const text = [thread.displayTitle, parent?.displayTitle, projectNames.get(thread.projectId),
+        providerLabel(thread.providerId)]
         .join(" ").toLocaleLowerCase();
       return terms.every(term => text.includes(term));
     }) : [...rows];
     return matches.sort(activityOrder);
   },[rows,projectNames,query]);
   return <>
-    {(rows.length>7 || query) && <input type="search" aria-label="Filter threads" autoComplete="off"
-      placeholder="Find a thread" value={query} onChange={e=>{setQuery(e.currentTarget.value);setLimit(pageSize);}}/>}
+    {(rows.length>7 || query) && <label className="sp-activity-search">
+      <Icon name="Search"/>
+      <input type="search" aria-label="Filter threads" autoComplete="off"
+      placeholder="Find a thread or provider" value={query} onChange={e=>{setQuery(e.currentTarget.value);setLimit(pageSize);}}/></label>}
     {!matches.length && <p>{query ? "No matching threads" : "No threads are working right now."}</p>}
     <div className="sp-thread-results">
       {matches.slice(0,limit).map(row=>{
         const {thread,kind,status,parent} = row;
         const here = thread.id === threadId;
-        const agents = thread.activity.backgroundAgents;
+        const duration = activityDuration(row, now);
+        const provider = providerLabel(thread.providerId);
         const subtitle = [here && "This thread", projectNames.get(thread.projectId),
-          parent && "Under "+parent.displayTitle, agents>0 && agents+(agents===1?" background agent":" background agents")]
+          ...activityDetails(row), parent && "Under "+parent.displayTitle, provider]
           .filter(Boolean).join(" · ");
-        const title = [thread.displayTitle,subtitle,status].filter(Boolean).join(" · ");
+        const title = [thread.displayTitle,subtitle,status,duration].filter(Boolean).join(" · ");
         return <button key={thread.id} type="button" data-state={kind} title={title}
           aria-current={here?"page":undefined} onClick={()=>open(row)}>
-          <i aria-hidden="true"/>
-          <span><strong>{thread.displayTitle}</strong>{subtitle && <small>{subtitle}</small>}</span>
-          <span>{status}</span>
+          <StatusMark kind={kind}/>
+          <span className="sp-activity-copy">
+            <strong dir="auto">{thread.displayTitle}</strong>{" "}
+            <small>{subtitle}</small>
+          </span>
+          {" "}<span className="sp-activity-status">
+            <span>{status}</span>{" "}
+            {duration && <small>{duration}</small>}
+          </span>
         </button>;
       })}
       {limit<matches.length && <button type="button" onClick={()=>setLimit(n=>n+pageSize)}>Show more threads</button>}

@@ -104,6 +104,11 @@ function Summary({owner,busy,failed,attention}: {
   const earlier = recap ? [] : recent.slice(current ? 1 : 0);
   const summary = recap || (current?.unavailable ? "" : current?.text);
   if (!summary && !goal && !recent.length && !busy && !failed) return null;
+  // Keep the glow, but don't stack an empty "waiting" card over BB's live plan.
+  const awaiting = busy && !failed && !current && !recap;
+  if (awaiting && !earlier.length && !open) {
+    return <span hidden aria-hidden="true" data-sp-composer-glow="working" />;
+  }
   const preview = summary || (failed ? "The last run stopped with an error."
     : current?.unavailable ? "The latest reply has no text preview."
     : requestSeq ? "Waiting for a reply to the latest request." : "Waiting for the first update.");
@@ -119,10 +124,12 @@ function Summary({owner,busy,failed,attention}: {
       aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
       <span className="sp-work-heading">
         <Sparkles /><strong>Work so far</strong>
-        {(busy || failed) && <small>{failed ? "Check error" : "Working"}</small>}
+        {awaiting && earlier.length > 0
+          ? <small>{earlier.length} earlier {earlier.length === 1 ? "update" : "updates"}</small>
+          : (busy || failed) && <small>{failed ? "Check error" : "Working"}</small>}
         <Icon name={open ? "ChevronUp" : "ChevronDown"} className="size-3.5" />
       </span>
-      {!open && <span className="sp-work-preview">{preview}</span>}
+      {!open && !awaiting && <span className="sp-work-preview">{preview}</span>}
     </button>
     {open && <div id={id} role="region" aria-label="Work so far" className="sp-work-details">
       <Details owner={owner} goal={goal} recent={recent} saved={!!recap}>
