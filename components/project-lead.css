@@ -12,7 +12,7 @@
 /* Keep the whole chat link above Move, the picker and child disclosure in
    narrow panels. Preserve DOM and tab order, including single-parent rows. */
 @container sp-project (max-width:23rem) {
-  .sp-pr-chats li[data-lead]:has(> :is(.sp-pr-pick,.sp-pr-role)) {
+  .sp-pr-chats li[data-lead]:has(> :is(.sp-pr-pick,.sp-pr-move)) {
     flex-wrap:wrap;
     justify-content:flex-end;
     padding-block-end:.25rem;

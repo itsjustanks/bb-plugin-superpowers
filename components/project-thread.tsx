@@ -1,3 +1,5 @@
+import { DuoChrome } from "./duo-chrome";
+import { ProjectRail } from "./project-rail";
 import { useLayoutEffect, useMemo, useState } from "react";
 import {
   experimental_useAppPanel, experimental_useSidebarThreads, experimental_useTabVisible, useBbNavigate, useSettings,
@@ -9,7 +11,7 @@ import { isDecision, reasonFor } from "@/lib/chat-activity";
 import { canLead } from "@/lib/project-leads";
 import { parseSettings } from "@/lib/settings";
 import { beforeOpen } from "@/lib/visits";
-import { ProjectPage, ProjectJump, projectTabs, type ProjectSection } from "./project-home";
+import { ProjectPage, projectTabs, type ProjectSection } from "./project-home";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { projectOrchestratorLabel } from "./project-lead";
 import { useMediaQuery } from "./ui/hooks/use-media-query";
@@ -69,7 +71,7 @@ export function ProjectRibbon(props:ExperimentalThreadHeaderRowProps) {
   const {values}=useSettings();
   const settings=parseSettings(values);
 
-  return <ParentProject key={props.threadId} {...props} bots={settings.assistantThreadId}/>;
+  return <><DuoChrome/><ParentProject key={props.threadId} {...props} bots={settings.assistantThreadId}/></>;
 }
 
 function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProps & {bots:string}) {
@@ -119,7 +121,8 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
       </button>)}
       </div>
     </nav>
-    <ProjectJump go={open} orchestrator={orchestrator}/>
+    <div className="sp-family-slot" data-sp-family-slot={threadId}/>
+    <ProjectRail go={open} orchestrator={orchestrator} waiting={waiting}/>
     </div>
   </div>;
   return <div className="sp-pr-ribbon">
@@ -136,7 +139,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
         {!!working && <span>{working} working</span>}
       </div>
       <button type="button" className="sp-pr-tools" aria-label="Open project tools"
-        title="Project chats, tasks, context, knowledge, skills, artifacts, storage and MCPs" onClick={()=>open()}>
+        title="Project threads, tasks, context, knowledge, skills, artifacts, storage and MCPs" onClick={()=>open()}>
         <Icon name="Layers"/><span>Project tools</span>
         {waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>

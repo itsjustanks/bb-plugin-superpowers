@@ -7,6 +7,20 @@ import { projectOrchestratorLabel } from "./project-lead";
 import { Icon } from "./ui/icon";
 import "./project-progress.css";
 
+export async function readProgress(projectId:string,chats:{id:string;at:number}[],signal:AbortSignal,
+  finish?:{parentId:string;changedAt:number}) {
+  const response=await fetch("/api/v1/plugins/superpowers/http"+PROJECT_PROGRESS,{
+    method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",signal,
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,chats,finish}),
+  });
+  if (!response.ok) throw Error();
+  const data=progressReply.parse(await response.json());
+  if (data.projectId!==projectId || data.rows.some(row=>!chats.some(t=>t.id===row.id && t.at===row.at)) ||
+      new Set(data.rows.map(row=>row.id)).size!==data.rows.length) throw Error();
+  if (finish && data.rows.some(row=>row.source!=="recap")) throw Error();
+  return data;
+}
+
 type Props={projectId:string;threads:Thread[];leadId?:string;close?:()=>void;onPick?:(row:ProgressRow)=>void};
 
 export function ProjectProgress({projectId,threads,leadId,close,onPick}:Props) {
@@ -40,14 +54,7 @@ function Reader({projectId,threads,leadId,close,onPick}:Props) {
     const chats=threads.map(t=>({id:t.id,at:attentionTime(t)}));
     set("loading");
     try {
-      const response=await fetch("/api/v1/plugins/superpowers/http"+PROJECT_PROGRESS,{
-        method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",signal,
-        headers:{"Content-Type":"application/json"},body:JSON.stringify({projectId,chats}),
-      });
-      if (!response.ok) throw Error();
-      const data=progressReply.parse(await response.json());
-      if (data.projectId!==projectId || data.rows.some(row=>!chats.some(t=>t.id===row.id && t.at===row.at)) ||
-          new Set(data.rows.map(row=>row.id)).size!==data.rows.length) throw Error();
+      const data=await readProgress(projectId,chats,signal);
       if (!signal.aborted) set(data.rows);
     } catch { if (!signal.aborted) set("error"); }
   }
@@ -57,13 +64,13 @@ function Reader({projectId,threads,leadId,close,onPick}:Props) {
       {onPick?"Use a recent update":"Work so far"}
       {!onPick && <small>{open && Array.isArray(state)
         ? (state.length===1?"1 update":state.length+" updates")
-        : (threads.length===1?"1 recent chat":threads.length+" recent chats")}</small>}
+        : (threads.length===1?"1 recent thread":threads.length+" recent threads")}</small>}
       <Icon name={open?"ChevronUp":"ChevronDown"}/>
     </button></h3>
     <div id={id} hidden={!open} aria-live="polite">
       {state==="loading" && <p>Reading recent updates…</p>}
       {state==="error" && <p>Updates unavailable. Reopen to try again.</p>}
-      {Array.isArray(state) && (!state.length ? <p>No text updates in these chats yet.</p> :
+      {Array.isArray(state) && (!state.length ? <p>No text updates in these threads yet.</p> :
         <ul>{state.map(row=>{
           const chat=threads.find(t=>t.id===row.id)!;
           return <li key={row.id}>

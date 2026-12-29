@@ -12,6 +12,10 @@ import { projectOrchestratorLabel } from "./project-lead";
 import { ProjectSettings } from "./project-settings";
 
 type Summary = { chats:number; working:number; waiting:number };
+function threadCount(summary:Summary|undefined,lead:boolean) {
+  const count=Math.max(0,(summary?.chats??0)-(lead?1:0));
+  return count+(count===1?" thread":" threads");
+}
 function summarize(rows: Thread[]) {
   const result = new Map<string,Summary>();
   for(const row of rows) {
@@ -79,8 +83,8 @@ export function ProjectDirectory() {
               <small title={role}>{lead ? role+" · "+providerLabel(lead.providerId) : summary?"Project overview":"No chats yet"}</small>
             </button>
             <div>
-              <button type="button" className="sp-pr-link" aria-label={"View "+name+" chats"}
-                onClick={()=>nav.toPluginPanel("project",{subPath:id+"/chats"})}>{summary?.chats??0} {summary?.chats===1?"chat":"chats"}</button>
+              <button type="button" className="sp-pr-link" aria-label={"View "+name+" threads"}
+                onClick={()=>nav.toPluginPanel("project",{subPath:id+"/chats"})}>{threadCount(summary,!!lead)}</button>
               {!!summary?.waiting && <span data-need="">{summary.waiting} need{summary.waiting===1?"s":""} you</span>}
               {!!summary?.working && <span>{summary.working} working</span>}
               {lead && <button className="sp-pr-link" type="button" aria-label={"Open "+name+" overview"}

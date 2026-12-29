@@ -12,9 +12,12 @@ const chat = z.object({
 export const progressRequest = z.object({
   projectId: projectKey,
   chats: z.array(chat).min(1).max(limit),
-}).strict().refine(({chats}) => new Set(chats.map(t => t.id)).size === chats.length);
+  finish: z.strictObject({parentId:chat.shape.id,changedAt:chat.shape.at}).optional(),
+}).strict().refine(({chats,finish}) => new Set(chats.map(t => t.id)).size === chats.length &&
+  (!finish || (chats.length===1 && chats[0]?.id!==finish.parentId)));
 export const progressReply = z.object({
   projectId: projectKey,
+  finished: chat.optional(),
   rows: z.array(chat.extend({
     source: z.enum(["recap","reply"]), text: z.string().trim().min(1).max(240),
   })).max(limit),

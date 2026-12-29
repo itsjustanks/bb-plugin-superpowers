@@ -96,12 +96,13 @@ it("uses Overview for the orchestrator, live activity and open work without dupl
   const view=open();
   expect(await screen.findByText("Confirm dates")).toBeTruthy();
   expect(calls.mock.calls.map(([,req])=>JSON.parse(String(req.body)))).toEqual([{action:"status",projectId},{action:"tasks",projectId}]);
-  expect(screen.queryByLabelText("Find a project chat")).toBeNull();
+  expect(screen.queryByLabelText("Find a project thread")).toBeNull();
   expect(screen.queryByText("Design review")).toBeNull();
+  fireEvent.click(button(/Needs attention · 1/));
   expect(screen.getAllByText("Review")).toHaveLength(1);
   expect(button("New subthread").getAttribute("title")).toContain("Rollout");
   fireEvent.click(button("Open Project orchestrator (Rollout)"));
-  fireEvent.click(button("All chats · 3"));
+  fireEvent.click(button("Threads · 2"));
   fireEvent.click(button("All tasks"));
   expect(view.inspection.navigateCalls).toMatchObject([
     {method:"toThread",threadId:"thr_rollout"},
@@ -119,7 +120,7 @@ it("opens exact chats and decisions under collapsed parents even with identical 
   expect(screen.queryByText("Hidden")).toBeNull();
   expect(screen.queryByText("Previous")).toBeNull();
   expect(screen.queryByText("Design review")).toBeNull();
-  expect(button(/Chats 3/)).toBeTruthy();
+  expect(button(/All 3/)).toBeTruthy();
   fireEvent.click(button("Expand Rollout subthreads"));
   expect(screen.getAllByText("Review")).toHaveLength(1);
   fireEvent.click(button("Collapse Rollout subthreads"));
@@ -130,10 +131,10 @@ it("opens exact chats and decisions under collapsed parents even with identical 
   expect(screen.getByText("Copy")).toBeTruthy();
   fireEvent.click(button(/Pinned 1/));
   expect(screen.getByText("Rollout")).toBeTruthy();
-  fireEvent.click(button(/Chats 3/));
-  fireEvent.change(screen.getByLabelText("Find a project chat"),{target:{value:"rev"}});
+  fireEvent.click(button(/All 3/));
+  fireEvent.change(screen.getByLabelText("Find a project thread"),{target:{value:"rev"}});
   expect(screen.getAllByText("Review")).toHaveLength(1);
-  fireEvent.click(button("New chat"));
+  fireEvent.click(button("New thread"));
   expect(view.inspection.navigateCalls).toMatchObject([
     {method:"toThread",threadId:"thr_leaf"},
     {method:"toCompose",options:{focusPrompt:false}},
@@ -223,14 +224,14 @@ it("loads the archive on demand and never crosses project or lifecycle boundarie
   });
   expect(await screen.findByRole("button",{name:"Open Project orchestrator (Rollout)"})).toBeTruthy();
   expect(screen.queryByText("Previous")).toBeNull();
-  fireEvent.click(button("Show archived chats"));
+  fireEvent.click(button("Show archived threads"));
   expect(screen.queryByText("Rollout")).toBeNull();
   expect(screen.queryByText("Foreign")).toBeNull();
-  fireEvent.click(button("Load older archived chats"));
+  fireEvent.click(button("Load older archived threads"));
   expect(fetchNextPage).toHaveBeenCalledOnce();
   fireEvent.click(button(/Previous/));
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_old"}]);
-  fireEvent.click(button("Back to active chats"));
+  fireEvent.click(button("Back to active threads"));
   expect(screen.queryByText("Previous")).toBeNull();
   expect(screen.getByText("Rollout")).toBeTruthy();
 });

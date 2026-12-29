@@ -380,7 +380,7 @@
   padding-inline-end:.25rem;
 }
 .sp-pr-chats li[data-lead] .sp-pr-chat { background:none; }
-.sp-pr-chats li .sp-pr-role,.sp-pr-pick {
+.sp-pr-pick {
   align-self:center; flex-shrink:0; margin-inline:0 .12rem;
   color:var(--pr-ink); font-size:.75rem; background:color-mix(in srgb,var(--pr-accent) 10%,var(--background));
 }

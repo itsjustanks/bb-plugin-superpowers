@@ -14,7 +14,7 @@ function localActions(header: Element | null) {
   return { actions, center };
 }
 
-export function useHeaderActions(visible: boolean, twoButtons: boolean) {
+export function useHeaderActions(visible: boolean, twoButtons: boolean, familyId: string | null) {
   const touch = useTouchLayout();
   const enabled = visible;
   const [wide, setWide] = useState(false);
@@ -31,7 +31,12 @@ export function useHeaderActions(visible: boolean, twoButtons: boolean) {
 
     let box: ReturnType<typeof localActions> = null;
     let measured = 0;
+    let slot: HTMLElement | undefined;
     const measure = () => {
+      if (slot?.isConnected) {
+        setWide(false);
+        return setTarget(slot);
+      }
       if (!box) return setTarget(null);
       const { actions, center } = box;
       const style = getComputedStyle(actions);
@@ -62,6 +67,11 @@ export function useHeaderActions(visible: boolean, twoButtons: boolean) {
       observer.disconnect();
       resize.disconnect();
       observer.observe(parent, { childList: true });
+      // A touch project ribbon owns a slot for this exact pane. The
+      // child browser still handles archive review and provider sessions.
+      if (familyId) observer.observe(rows, {childList:true,subtree:true,attributeFilter:["data-sp-family-slot"]});
+      const slots=rows.querySelectorAll<HTMLElement>(".sp-pr-mobile-bar > [data-sp-family-slot]");
+      slot=familyId && slots.length===1 && slots[0]?.dataset.spFamilySlot===familyId ? slots[0] : undefined;
       const header = rows.previousElementSibling;
       box = localActions(header);
       if (header?.matches("header")) {
@@ -80,7 +90,7 @@ export function useHeaderActions(visible: boolean, twoButtons: boolean) {
       observer.disconnect();
       resize.disconnect();
     };
-  }, [enabled, twoButtons, touch]);
+  }, [enabled, twoButtons, touch, familyId]);
 
   return { marker, enabled, wide: wide && enabled, target: enabled ? target : null };
 }

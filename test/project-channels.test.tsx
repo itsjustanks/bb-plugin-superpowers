@@ -45,7 +45,7 @@ it.each([false,true])("keeps pins in their projects, opens the active branch and
   expect([...groups].map(g=>g.getAttribute("data-sp-channel"))).toEqual(["proj_a","proj_b"]);
   const root = button("Open Launch project");
   expect(root.dataset.chatId).toBe("thr_pin");
-  expect(root.title).toContain("Project orchestrator (Rollout)");
+  expect(root.title).toContain("Project orchestrator (Rollout) · 2 threads");
   expect(root.querySelector(".sp-channel-meta")?.textContent).toContain("Rollout");
   expect(root.querySelector(".sp-channel-count")?.textContent).toBe("2");
   expect(ids(groups[0]!)).toEqual(["thr_new"]);

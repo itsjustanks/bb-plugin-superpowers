@@ -100,7 +100,7 @@ it("keeps replaced sessions and their own children under the new lead without tr
     tabVisible:true,sidebarThreads:{...inventory,threads:[old,latest,olderChild,groupedOnly]},rpc:{project_leads_get:()=>data},
   });
   expect(await screen.findByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
-  fireEvent.click(button("Chats"));
+  fireEvent.click(button("Threads"));
   expect(screen.getByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
   const picker=screen.getByLabelText("Choose project orchestrator") as HTMLSelectElement;
   expect([...picker.options].map(e=>e.value)).toEqual(["",latest.id,groupedOnly.id]);

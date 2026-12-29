@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import { UPDATE_LIMIT, stages, type ProjectLog } from "@/lib/project-info";
 import { infoFetch } from "./project-info-request";
+import { StatusSuggestion } from "./project-activity";
 import { ProjectProgress } from "./project-progress";
 import { Icon } from "./ui/icon";
 import "./project-status.css";
@@ -13,13 +14,14 @@ const names:Record<Update["stage"],string>={
 };
 const stamp=(at:number)=>new Date(at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 
-export function ProjectStatus({projectId,active,onWriting,threads}:{
+export function ProjectStatus(props:{
+  lastChild?:Thread;close?:()=>void;
   projectId:string; active:boolean; onWriting:(open:boolean)=>void;threads?:Thread[];
 }) {
-  return <Status key={projectId} {...{projectId,active,onWriting,threads}}/>;
+  return <Status key={props.projectId} {...props}/>;
 }
 
-function Status({projectId,active,onWriting,threads}:Parameters<typeof ProjectStatus>[0]){
+function Status({projectId,active,onWriting,threads,lastChild,close}:Parameters<typeof ProjectStatus>[0]){
   const [page,setPage]=useState<ProjectLog|null>();
   const [nonce,refresh]=useState(0);
   const [editing,edit]=useState(false);
@@ -88,6 +90,11 @@ function Status({projectId,active,onWriting,threads}:Parameters<typeof ProjectSt
         <small role="status">Checking…</small>)}
     </div>
     {!past && latest?.message && <p>{latest.message}</p>}
+    {active && page && lastChild && !editing && !past && !saving && !error &&
+      <StatusSuggestion child={lastChild} since={latest?.at??0} close={close} review={text=>{
+        if(!visible.current || pending.current)return;
+        write(text);select(latest?.stage??"on_track");edit(true);remove(undefined);
+      }}/>}
     {error && <p role="alert">{error} <button type="button" className="sp-pr-link" onClick={reload}>Refresh</button></p>}
     {editing ? <form onSubmit={e=>{e.preventDefault();void save();}}>
       <label>Status

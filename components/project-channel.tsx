@@ -42,13 +42,12 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
     (collapsed && main.children.some(t => t.id === activeThreadId)));
   const unread = members.reduce((total,c) => total + c.unreadIds.length,0);
   const lane = mostUrgentLane(members);
-  const total = members.reduce((total,c) => total + 1 + c.children.length,0);
   // The name already opens the project orchestrator. Only count conversations revealed by the arrow.
   const extra = chats.reduce((n, row) => n + 1 + row.children.length, main?.children.length ?? 0);
   const expands = extra > 0;
   const busy = lane === "attention" || lane === "working";
   const label = t(collapsed ? "folder.expand" : "folder.collapse", { name });
-  const count = total ? t("project.chats", {count:total}) : t("project.outside");
+  const count = extra ? t("project.threads", {count:extra}) : main ? null : t("project.outside");
   const button = (
     <button type="button" data-channel-name="" data-chat-id={main?.thread.id} aria-current={active ? "page" : undefined}
       aria-label={project ? t("project.open",{name}) : label}
@@ -88,8 +87,8 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
             <ProjectColorSubmenu projectId={project.id}/>
           </ContextMenuContent>
         </ContextMenu> : button}
-        {project && add && <button type="button" className="sp-channel-add" aria-label={"New chat in "+name}
-          title={"New chat in "+name} onClick={()=>add(project.id)}><Icon name="Plus"/></button>}
+        {project && add && <button type="button" className="sp-channel-add" aria-label={t("project.newThread",{name})}
+          title={t("project.newThread",{name})} onClick={()=>add(project.id)}><Icon name="Plus"/></button>}
         {project && expands ? <button type="button" className="sp-channel-toggle" aria-label={label}
           aria-controls={collapsed ? undefined : tree} aria-expanded={!collapsed} onClick={toggle}>
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>

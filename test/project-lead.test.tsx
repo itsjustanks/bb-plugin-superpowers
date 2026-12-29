@@ -20,7 +20,7 @@ afterEach(()=>{cleanup();cancelProjectOpen();});
 
 it("switches between explicit and automatic parents without navigating or renaming",()=>{
   const choose=vi.fn();
-  const view=renderSlot({component:LeadPicker},{lead,choose,overview:true});
+  const view=renderSlot({component:LeadPicker},{lead,choose});
   const select=picker();
   expect(select.value).toBe(second.id);
   expect(select.closest("label")?.title).toBe("Project orchestrator (Launch)");
@@ -30,7 +30,7 @@ it("switches between explicit and automatic parents without navigating or renami
   fireEvent.change(select,{target:{value:""}});
   view.rerender(<LeadPicker lead={{...lead,saved:null,thread:first}} choose={choose}/>);
   expect(document.activeElement).toBe(picker());
-  expect(screen.getByText("Orchestrator").closest("label")?.title).toBe("Project orchestrator (Planning)");
+  expect(screen.getByText("Change").closest("label")?.title).toBe("Project orchestrator (Planning)");
   fireEvent.change(picker(),{target:{value:first.id}});
   expect(choose.mock.calls).toEqual([[null],[first.id]]);
   expect(view.inspection.navigateCalls).toEqual([]);
@@ -53,7 +53,7 @@ it("keeps equal names distinct and ignores a removed option or a stale project c
   expect(choose).not.toHaveBeenCalled();
   view.rerender(<LeadPicker lead={next} choose={choose}/>);
   expect(screen.queryByRole("combobox")).toBeNull();
-  expect(screen.getByTitle("Project orchestrator (Design)").textContent).toBe("Orchestrator");
+  expect(screen.queryByText("Change")).toBeNull();
 });
 
 it("finds the saved orchestrator by its real name and keeps the overview destination separate",async()=>{
@@ -62,6 +62,8 @@ it("finds the saved orchestrator by its real name and keeps the overview destina
     rpc:{project_leads_get:()=>({...saved,replacements:[]})},
   });
   const open=await screen.findByRole("button",{name:"Open Studio · Project orchestrator (Launch)"});
+  expect(screen.getByRole("button",{name:"View Studio threads"}).textContent).toBe("2 threads");
+  expect(screen.getByRole("button",{name:"View Design threads"}).textContent).toBe("0 threads");
   expect(screen.getByRole("button",{name:"Open Design · Project orchestrator"}).textContent?.match(/Design/g)).toHaveLength(1);
   fireEvent.change(screen.getByRole("searchbox"),{target:{value:"launch"}});
   expect(screen.queryByText("Design")).toBeNull();

@@ -91,13 +91,15 @@ Open **Projects** from BB’s menu to see every project, including ones with no 
 
 **Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** or the chevron next to **Project orchestrator** to choose another parent. Each chat keeps its own title. A confirmed provider **Replace** carries the role forward.
 
-**Split the work.** Use **+** on a project to start an independent chat, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
+**Track the work.** Expand **Needs attention** to open a blocked thread. Once workers finish, review a suggested status update based on BB activity and an existing recap. You decide what to save. This adds no model requests or prompt text.
+
+**Split the work.** Open **Threads** to see the orchestrator and its nested work. Use **+** on a project to start an independent thread, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
 
 **Coordinate a team.** In a parent chat, choose **+ → Agent swarm**. Try “Check the payment retry flow, fix the duplicate order and verify the receipt.” Start with **Plan only**. To authorize delegation, choose **Plan and delegate**, set a limit including the reviewer and read the request before sending. The coordinator can use different providers for implementation and review. [How model choice and usage work](docs/guide.md#agent-swarm)
 
 **Keep the right context.** Open **Context** for BB’s workspace instructions, the root guide and links to project resources. Expand **Context sources** to see what Superpowers offers to agents. **Skills** groups project skills by origin. In **Knowledge**, open a reference and select text to add to the current draft. In **Memory**, choose whether to share working agreements with agents in this project.
 
-**Organize an existing chat.** Choose **Move in sidebar** or **Chats → Bring a chat** to group it under another project. The original workspace, access and history stay together. To work in a different checkout, use **Continue in a project…** and review the handoff before sending.
+**Organize an existing chat.** Choose **Move in sidebar** or **Threads → Bring a thread** to group it under another project. The original workspace, access and history stay together. To work in a different checkout, use **Continue in a project…** and review the handoff before sending.
 
 New installations start in **Threads**. Projects keeps pins inside each project by default. Enable **Show pinned chats above projects** for a separate pin group. [Project settings and limits](docs/guide.md#project-channels)
 

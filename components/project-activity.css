@@ -1,0 +1,26 @@
+.sp-blockers {
+  border-radius:.875rem; border:1px solid var(--pr-line);
+  background:var(--pr-surface); font-size:.8125rem; min-width:0; overflow-wrap:anywhere;
+}
+.sp-blockers button,.sp-suggestion button {
+  display:flex; align-items:center; text-align:start; gap:.5rem; min-width:44px;
+  min-height:44px; border-radius:.625rem; color:var(--foreground); justify-content:center;
+}
+.sp-blockers button { width:100%; padding:.625rem .75rem; justify-content:space-between; }
+.sp-blockers ul { padding:0; margin:0; list-style:none; }
+.sp-blockers li,.sp-suggestion { border-top:1px solid var(--pr-line); }
+.sp-blockers small { display:block; font-size:.75rem; color:var(--muted-foreground); margin-top:.125rem; }
+.sp-blockers strong::before {
+  content:""; display:inline-block; width:.45rem; height:.45rem;
+  border-radius:50%; background:var(--warning,#c78726); margin-inline-end:.45rem;
+}
+.sp-suggestion { margin-top:.25rem; }
+.sp-suggestion > div { display:flex; align-items:center; justify-content:space-between; gap:.25rem; }
+.sp-suggestion > div:last-child { flex-wrap:wrap; }
+.sp-suggestion button:first-child { min-width:0; flex:1; justify-content:start; }
+.sp-suggestion button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-suggestion > div:first-child button { color:var(--muted-foreground); justify-content:flex-end; }
+.sp-suggestion p { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.sp-blockers svg,.sp-suggestion svg { width:.9375rem; height:.9375rem; flex:none; }
+.sp-blockers button:focus-visible,.sp-suggestion button:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+@media (hover:hover) { .sp-blockers button:hover,.sp-suggestion button:hover { background:var(--pr-soft); } }

@@ -50,7 +50,7 @@ function Header({ threadId, projectId }: Location) {
   const siblings = ancestor && !count && current && !earlier(current) ? directChildren(ancestor, projected).filter(t => !earlier(t)) : [];
   const visible = status !== "error" && !!(count || ancestor || sessions.length);
   const browse = count > 0 || siblings.length > 1;
-  const { marker, enabled, target, wide } = useHeaderActions(visible, !browse && !!ancestor && sessions.length > 0);
+  const { marker, enabled, target, wide } = useHeaderActions(visible, !browse && !!ancestor && sessions.length > 0, count ? threadId : null);
   const scope = usePortalScopeProps();
   const controls = useRef<HTMLDivElement>(null);
   const inline = target !== null;

@@ -20,15 +20,16 @@ function setup() {
   const recap={summary:"**Painted** the shed. [Photo](https://example.invalid)",generatedAt:81,suppressed:false};
   const callRpc=vi.fn(async ({input}:{input:{threadId:string}})=>({recap:{...recap,threadId:input.threadId}}));
   const output=vi.fn(async ({threadId}:{threadId:string})=>({output:threadId==="thr_gate"?"Done.":"Fixed the latch.\n```code"}));
+  const events=vi.fn();
   const {bb,harness}=createFakePluginHost({pluginId:"superpowers",
-    sdk:{projects:{get},threads:{list,output},plugins:{callRpc}} as never});
+    sdk:{projects:{get},threads:{list,output,events:{list:events}},plugins:{callRpc}} as never});
   dispose.push(()=>harness.dispose());
   registerProjectProgress(bb);
   const post=(payload:unknown=query,owner=true)=>harness.fetchHttp("POST",PROJECT_PROGRESS,{
     experimental_caller:owner?{kind:"owner",serverHostId:null}:{kind:"other"},
     headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),
   });
-  return {post,get,rows,list,recap,callRpc,output};
+  return {post,get,rows,list,recap,callRpc,output,events};
 }
 
 it("uses recent visible chats even without a lead or when the lead was only renamed",()=>{
@@ -112,4 +113,63 @@ it("checks scope again before fallback and before releasing private text",async(
   const response=await post();
   expect(response.status).toBe(404);
   expect(await response.text()).toBe("");
+});
+
+function completion(){
+  const h=setup();
+  const at=Date.now()-500;
+  const parentId=chats[1]!.id;
+  const id=chats[0]!.id;
+  Object.assign(h.rows[0]!,{parentThreadId:parentId,statusChangedAt:at,createdAt:at-500});
+  h.recap.generatedAt=at+100;
+  const check={projectId,chats:[{id,at}],finish:{parentId,changedAt:at}};
+  const edge={threadId:id,scope:{kind:"turn",turnId:"agent"},createdAt:at};
+  const start={...edge,seq:500,type:"turn/started",data:{}};
+  const end={...edge,seq:522,type:"turn/completed",data:{status:"completed"}};
+  h.events.mockResolvedValue([end,start]);
+  return {...h,check,end,start};
+}
+
+it("confirms the latest top-level child turn and reuses only an existing recap",async()=>{
+  const h=completion();
+  const response=await h.post(h.check);
+  expect(await response.json()).toEqual({projectId,finished:h.check.chats[0],
+    rows:[{...h.check.chats[0],source:"recap",text:"Painted the shed."}]});
+  expect(h.events).toHaveBeenCalledExactlyOnceWith({
+    threadId:chats[0]!.id,types:["turn/started","turn/completed"],order:"desc",limit:16,
+  });
+  h.recap.generatedAt=h.check.finish.changedAt-1;
+  expect(await (await h.post(h.check)).json()).toEqual({projectId,finished:h.check.chats[0],rows:[]});
+  expect(h.output).not.toHaveBeenCalled();
+});
+
+it("does not suggest on interrupted, failed, nested, superseded or mismatched work",async()=>{
+  const {post,check,start,end,events,callRpc,output}=completion();
+  for(const edges of [[],[start],[end],[start,end],
+    [{...end,data:{status:"failed"}},start],[{...end,data:{status:"interrupted"}},start],
+    [end,{...start,data:{parentToolCallId:"tool"}}],[end,{...start,scope:{...start.scope,turnId:"different"}}],
+    [{...end,threadId:"thr_other"},start],[{...end,createdAt:0},start]]) {
+    events.mockResolvedValueOnce(edges);
+    expect(await (await post(check)).json()).toEqual({projectId,rows:[]});
+  }
+  expect(callRpc).not.toHaveBeenCalled();
+  expect(output).not.toHaveBeenCalled();
+});
+
+it("requires one owned child, matching project, parent and activity clock before and after reads",async()=>{
+  const h=completion();
+  expect((await h.post(h.check,false)).status).toBe(403);
+  expect((await h.post({...h.check,chats},true)).status).toBe(400);
+  expect((await h.post({...h.check,finish:{...h.check.finish,parentId:"thr_unknown"}})).status).toBe(404);
+  expect((await h.post({...h.check,finish:{...h.check.finish,changedAt:h.check.finish.changedAt-1}})).status).toBe(404);
+  expect(h.events).not.toHaveBeenCalled();
+  h.callRpc.mockImplementationOnce(async({input})=>{
+    h.rows[0]!.status="active";
+    return {recap:{...h.recap,threadId:input.threadId}};
+  });
+  expect((await h.post(h.check)).status).toBe(404);
+  h.rows[0]!.status="idle";
+  h.rows[1]!.projectId="proj_elsewhere";
+  expect((await h.post(h.check)).status).toBe(404);
+  expect(h.output).not.toHaveBeenCalled();
 });
