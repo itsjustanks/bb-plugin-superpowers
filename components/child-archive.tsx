@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useProjectLeads } from "@/hooks/use-project-leads";
+import { projectOrchestratorLabel } from "./project-lead";
 import { useHeaderActions } from "@/hooks/use-header-actions";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { beforeOpen } from "@/lib/visits";
@@ -26,7 +28,7 @@ export function ChildArchiveBar(props: Location) {
 }
 
 function Header({ threadId, projectId }: Location) {
-  const { threads, status } = experimental_useSidebarThreads(active);
+  const { threads, status, projects } = experimental_useSidebarThreads(active);
   const navigate = useBbNavigate();
   const { values } = useSettings();
   const { projected, links, setSeparate } = useProviderSessions(threads, values?.groupProviderSwitches !== false && values?.foldChildren !== false);
@@ -47,10 +49,15 @@ function Header({ threadId, projectId }: Location) {
   const ancestor = current?.parentThreadId
     ? projected.find(t => t.id === current.parentThreadId && t.id !== current.id && !t.isHidden && !t.isArchived)
     : undefined;
+  const inProject = status === "ready" && current?.projectId === projectId && !current.isHidden &&
+    !current.isArchived && current.archivedAt == null && ancestor?.projectId === projectId &&
+    projects.some(p => p.id === projectId);
+  const directory = useProjectLeads(threads, values?.assistantThreadId, inProject, projects);
+  const lead = inProject && !directory.error ? directory.leads?.get(projectId)?.thread : undefined;
   const siblings = ancestor && !count && current && !earlier(current) ? directChildren(ancestor, projected).filter(t => !earlier(t)) : [];
   const visible = status !== "error" && !!(count || ancestor || sessions.length);
   const browse = count > 0 || siblings.length > 1;
-  const { marker, enabled, target, wide } = useHeaderActions(visible, !browse && !!ancestor && sessions.length > 0, count ? threadId : null);
+  const { marker, enabled, target, wide } = useHeaderActions(visible && !lead, !browse && !!ancestor && sessions.length > 0, count ? threadId : null);
   const scope = usePortalScopeProps();
   const controls = useRef<HTMLDivElement>(null);
   const inline = target !== null;
@@ -99,7 +106,11 @@ function Header({ threadId, projectId }: Location) {
   };
   const buttons = (
     <div ref={controls} className="sp-child-bar" data-inline={inline || undefined} data-wide={inline && wide || undefined}>
-      {ancestor && !inBrowser && <button className="sp-return-parent" type="button"
+      {lead && <button type="button" className="sp-family-lead" title={projectOrchestratorLabel(lead.displayTitle)}
+        aria-label={"Go to "+projectOrchestratorLabel(lead.displayTitle)} onClick={() => go(lead.id, false)}>
+        <Icon name="ChevronLeft" className="size-4 shrink-0"/><span className="truncate">Orchestrator</span>
+      </button>}
+      {ancestor && ancestor.id !== lead?.id && !inBrowser && <button className="sp-return-parent" type="button"
         title={ancestor.displayTitle} aria-label={"Back to parent · " + ancestor.displayTitle}
         onClick={() => go(ancestor.id, false)}>
         <Icon name="ChevronLeft" className="size-4 shrink-0" /><span className="truncate">{ancestor.displayTitle}</span>
@@ -111,9 +122,9 @@ function Header({ threadId, projectId }: Location) {
       </button>}
       {count > 0 && <>
         <button type="button" className="sp-browse-children" aria-haspopup="dialog" aria-expanded={panel === "children"}
-          aria-label={inline ? count + (count === 1 ? " child" : " children") + statusText : undefined}
+          aria-label={inline || lead ? count + (count === 1 ? " child" : " children") + statusText : undefined}
           onClick={e => launch(e.currentTarget, "children")}>
-          {badge || <><Icon name="GitBranch" className="size-3.5" />{count} {count === 1 ? "child" : "children"}
+          {badge || <><Icon name="GitBranch" className="size-3.5" />{count} <span className="sp-children-unit">{count === 1 ? "child" : "children"}</span>
             {!!waiting && <span className="sp-wait-dot" aria-label={`${waiting} needs you`} />}
             <Icon name="ChevronDown" className="size-3.5" /></>}
         </button>

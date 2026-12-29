@@ -203,7 +203,10 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
             ref={selected===key?current:undefined}
             onClick={()=>{if(key!==requested)go(key);}}>{label}</button>)}
         </nav>
-        <ProjectJump selected={selected} go={go}/>
+        <ProjectJump selected={selected} go={go} orchestrator={!hasDraft && lead && lead.id!==origin?.id ? {
+          label:projectOrchestratorLabel(lead.displayTitle),
+          open:()=>{side?.close();beforeOpen(lead);nav.toThread(lead.id);},
+        }:undefined}/>
       </div>
     </div>
     {(tab==="knowledge" || writingKnowledge) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="knowledge"}>

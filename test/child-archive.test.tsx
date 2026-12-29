@@ -269,6 +269,20 @@ describe("Opening children", () => {
     expect(archive).not.toHaveBeenCalled();
   });
 
+  it("keeps a direct way back to the orchestrator alongside a different immediate parent",async()=>{
+    const loaded=await loadPluginApp(app);
+    const h=harness();
+    const lead=thread("thr_lead",{title:"Roadmap"});
+    const view=renderSlot(loaded.threadHeaderRows[0]!,{threadId:child.id,projectId:child.projectId,environment:null},{
+      sidebarThreads:{status:"ready",threads:[parent,child,lead],projects:[project("proj_a","Demo")],sections:[]},
+      rpc:{project_leads_get:()=>({revision:0,picks:[{projectId:"proj_a",threadId:lead.id}],replacements:[]})},sdk:h.sdk,
+    });
+    fireEvent.click(await screen.findByRole("button",{name:"Go to Project orchestrator (Roadmap)"}));
+    fireEvent.click(screen.getByRole("button",{name:"Back to parent · primary"}));
+    expect(view.inspection.navigateCalls).toMatchObject([{threadId:lead.id},{threadId:parent.id}]);
+    expect(h.archive).not.toHaveBeenCalled();
+  });
+
   it("returns to the parent or switches siblings directly",async()=>{
     const loaded=await loadPluginApp(app);
     const h=harness();

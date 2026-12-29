@@ -123,3 +123,16 @@
     display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
 }
+
+.sp-pr-ribbon .sp-pr-mobile .sp-pr-to-lead {
+  gap:.125rem; font-weight:550; padding-inline:.125rem .5rem;
+}
+.sp-pr-mobile .sp-pr-to-lead svg { width:1rem; height:1rem; flex:none; }
+.sp-pr-ribbon .sp-pr-mobile .sp-pr-to-lead + .sp-pr-full {
+  flex:0 0 44px; padding-inline:0;
+}
+.sp-pr-ribbon .sp-pr-mobile .sp-pr-to-lead + .sp-pr-full span { display:none; }
+@container sp-context (max-width:18rem) {
+  .sp-pr-ribbon .sp-pr-mobile .sp-pr-to-lead { flex:1 1 auto; }
+  .sp-pr-mobile .sp-pr-to-lead span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+}

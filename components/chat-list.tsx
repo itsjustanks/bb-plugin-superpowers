@@ -177,7 +177,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const rail = settings.folderLayout === "rail" && !(touch && settings.phoneFolderLayout === "tabs");
   const focused = useDeviceToggle(focusTabs) && !rail;
   const [view, setView] = useState<FocusView>("all");
-  const [followUpsOpen, setFollowUpsOpen] = useState(false);
+  const [followUpsOpen, setFollowUpsOpen] = useState(true);
   const [options, setOptions] = useState(false);
   const compactSearch = (settings.compactSearch || focused) && !rail;
   const showSearch = !compactSearch || searchOpen || query !== "";
@@ -625,9 +625,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                 {renderRow(leadBot.chat)}
               </ul>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
-                {focused && <FocusTabs view={showSearch ? "all" : view} count={activity.required} optional={activity.followUps.size} choose={selectView}
+                {focused && <FocusTabs view={showSearch ? "all" : view} recent={activity.activity.length} count={activity.required} optional={activity.followUps.size} choose={selectView}
                   search={searchButton} create={!showSearch && newChat} top={toTop}
-                  options={optionsVisible} folder={!subView && activeFolder !== "all"}
+                  options={optionsVisible} folder={!subView && activeFolder !== "all"} folderName={currentFolder?.name}
                   toggleOptions={() => {
                     if (optionsVisible && activeFolder !== "all" && view === "all") setFolder("all");
                     if (optionsVisible && showSearch) closeSearch();
@@ -683,7 +683,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                     note(emptyText)
                   ) : page ? (
                     page.groups.map((group, index) => channels ? (
-                      <ProjectChannel add={startLead} key={group.key} group={groups[index]!} collapsed={channel.closed.has(group.key)}
+                      <ProjectChannel add={startLead} key={group.key} group={groups[index]!}
+                        followUp={focused && group.main ? activity.followUps.get(group.main.thread.id) : undefined}
+                        collapsed={channel.closed.has(group.key)}
                         sticky={settings.stickyHeadings} activeThreadId={activeThreadId} onOpen={open}
                         toggle={() => channel.change(group.key, channel.closed.has(group.key))}
                         overview={()=>group.project && overview(group.project.id)}

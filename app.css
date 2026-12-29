@@ -1777,3 +1777,11 @@
 .sp-mail-content button.sp-mail-primary:enabled:hover { background:var(--primary); opacity:.9; }
 .sp-mail-content [role=alert] button { margin-top:.5rem; }
 .sp-bot-mail :is(input,button):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+
+.sp-child-bar > button.sp-family-lead { flex:0 1 auto; font-weight:550; color:var(--foreground); }
+@container (max-width:26rem) {
+  .sp-child-bar:has(.sp-family-lead) > button { padding-inline:.375rem; min-width:44px; justify-content:center; }
+  .sp-child-bar:has(.sp-family-lead) > :is(.sp-sessions-button,.sp-review-children) span,
+  .sp-child-bar:has(.sp-family-lead) .sp-children-unit,
+  .sp-child-bar:has(.sp-family-lead) .sp-browse-children > svg:last-child { display:none; }
+}

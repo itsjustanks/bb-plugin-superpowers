@@ -10,8 +10,10 @@ import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
 import { useSidebarLeads } from "@/hooks/use-project-leads";
 import { useT } from "./chat-context";
 import { ProjectColorSubmenu, useProjectColors } from "./project-colors";
+import type { FollowUp } from "@/lib/chat-activity";
 
 type ChannelProps = {
+  followUp?: FollowUp;
   group: ProjectGroup;
   collapsed: boolean;
   sticky: boolean;
@@ -25,7 +27,7 @@ type ChannelProps = {
 };
 
 // These rows belong to the sidebar, never to BB's chat or drag registries.
-export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children,add}: ChannelProps) {
+export function ProjectChannel({group,followUp,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children,add}: ChannelProps) {
   const t = useT();
   const tree = useId();
   const summary = useId();
@@ -39,18 +41,22 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
   const start=project && directory?.leads && !directory.error && !lead;
   const destination=lead ? t("project.lead",{title:lead.thread.displayTitle}) : start ? t("project.start",{name}) : null;
   const members = [...(main ? [main] : []), ...chats, ...group.shortcuts ?? []];
-  const active = main && (main.thread.id === activeThreadId ||
-    (collapsed && main.children.some(t => t.id === activeThreadId)));
+  const selected = !!lead && lead.thread.id === activeThreadId;
+  const active = selected || (collapsed && main?.children.some(t => t.id === activeThreadId));
+  const hint = followUp && main?.thread.id === lead?.thread.id
+    ? t(followUp === "suggestion" ? "focus.suggestion" : "row.draft") : null;
   const unread = members.reduce((total,c) => total + c.unreadIds.length,0);
   const lane = mostUrgentLane(members);
   // The name already opens the project orchestrator. Only count conversations revealed by the arrow.
   const extra = chats.reduce((n, row) => n + 1 + row.children.length, main?.children.length ?? 0);
   const expands = extra > 0;
   const busy = lane === "attention" || lane === "working";
+  const status = busy ? t(lane === "attention" ? "status.waiting" : "status.working") :
+    selected && !hint ? t("project.role") : null;
   const label = t(collapsed ? "folder.expand" : "folder.collapse", { name });
   const count = extra ? t("project.threads", {count:extra}) : main ? null : t("project.outside");
   const button = (
-    <button type="button" data-channel-name="" data-chat-id={main?.thread.id} aria-current={active ? "page" : undefined}
+    <button type="button" data-channel-name="" data-chat-id={main?.thread.id} aria-current={active && main ? "page" : undefined}
       aria-label={project ? t("project.open",{name}) : label}
       aria-expanded={project ? undefined : !collapsed} aria-describedby={summary}
       disabled={!!project && directory?.isLoading} aria-busy={!!project && directory?.isLoading || undefined}
@@ -62,9 +68,9 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
       <span className="sp-channel-label">{name}
         {start && <span aria-hidden="true">{t("project.startLead")}</span>}
         {lead && <span aria-hidden="true" className="sp-channel-meta">
-          {busy && <>{t(lane==="attention" ? "status.waiting" : "status.working")} · </>}
-          {providerLabel(lead.thread.providerId)}
-          {lead.thread.displayTitle!==name && lead.thread.displayTitle!==orchestratorTitle(name) && <> · <bdi>{lead.thread.displayTitle}</bdi></>}
+          {hint && <><strong data-follow-up={followUp}>{hint}</strong> · </>}
+          {[status, !(busy && hint) && providerLabel(lead.thread.providerId)].filter(Boolean).join(" · ")}
+          {!selected && !hint && lead.thread.displayTitle!==name && lead.thread.displayTitle!==orchestratorTitle(name) && <> · <bdi>{lead.thread.displayTitle}</bdi></>}
         </span>}
       </span>
       {main?.thread.isPinned && <span className="sp-channel-pin" aria-hidden="true"><Icon name="Pin"/></span>}
@@ -73,14 +79,14 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
       {!project && <span className="sp-channel-caret" aria-hidden="true">
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>
         </span>}
-      <span id={summary} className="sr-only">{[destination, count, unread && t("project.unread",{count:unread}),
+      <span id={summary} className="sr-only">{[destination, hint, count, unread && t("project.unread",{count:unread}),
         busy && (lane === "working" ? t("status.working") : t("folder.hasWaiting"))].filter(Boolean).join(", ")}</span>
     </button>
   );
   return (
     <section data-sp-channel={key} data-expanded={!collapsed && expands || undefined}
       style={{"--sp-channel-accent":accent} as CSSProperties}>
-      <div className="sp-channel-row" data-current={active || undefined} data-sticky={sticky || undefined}>
+      <div className="sp-channel-row" data-current={active || undefined} data-lead-active={selected || undefined} data-sticky={sticky || undefined}>
         {main ? <ChatMenu row={main} onOpen={onOpen} onProject={overview}>{button}</ChatMenu> : project ? <ContextMenu>
           <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
           <ContextMenuContent className="min-w-52">

@@ -64,7 +64,14 @@
   display:block; overflow:hidden; text-overflow:ellipsis; margin-block-start:.1rem;
   font-size:var(--sp-stamp,.75rem); font-weight:450; color:var(--muted-foreground);
 }
-.sp-channel-row[data-current]::before { background:var(--sidebar-accent); }
+[data-sp-channel] > .sp-channel-row[data-current]::before {
+  background:var(--sidebar-accent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--sidebar-foreground) 10%,transparent);
+}
+.sp-channel-row[data-lead-active] .sp-channel-icon {
+  box-shadow:0 0 0 1.5px var(--sidebar-accent),0 0 0 3px var(--sp-channel-accent);
+}
+.sp-channel-meta strong[data-follow-up] { font-weight:550; color:var(--sidebar-foreground); }
 .sp-channel-row [data-channel-name]:last-child { padding-inline-end: var(--sp-row-inset); }
 .sp-channel-pin,.sp-channel-unread { flex:none; color:var(--sp-channel-ink); }
 .sp-channel-pin svg { width:.8125rem; height:.8125rem; }

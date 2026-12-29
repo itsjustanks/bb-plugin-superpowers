@@ -116,3 +116,18 @@
   .sp-project-prefs :is(button,a),.sp-pref-index button,.sp-view-scope button { min-height:44px; }
   .sp-project-prefs header > button { min-width:44px; }
 }
+
+.sp-pref-pages {
+  display:flex; gap:.875rem; align-items:stretch; overflow:auto hidden;
+  box-shadow:inset 0 -1px var(--border);
+}
+.sp-pref-pages button {
+  cursor:pointer; font-size:.8125rem; font-weight:540; color:var(--muted-foreground);
+  min-height:2.125rem; padding:.375rem .125rem; flex:none; white-space:nowrap;
+}
+.sp-pref-pages button:hover,.sp-pref-pages button[aria-pressed=true] { color:var(--foreground); }
+.sp-pref-pages button[aria-pressed=true] { box-shadow:inset 0 -2px currentColor; }
+@container sp-index (max-width:24rem) {
+  .sp-pref-pages { gap:.5rem; }
+  .sp-pref-pages button { flex:1 0 auto; min-height:44px; }
+}

@@ -122,9 +122,13 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   if(chatFirst)return <>{overlay}<div className="sp-pr-ribbon">
     <div className="sp-pr-mobile-bar">
     <nav className="sp-pr-mobile" aria-label={name+" project views"}>
+      {orchestrator && <button className="sp-pr-to-lead" type="button" title={orchestrator.label}
+        aria-label={"Go to "+orchestrator.label} onClick={orchestrator.open}>
+        <Icon name="ChevronLeft"/><span>Orchestrator</span>
+      </button>}
       <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={e=>show("overview",e.currentTarget)}><Icon name="Folder"/><span>{name}</span></button>
-      <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?projectOrchestratorLabel(lead.displayTitle):"Chat"}>Chat</span>
+      {!orchestrator && <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?projectOrchestratorLabel(lead.displayTitle):"Chat"}>Chat</span>}
       <div ref={scrollEdges} className="sp-project-strip">
       {primaryTabs.map(([id,label])=><button type="button" key={id} onClick={e=>show(id,e.currentTarget)}>
         {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}

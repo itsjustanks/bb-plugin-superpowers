@@ -73,7 +73,7 @@ The check runs locally on eligible English drafts. It makes no model calls. Pref
 
 [![Needs you puts a decision first and separates an unsent draft and a suggested reply. Activity shows working and queued chats.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
 
-The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Waiting for input** first, followed by **Errors**. Each row opens the exact chat, including a child waiting for your answer. Expand **Optional follow-ups** for unsent drafts and suggested replies. A quiet dot means those are the only items left.
+The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Waiting for input** first, followed by **Errors**. Each row opens the exact chat, including a child waiting for your answer. **Optional follow-ups** starts open with unsent drafts and suggested replies. A neutral count appears when only optional items remain. On mobile, use the **All chats** menu to switch views or tap the count beside it to open **Needs you** directly.
 
 **Activity** shows working, queued and unread chats. **All** takes you back to the tree.
 
@@ -83,7 +83,7 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 ## Open a project
 
-Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. Expand it to see the other chats and subthreads. Switch back to Threads to see individual chat titles. You can change views on one device without changing anyone else’s layout.
+Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. It stays highlighted while selected and shows any ready reply suggestion. Tap **Orchestrator** in another project thread to get back. Expand it to see the other chats and subthreads. Switch back to Threads to see individual chat titles. You can change views on one device without changing anyone else’s layout.
 
 Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Tap **Overview** or choose a section in **Project shortcuts** to fill the available space. On touch tablets, an open sidebar stays visible. **Chat** returns you to the same conversation and composer. On desktop the diagonal arrow expands the panel into a full project page.
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.0
+
+- Use **Orchestrator** to return from another thread in the project. A nested thread keeps its parent shortcut when the parent is a different chat.
+- The selected project stays highlighted when expanded. A ready suggested reply or saved draft appears on the orchestrator row.
+- On touch devices, choose **All chats**, **Needs you** or **Activity** from one menu. Tap the count beside it to go straight to **Needs you**.
+- **Optional follow-ups** starts open below questions and errors. Amber counts cover required items. A neutral count appears when only optional items remain.
+- **Chats**, **Projects & pins** and **Bots** have smaller settings pages. Search still covers every page.
+
 ## 0.33.1
 
 - Open AGENTS.md, DESIGN.md, README.md and SECURITY.md in **Context → Project guides**. Start with a blank page or an editable outline, jump to a heading and review the change before saving.

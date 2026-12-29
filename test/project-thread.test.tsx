@@ -129,6 +129,7 @@ it("offers the touch project picker on an unfolded device with a route to the or
   const view=await header(parent);
   const picker=await screen.findByLabelText<HTMLSelectElement>("Jump to project view");
   await waitFor(()=>expect([...picker.options].some(o=>o.text==="Project orchestrator (Launch)")).toBe(true));
+  expect(screen.getByRole("button",{name:"Go to Project orchestrator (Launch)"})).toBeTruthy();
   vi.stubGlobal("fetch",vi.fn(async (_url:string,{body}:RequestInit)=>
     Response.json(JSON.parse(String(body)).action==="status"
       ? {projectId:"proj_a",entries:[],revision:0}

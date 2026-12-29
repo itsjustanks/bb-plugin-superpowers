@@ -16,10 +16,10 @@ type Open = (id: string, split: boolean) => void;
 
 // BB normally places both shortcuts just above the list. Only supply
 // missing actions here, so a custom navigation choice keeps them reachable.
-export function FocusTabs({ view, choose, count, optional = 0, options, toggleOptions, folder, search, create, top }: {
+export function FocusTabs({ view, choose, count, optional = 0, recent = 0, options, toggleOptions, folder, folderName, search, create, top }: {
   search: ReactNode; create: ReactNode; top: ReactNode;
-  view: FocusView; choose: (view: FocusView) => void; count: number; optional?: number;
-  options: boolean; toggleOptions: () => void; folder: boolean;
+  view: FocusView; choose: (view: FocusView) => void; count: number; optional?: number; recent?: number;
+  options: boolean; toggleOptions: () => void; folder: boolean; folderName?: string | null;
 }) {
   const t = useT();
   const navigation = experimental_useSidebarNavigation();
@@ -32,6 +32,23 @@ export function FocusTabs({ view, choose, count, optional = 0, options, toggleOp
   return <div className="sp-focus-tabs" role="group" aria-label={t("focus.views")}
     data-shortcuts={Number(!!showSearch) + Number(!!showCreate)}>
     {showSearch}
+    <label className="sp-view-select">
+      <span aria-hidden="true">{folder ? folderName || t("folder.tabs") : view === "needs" ? t("status.waiting") :
+        view === "activity" ? t("focus.activity") : <>
+          <span className="sp-view-long">{t("focus.allChats")}</span><span className="sp-view-short">{t("folder.all")}</span>
+        </>}</span>
+      {!folder && view === "needs" && count > 0 && <b aria-hidden="true">{count > 99 ? "99+" : count}</b>}
+      <Icon name="ChevronDown" />
+      <select aria-label={t("focus.views")} value={folder ? "folder" : view} onChange={event => {
+        const value = event.currentTarget.value;
+        if (value === "all" || value === "needs" || value === "activity") choose(value);
+      }}>
+        {folder && <option disabled value="folder">{folderName || t("folder.tabs")}</option>}
+        <option value="all">{t("focus.allChats")}</option>
+        <option value="needs">{[needs, optionalHint].filter(Boolean).join(" · ")}</option>
+        <option value="activity">{t("focus.activity")}{recent > 0 && " · " + recent}</option>
+      </select>
+    </label>
     <button type="button" className="sp-all-tab" aria-pressed={view === "all" && !folder} onClick={() => choose("all")}>
       {t("folder.all")}
     </button>
@@ -40,7 +57,7 @@ export function FocusTabs({ view, choose, count, optional = 0, options, toggleOp
       data-optional={optional > 0 && !count || undefined}>
       <RequestIcon />
       <span>{t("status.waiting")}</span>{count > 0 && <b data-wide={count >= 10 || undefined}>{count > 99 ? "99+" : count}</b>}
-      {!count && optional > 0 && <i aria-hidden="true" />}
+      {!count && optional > 0 && <i aria-hidden="true">{optional > 99 ? "99+" : optional}</i>}
     </button>
     <button type="button" aria-pressed={view === "activity"} onClick={() => choose("activity")}
       title={t("focus.activity")} aria-label={t("focus.activity")} className="sp-activity-tab">
@@ -150,7 +167,7 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
   }
 
   return <section className="sp-focus-list sp-needs-list" aria-label={t("status.waiting")}>
-    {!required && <p role="status"><Icon name="Check" className="size-4" />{t("focus.clear")}</p>}
+    {!required && !optional && <p role="status"><Icon name="Check" className="size-4" />{t("focus.clear")}</p>}
     {counts.reply > 0 && <h3>{t("focus.waiting")} <span>{counts.reply}</span></h3>}
     {needs.slice(0, Math.min(counts.reply, limit)).map(row)}
     {counts.failed > 0 && limit > counts.reply && <h3>{t("focus.errors")} <span>{counts.failed}</span></h3>}

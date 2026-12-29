@@ -29,11 +29,25 @@ const buckets = {
   language:"chats", compactSearch:"chats", density:"chats", avatar:"chats",
 } satisfies Record<keyof typeof SETTINGS, Group>;
 
+const pages: Partial<Record<Choice, string[]>> = {
+  chats: ["Appearance", "Subthreads", "Providers"],
+  projects: ["Projects", "Folders"],
+  bots: ["Shortcuts", "Email", "Phone"],
+};
+const sections: Partial<Record<keyof typeof SETTINGS, string>> = {
+  childArchiveBar:"Subthreads", mainChats:"Subthreads", foldChildren:"Subthreads",
+  expandChildren:"Subthreads", childProviders:"Subthreads",
+  groupProviderSwitches:"Providers", replaceProviderSwitches:"Providers",
+  sectionFolders:"Folders", archiveFolder:"Folders", folderLayout:"Folders", phoneFolderLayout:"Folders",
+  folderNames:"Folders", agentMailApiKey:"Email",
+};
+
 // BB owns the form, including its native secret field. Only map our own known
 // settings labels to groups. Never inspect inputs, saved values or credentials.
 const fields = new Map(Object.entries(SETTINGS).map(([key, field]) => {
   const group = buckets[key as keyof typeof buckets];
-  return [field.label as string, { group, text: [field.label, field.description, groups[group]].join(" ").toLowerCase() }];
+  const page = sections[key as keyof typeof SETTINGS] ?? pages[group]?.[0];
+  return [field.label as string, { group, page, text: [field.label, field.description, groups[group], page].join(" ").toLowerCase() }];
 }));
 const keywords = {
   device:"sidebar threads projects compact scale size density spacing work so far composer since visit history shortcuts topic brief browser mentions",
@@ -74,7 +88,9 @@ export function SettingsIndex() {
 
 function IndexControls({ host }: { host: HTMLElement }) {
   const [group, select] = useState<Choice>(() => location.hash || location.search ? "all" : "device");
-  const pick=(id:Choice)=>{select(id);search("");};
+  const [section, setSection] = useState<string>();
+  const page = section ?? pages[group]?.[0];
+  const pick=(id:Choice)=>{select(id);setSection(undefined);search("");};
   const [term, search] = useState("");
   const [count, total] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -97,8 +113,8 @@ function IndexControls({ host }: { host: HTMLElement }) {
       restore();
       if (!root || !host.isConnected) return;
       let found = 0;
-      const matches = (item: Group, text: string) => query ? query.split(/\s+/).every(word=>text.includes(word))
-        : group === "all" || item === group;
+      const matches = (item: Group, text: string, subpage?: string) => query ? query.split(/\s+/).every(word=>text.includes(word))
+        : group === "all" || (item === group && subpage === page);
       for (const block of root.children) {
         if (!(block instanceof HTMLElement) || block === host) continue;
         if (block.matches(custom)) {
@@ -109,8 +125,9 @@ function IndexControls({ host }: { host: HTMLElement }) {
             if (!own || !kind || !Object.hasOwn(keywords,kind)) continue;
             const key = kind as keyof typeof keywords;
             const panels=own.querySelectorAll<HTMLDetailsElement>("details[data-sp-options]");
-            const hit = matches(key, groups[key].toLowerCase()+" "+keywords[key]);
-            const sections=[...panels].filter(p=>matches(key,p.dataset.spOptions??""));
+            const panelPage = key === "bots" ? "Phone" : undefined;
+            const hit = matches(key, groups[key].toLowerCase()+" "+keywords[key],panelPage);
+            const sections=[...panels].filter(p=>matches(key,p.dataset.spOptions??"",panelPage));
             if (hit || sections.length) {
               found++;
               if(query && sections.length){
@@ -129,7 +146,7 @@ function IndexControls({ host }: { host: HTMLElement }) {
           for (const row of rows) {
             const field = fields.get(row.getAttribute("data-settings-anchor") ?? "");
             if (!field) { allHidden = false; continue; }
-            if (matches(field.group, field.text)) { allHidden = false; found++; }
+            if (matches(field.group, field.text, field.page)) { allHidden = false; found++; }
             else hide(row);
           }
           // Only collapse the entire card for a known field-only wrapper.
@@ -150,7 +167,7 @@ function IndexControls({ host }: { host: HTMLElement }) {
     });
     observer.observe(root,{childList:true,subtree:true});
     return () => { observer.disconnect(); restore(); };
-  },[group, query, host]);
+  },[group, page, query, host]);
   return <div className="sp-pref-index">
     <div className="sp-pref-search">
       <label><Icon name="Search"/><input ref={input} type="search" value={term} aria-label="Find a Superpowers setting"
@@ -176,6 +193,10 @@ function IndexControls({ host }: { host: HTMLElement }) {
       </select>
       <Icon name="ChevronDown"/>
     </label>
+    {!query && pages[group] && <nav className="sp-pref-pages" aria-label={choices[group]+" settings"}>
+      {pages[group].map(title=><button type="button" key={title} aria-pressed={page===title}
+        onClick={()=>setSection(title)}>{title}</button>)}
+    </nav>}
     {!query && help[group] && <p className="sp-pref-help">{help[group]}</p>}
     {query && <p role="status">{!count?"No matching settings":count===1?"1 matching setting or section":count+" matching settings and sections"}
       <button type="button" onClick={()=>{search("");input.current?.focus();}}>Clear search</button></p>}

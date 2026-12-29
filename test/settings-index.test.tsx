@@ -40,6 +40,8 @@ it("filters native controls by section without replacing their values or indexin
   fireEvent.change(input,{target:{value:"CLAUDE agents.md"}});
   expect(guidance.hidden).toBe(false);
   fireEvent.click(screen.getByRole("button",{name:"Bots"}));
+  expect(key.parentElement!.hidden).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"Email"}));
   expect(key.parentElement!.hidden).toBe(false);
   expect(key.value).toBe("synthetic-value");
   expect(screen.getByTestId("key")).toBe(key);

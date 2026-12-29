@@ -81,6 +81,7 @@ export const en = {
   "view.threadHint": "Show threads together, with pins first and children under their parents.",
   "view.folderHint": "Browse a folder per project using the shared layout.",
   "view.headerHint": "Group threads under simple project headings using the shared layout.",
+  "focus.allChats": "All chats",
   "focus.views": "Chat views",
   "focus.other": "Other activity",
   "focus.queued": "Queued",
