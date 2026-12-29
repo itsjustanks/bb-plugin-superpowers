@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { editableText, safeProjectPath, type Checkout } from "./project-context";
+import { rootGuides } from "./project-documents";
 import { projectKey } from "./project-home";
 
 export const PROJECT_GUIDES = "/project-guides";
@@ -8,7 +9,7 @@ const source = z.strictObject({
   projectId: projectKey, environmentId: id.nullable(), root: z.string().min(1).max(4096),
   hostId: id, branch: z.string().max(1024).nullable(),
 });
-const editable = z.enum(["AGENTS.md", "README.md"]);
+const editable = z.enum(rootGuides);
 const file = editable.or(z.literal(".bb/AGENTS.md"));
 export type GuideFile = z.infer<typeof file>;
 const revision = z.string().regex(/^[a-f0-9]{64}$/);

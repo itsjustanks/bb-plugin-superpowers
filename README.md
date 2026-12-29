@@ -89,7 +89,11 @@ Open **Projects** from BB’s menu to see every project, including ones with no 
 
 [![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
 
-**Give a project a lead.** Turn on **Name and guide project orchestrators** to name the chosen parent `<Project name> (Orchestrator)` and offer it a short project brief. **Replace** carries that role across providers. The brief asks agents to verify work and return specific gaps to the same worker. [How orchestrators work](docs/guide.md#project-channels)
+**Edit project guides.** Open **Context → Project guides** for AGENTS.md, DESIGN.md, README.md and SECURITY.md. Start with an outline, jump to a heading and review the exact Markdown before saving. BB’s own .bb/AGENTS.md stays read-only.
+
+**Guide Claude.** Under **Settings → Plugins → Superpowers → Agents**, **Use AGENTS.md with Claude** is on by default for new Claude workspace sessions. It sends a short reminder to parent and child chats. [Configure native loading and check the scope](docs/guide.md#claude-and-agentsmd).
+
+**Give a project a lead.** Under **Agents**, turn on **Name and guide project orchestrators** to name the chosen parent `<Project name> (Orchestrator)` and offer it a short project brief. **Replace** carries that role across providers. The brief asks agents to verify work and return specific gaps to the same worker. [How orchestrators work](docs/guide.md#project-channels)
 
 **Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** or the chevron next to **Project orchestrator** to choose another parent. Each chat keeps its own title. A confirmed provider **Replace** carries the role forward.
 

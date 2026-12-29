@@ -48,6 +48,12 @@ export const SETTINGS = {
     description: "Offer editing, annotation and rendering guidance in top-level chats and bots. Agents can read it when needed. Changes apply on the next provider session.",
     default: true,
   },
+  claudeProjectGuide: {
+    type: "boolean",
+    label: "Use AGENTS.md with Claude",
+    description: "Ask Claude Code and Claude Agent ACP to follow AGENTS.md alongside CLAUDE.md in each workspace, including subthreads. Applies on session start. Claude’s own file settings still apply.",
+    default: true,
+  },
   projectOrchestrators: {
     type: "boolean",
     label: "Name and guide project orchestrators",

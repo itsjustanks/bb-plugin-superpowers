@@ -131,6 +131,8 @@ export function GuideEditor({text,change}:{text:string;change:(value:string)=>vo
   const visual=!!rows && !source;
   const block=rows?.[cursor.index];
   const active=block && selectedRun(block,cursor);
+  const headings=useMemo(()=>rows?.flatMap((row,index)=>
+    /^h[1-6]$/.test(row.kind) && display(row).trim() ? [{index,label:display(row).slice(0,96)}] : [])??[],[rows]);
 
   useLayoutEffect(()=>{
     const next=pending.current;
@@ -195,6 +197,14 @@ export function GuideEditor({text,change}:{text:string;change:(value:string)=>vo
         <button type="button" disabled={!rows} aria-pressed={visual} onClick={()=>mode(false)}>Visual</button>
         <button type="button" aria-pressed={!visual} onClick={()=>showSource(block?.start??0)}>Source</button>
       </div>
+      {visual && headings.length>1 && <select className="sp-guide-jump" aria-label="Jump to heading" value=""
+        onChange={event=>{
+          const index=Number(event.target.value);
+          if(event.target.value && headings.some(h=>h.index===index))update(text,{index,...zero});
+        }}>
+        <option value="" disabled>Jump to heading</option>
+        {headings.map(h=><option key={h.index} value={h.index}>{h.label}</option>)}
+      </select>}
       {visual && <div role="group" aria-label="Format text">
         <select aria-label="Block style" value={block?.kind??"paragraph"} disabled={!block || block.kind==="source"}
           onChange={event=>{

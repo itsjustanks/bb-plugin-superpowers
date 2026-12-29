@@ -129,8 +129,8 @@ export default definePluginApp((app) => {
     component: settingsPanel("setup", SidebarSetup),
   });
   app.slots.settingsSection({
-    id: "phone-spacing", title: "This device",
-    description: "Preview and change this device’s layout. Your shared BB settings, folders and bot profiles stay intact.",
+    id: "phone-spacing", title: "Layout and controls",
+    description: "Changes here apply only to this device.",
     component: settingsPanel("device", DeviceSettings),
   });
   // BB's Mobile page mounts sections belonging to machine route providers.

@@ -211,6 +211,7 @@ export default function plugin(bb: BbPluginApi) {
   }
   let suggestViews: boolean | undefined;
   let suggestPlans: boolean | undefined;
+  let claudeProjectGuide: boolean | undefined;
   let offerMediaStudio: boolean | undefined;
   const currentPins = async () => inboxIds((await settings.get()).assistantThreadId);
   const roles = projectOrchestrators(bb, async () => {
@@ -218,12 +219,13 @@ export default function plugin(bb: BbPluginApi) {
     return {enabled:config.projectOrchestrators===true,bots:inboxIds(config.assistantThreadId)};
   });
   registerProjectRename(bb, id=>void roles.refresh(id));
-  registerProjectSources(bb, id => !!memory.instructions(id), (id, threadId)=>!!roles.guidance(id,threadId));
+  registerProjectSources(bb, id => !!memory.instructions(id), (id, threadId)=>!!roles.guidance(id,threadId), () => claudeProjectGuide === true);
   const assistants = createAssistantStore(
     bb, currentPins, () => suggestViews === true,
     () => suggestPlans === true,
     () => offerMediaStudio === true,
     async () => (await settings.get()).agentMailApiKey ?? "",
+    () => claudeProjectGuide === true,
   );
   const loadProfile = async (threadId: string): Promise<AssistantState> => {
     const saved = await bb.storage.kv.get<unknown>(profileKey(threadId));
@@ -236,6 +238,7 @@ export default function plugin(bb: BbPluginApi) {
   const callbacks = registerCallbacks(bb, currentPins, async id => (await loadProfile(id)).profile.name);
   // Also cover edits made directly in the host's settings UI.
   settings.onChange((next, prev) => {
+    claudeProjectGuide = next.claudeProjectGuide !== false;
     suggestViews = next.preferMcpViews === true;
     suggestPlans = next.suggestTaskPlans === true;
     offerMediaStudio = next.mediaStudioSkill === true;
@@ -386,6 +389,7 @@ export default function plugin(bb: BbPluginApi) {
   });
   // A settings event received during activation wins over the initial read.
   const preferences = bb.agents && settings.get().then(values => {
+    claudeProjectGuide ??= values.claudeProjectGuide !== false;
     suggestViews ??= values.preferMcpViews === true;
     suggestPlans ??= values.suggestTaskPlans === true;
     offerMediaStudio ??= values.mediaStudioSkill === true;

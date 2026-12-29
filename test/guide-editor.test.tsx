@@ -174,3 +174,21 @@ it("warns on an ambiguous write and never retries or rebinds the recovered draft
   }
   expect(fetch).toHaveBeenCalledTimes(4);
 });
+
+it.each(["AGENTS.md","DESIGN.md","README.md","SECURITY.md"] as const)("reviews a local %s outline before creating the exact file",async file=>{
+  const fetch=fixture();
+  fetch.mockResolvedValueOnce(Response.json({source,action:"open",file,text:null,revision:null,binding,branch:"main"}));
+  render(<ProjectGuide {...props} file={file}/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Start from outline"}));
+  const jump=screen.getByLabelText("Jump to heading") as HTMLSelectElement;
+  const last=jump.options[jump.options.length-1]!;
+  fireEvent.change(jump,{target:{value:last.value}});
+  expect(document.activeElement?.textContent).toBe(last.textContent);
+  fireEvent.click(button("Review changes"));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(button("Create file"));
+  await screen.findByText("Saved to this checkout.");
+  expect(JSON.parse(String(fetch.mock.calls[1]![1].body))).toEqual({
+    action:"save",source,file,binding,revision:null,text:expect.stringContaining("## "+last.textContent),
+  });
+});

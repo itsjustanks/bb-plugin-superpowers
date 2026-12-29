@@ -68,3 +68,22 @@
   .sp-guide-tools button { flex:auto; }
   .sp-guide-row[data-style=h1] { font-size:1.3rem; }
 }
+
+.sp-doc-heading { display:grid; gap:.15rem; min-width:0; }
+.sp-doc-heading summary { cursor:pointer; min-height:var(--pr-hit); display:flex; align-items:center; gap:.4rem; }
+.sp-doc-heading summary::-webkit-details-marker { display:none; }
+.sp-doc-heading summary::after {
+  content:""; width:.38rem; height:.38rem; border:solid currentColor; border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg); margin-top:-.15rem; flex:none;
+}
+.sp-doc-heading details[open] summary::after { transform:rotate(225deg); margin-top:.15rem; }
+.sp-doc-heading details { font-size:.8125rem; color:var(--muted-foreground); }
+.sp-doc-heading code { user-select:all; overflow-wrap:anywhere; }
+.sp-doc-start { display:grid; gap:.875rem; }
+.sp-doc-start .sp-pr-actions { flex-wrap:wrap; }
+.sp-guide-tools .sp-guide-jump { flex:1; min-width:0; max-width:14rem; }
+@container sp-project (max-width:25rem) {
+  .sp-guide-tools .sp-guide-jump { max-width:100%; flex-basis:100%; }
+  .sp-guide-tools:has(.sp-guide-jump) > div:first-child { flex:1 1 auto; }
+  .sp-doc-start .sp-pr-actions button { width:100%; }
+}

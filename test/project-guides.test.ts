@@ -224,3 +224,19 @@ it("shows BB workspace instructions only on an owner read and never issues a wri
   expect((await post({action:"open",source,file:".bb/../AGENTS.md"})).status).toBe(400);
   expect(write).not.toHaveBeenCalled();
 });
+
+it.each(["DESIGN.md","SECURITY.md"])("binds %s to its root and prevents cross-guide writes",async file=>{
+  const {post,read,write}=setup();
+  const path=source.root+"/"+file;
+  read.mockResolvedValue({content:"Old",contentEncoding:"utf8",path,sizeBytes:3,sha256:revision});
+  for(const other of ["docs/"+file,file.toLowerCase(),".bb/"+file,"../"+file]){
+    expect((await post({...save,file:other})).status).toBe(400);
+  }
+  const opened=await post({source,action:"open",file});
+  const doc=await opened.json();
+  expect(doc).toMatchObject({file,source,revision,editable:true,text:"Old"});
+  expect((await post({...save,binding:doc.binding})).status).toBe(409);
+  expect(write).not.toHaveBeenCalled();
+  expect((await post({...save,file,binding:doc.binding})).status).toBe(200);
+  expect(write).toHaveBeenCalledWith(expect.objectContaining({path,rootPath:source.root,expectedSha256:revision}));
+});

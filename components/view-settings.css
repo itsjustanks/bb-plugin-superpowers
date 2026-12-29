@@ -25,13 +25,13 @@
 .sp-view-picker[data-quick] .sp-view-switch button { font-size:var(--sp-label,.8125rem); min-height:2rem; padding-block:.25rem; }
 .sp-view-picker[data-quick] .sp-view-scope { font-size:.75rem; }
 @container sp-choice (width < 13.5rem) { .sp-view-switch svg { display:none; } }
-.sp-pref-index { display:grid; gap:.75rem; font-size:.875rem; line-height:1.4; min-width:0; }
-.sp-pref-index [role=group] { display:flex; flex-wrap:wrap; gap:.25rem; }
+.sp-pref-index { container:sp-index / inline-size; display:grid; gap:.75rem; font-size:.875rem; line-height:1.4; min-width:0; }
+.sp-pref-index [role=group] { display:flex; flex-wrap:wrap; gap:.125rem; border-radius:.75rem; background:var(--muted); padding:.1875rem; }
 .sp-pref-index [role=group] button {
-  cursor:pointer; min-width:0; padding:.45rem .6rem; border-radius:.55rem; font-size:.8125rem; font-weight:525;
+  cursor:pointer; min-width:0; flex:1 0 auto; padding:.425rem .45rem; border-radius:.55rem; font-size:.8125rem; font-weight:525;
   color:var(--muted-foreground); overflow-wrap:anywhere;
 }
-.sp-pref-index [role=group] button[aria-pressed=true] { color:var(--primary-foreground); background:var(--primary); }
+.sp-pref-index [role=group] button[aria-pressed=true] { color:var(--foreground); background:var(--background); box-shadow:0 1px 3px #0001,0 0 0 1px color-mix(in srgb,var(--foreground) 5%,transparent); }
 .sp-pref-search,.sp-pref-search label,.sp-pref-index p { display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
 .sp-pref-index p { flex-wrap:wrap; }
 .sp-pref-search label { display:flex; flex:1 1 auto; min-width:0; gap:.5rem; padding:.5rem .75rem; border:1px solid var(--border); border-radius:.625rem; }
@@ -39,7 +39,37 @@
 .sp-pref-search input { flex:1; width:100%; min-width:0; outline:0; background:none; font:inherit; }
 .sp-pref-search span { font-variant-numeric:tabular-nums; font-size:.75rem; font-weight:540; }
 .sp-pref-search span,.sp-pref-search svg { color:var(--muted-foreground); }
+.sp-pref-compact { display:none; }
+.sp-pref-compact select {
+  appearance:none; width:100%; min-width:0; padding:.625rem 2.375rem;
+  min-height:2.75rem; border-radius:.625rem; border:1px solid var(--border);
+  background:var(--background); color:var(--foreground); font:inherit; font-weight:550;
+}
+.sp-pref-compact svg { position:absolute; left:.8125rem; pointer-events:none; color:var(--muted-foreground); }
+.sp-pref-compact svg:last-child { left:auto; right:.8125rem; }
+.sp-pref-compact select:focus-visible,.sp-device-sections summary:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+@container sp-index (max-width:42rem) {
+  .sp-pref-index [role=group] { display:none; }
+  .sp-pref-compact { display:flex; align-items:center; position:relative; }
+  .sp-pref-compact select,.sp-pref-search input { font-size:max(16px,1rem); }
+}
 .sp-device-settings { max-width:none; }
+.sp-device-settings [hidden] { display:none !important; }
+.sp-device-sections { margin-block:1rem; border:1px solid var(--border); border-radius:.875rem; }
+.sp-device-sections details:not([hidden]) ~ details { border-top:1px solid var(--border); }
+.sp-device-sections summary {
+  display:flex; gap:.625rem; align-items:center; padding:.75rem; min-height:2.875rem;
+  cursor:pointer; font-weight:550; list-style:none; border-radius:.75rem;
+}
+.sp-device-sections summary::-webkit-details-marker { display:none; }
+.sp-device-sections summary svg { width:1rem; height:1rem; flex:none; color:var(--muted-foreground); }
+.sp-device-sections summary svg:last-child { margin-inline-start:auto; }
+.sp-device-sections details[open] summary svg:last-child { transform:rotate(180deg); }
+.sp-device-settings .sp-device-sections fieldset { margin:0; padding:.25rem .875rem .875rem; border:0; }
+.sp-device-sections .sp-phone-choice { flex-direction:row-reverse; justify-content:space-between; text-align:start; gap:.75rem; }
+.sp-device-settings .sp-setup-actions button:first-child { color:var(--muted-foreground); background:none; border:1px solid var(--border); }
+.sp-device-settings .sp-setup-actions button:first-child:hover { color:var(--foreground); background:var(--muted); }
+
 .sp-layout-config { display:grid; gap:1.375rem; align-items:center; min-width:0; }
 .sp-layout-config > * { min-width:0; }
 .sp-layout-config h3 { font-size:.8125rem; font-weight:600; margin-bottom:.5rem; }

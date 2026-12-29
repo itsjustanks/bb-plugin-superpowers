@@ -41,7 +41,7 @@ function setup(kind = "standard", offers?: (id:string)=>boolean) {
       plugins: { list: inventory, getSettings: settings, callRpc: gateway } } as never,
   });
   disposers.push(harness.lifecycle.dispose);
-  registerProjectSources(bb, offers);
+  registerProjectSources(bb, offers, undefined, () => true);
   const post = (body: unknown, owner = true) => harness.behavior.fetchHttp("POST", PROJECT_SOURCES, {
     experimental_caller: owner ? { kind: "owner", serverHostId: null } : { kind: "other" },
     headers: { "Content-Type": "application/json" },
@@ -122,4 +122,12 @@ it.each([true, false])("reports only the live agreement flag for the verified sc
   expect(lookup).not.toHaveBeenCalled();
   expect(await (await post(context)).json()).toMatchObject({offersAgreements:value});
   expect(lookup.mock.calls).toEqual([[projectId]]);
+});
+
+it("reports the reminder for an eligible Claude workspace without inferring a read",async()=>{
+  const {chat,post}=setup();
+  chat.mockResolvedValue(makeThreadResponse({id:threadId,projectId,environmentId:"env_workspace",providerId:"claude-code"}));
+  expect(await (await post(context)).json()).toMatchObject({claudeGuide:true});
+  chat.mockResolvedValue(makeThreadResponse({id:threadId,projectId,environmentId:null,providerId:"claude-code"}));
+  expect(await (await post(context)).json()).not.toHaveProperty("claudeGuide");
 });

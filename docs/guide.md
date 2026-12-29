@@ -11,7 +11,9 @@
 
 Install [Superpowers](../README.md#install) on the machine running BB. If you use a browser to connect to a remote BB server, install it once on the server. You can then choose different layout options on your phone and computer.
 
-Open **Settings → Plugins → Superpowers → Sidebar setup**. Select **Open Appearance** to change either of BB’s two sidebar choices. Return to setup and select **Refresh** to check them.
+In **Settings → Plugins → Superpowers**, choose a section or search by name. Narrow panels use a section picker. **This device** controls your sidebar preview, navigation, composer and reading preferences. Search opens matching sections. Press Escape to restore your place. **Agents** controls shared guidance for new sessions. **All settings** shows the entire form.
+
+Open **Settings → Plugins → Superpowers → Setup → Sidebar setup**. Select **Open Appearance** to change either of BB’s two sidebar choices. Return to setup and select **Refresh** to check them.
 
 | In Appearance | Choose Superpowers for |
 | --- | --- |
@@ -46,7 +48,7 @@ On desktop, **Work so far** uses small secondary text that follows BB’s UI Sca
 
 Superpowers never requests a new recap, loads the full transcript or inserts the summary into a model prompt. It leaves the draft untouched.
 
-Turn it off in **Settings → Plugins → Superpowers → This device → Chat tools → Work so far above the desktop composer**. **Since your last visit** is a separate on-demand view.
+Turn it off in **Settings → Plugins → Superpowers → This device → Reading and history → Work so far above the desktop composer**. **Since your last visit** is a separate on-demand view.
 
 <a id="artefacts"></a>
 
@@ -124,7 +126,7 @@ The ticket key beside the step opens the saved task. Superpowers remembers up to
 
 If a ticket was saved but the link failed, **Retry link** uses that ticket. If creation is unconfirmed, check the board before creating anything manually. Removing a verified link in Tasks keeps it removed.
 
-If the agent hasn’t published a plan, the list can be empty. **Settings → Plugins → Superpowers → Ask agents for progress** asks agents in fresh top-level sessions to maintain a plan for multi-step work and start their final reply with verified progress, blockers and any next decision. It starts off and leaves child sessions, forks and bots with their own rules alone. Providers can still omit a plan.
+If the agent hasn’t published a plan, the list can be empty. **Settings → Plugins → Superpowers → Agents → Ask agents for progress** asks agents in fresh top-level sessions to maintain a plan for multi-step work and start their final reply with verified progress, blockers and any next decision. It starts off and leaves child sessions, forks and bots with their own rules alone. Providers can still omit a plan.
 
 For providers without native plans, an agent can replace its checklist from the active BB chat with a command like this one.
 
@@ -251,11 +253,21 @@ Open **BB Memory** to inspect project entries, edit one or confirm forgetting it
 
 #### Check project instructions
 
-Choose a checkout in **Context**. The side panel starts with the current parent’s checkout. An expanded page can use that parent while the full page opened from Projects defaults to the orchestrator. An open editor stays on its original checkout if the orchestrator changes. **.bb/AGENTS.md** shows BB’s project instructions for that workspace in a read-only view. BB may also inherit server-wide instructions. A provider may read the separate root guide. Check the branch before editing. Open the root **AGENTS.md** or **README.md**. If a guide is missing, review its text before choosing **Create file**. **Skills** groups project definitions BB reports in this checkout by origin (BB, shared or provider). Search larger lists by name, description, path or provider. Open one to read the text. **Edit** appears for skill definitions BB marks manageable.
+Choose a checkout in **Context**. The side panel starts with the current parent’s checkout. An expanded page can use that parent while the full page opened from Projects defaults to the orchestrator. An open editor stays on its original checkout if the orchestrator changes. **.bb/AGENTS.md** shows BB’s project instructions for that workspace in a read-only view. BB may also inherit server-wide instructions. Check the branch before editing.
+
+Under **Project guides**, choose **AGENTS.md** for instructions, **DESIGN.md** for UI conventions, **README.md** for setup or **SECURITY.md** for reporting policies. When the file is missing, start blank or choose **Start from outline**. The headings remain a draft until you review and select **Create file**. Use **Jump to heading** in the visual editor to reach a section without changing the document.
+
+**Skills** groups project definitions BB reports in this checkout by origin (BB, shared or provider). Search larger lists by name, description, path or provider. Open one to read the text. **Edit** appears for skill definitions BB marks manageable.
 
 **Visual** supports headings, text, lists, links, emphasis and inline code. Use **Source** for complex Markdown or larger documents. **Review changes** shows the proposed edit. **Save changes** writes to the selected checkout and leaves commits to you. Use UTF-8 text up to 128 KiB.
 
 If BB can’t verify a checkout, the editor stays read-only. The server checks the file revision and checkout before and after an edit. BB cannot lock the branch for the entire save. If the result is uncertain, copy your edits, then inspect the file and current branch before trying again. Unsaved drafts live only in the current session.
+
+#### Claude and AGENTS.md
+
+**Settings → Plugins → Superpowers → Agents → Use AGENTS.md with Claude** is on by default. For Claude Code and Claude Agent ACP sessions with a workspace, Superpowers asks the agent to follow AGENTS.md alongside CLAUDE.md. This includes child chats and forks. The reminder adds no file contents, extra tools or model requests. **Context sources** shows the setting for eligible chats. It cannot confirm which instructions a model used.
+
+For automatic loading in Claude Code, choose **Project instructions** in Claude’s `/config` and select both files. [Claude Code’s instructions guide](https://code.claude.com/docs/en/memory#choose-which-instruction-files-load) describes when one file takes precedence and how to check the loaded files with `/memory`. Superpowers never writes provider settings. DESIGN.md, README.md and SECURITY.md remain available on demand.
 
 **Files** uses BB’s folder index. Open a folder, follow breadcrumbs or search within it. Large results may be partial. File previews use BB’s native panel where available, with an embedded preview as a fallback. Browsing adds nothing to a conversation or its instructions.
 
@@ -360,7 +372,7 @@ Superpowers keeps one pending callback and up to three recent voicemail referenc
 1. **Already paired?** In the BB mobile app, open **Settings → This device → Notifications**. Under the server you use for this bot, enable **Push notifications** and allow the system prompt. Each server has a separate switch.
 2. **Need the app?** Start on your computer in **Settings → Mobile**. Install the [BB mobile app](https://getbb.app/guides/work-from-anywhere), choose **Add mobile device** and scan the code in the app. Then enable notifications as above. A browser tab alone cannot register for BB mobile push.
 3. On iPhone, open **Settings → Notifications**, select the BB app, and enable **Allow Notifications** and **Lock Screen**. Check [Focus and delivery settings](https://support.apple.com/guide/iphone/change-notification-settings-iph7c3d96bab/ios) if notifications arrive late.
-4. In BB, open **Settings → Plugins → Superpowers → Bot callbacks** or expand **Phone alerts** in the bot’s call sheet. Check that this server lists an iOS registration. If the channel is off, enable **Mobile notifications** in BB’s **Push notifications** settings.
+4. In BB, open **Settings → Plugins → Superpowers → Bots → Bot callbacks** or expand **Phone alerts** in the bot’s call sheet. Check that this server lists an iOS registration. If the channel is off, enable **Mobile notifications** in BB’s **Push notifications** settings.
 5. To test, lock your phone and select **Test alert → Send to all devices** from the computer. The test contains no chat content. BB broadcasts it to every enabled channel. A mobile acceptance means that the push service accepted at least one mobile delivery. Only the receiving device can confirm the banner appeared.
 6. For your next callback, check **Also notify my devices** before choosing **Call me when done**. A tap on the notification opens BB. Read or play the notes from the bot’s phone button.
 
@@ -415,7 +427,7 @@ On the next provider session, the two broader choices offer `superpowers_find_th
 Bot email is optional. The BB owner adds one key for the installation, then assigns a different address to each pinned bot. Email and signed webhook references are separate.
 
 1. In AgentMail, make a [restricted API key](https://docs.agentmail.to/permissions) with `inbox_read` and `message_read`. Add `inbox_create` only if you want BB to create addresses. No send permission is needed.
-2. Open **Settings → Plugins → Superpowers → AgentMail API key**. Enter the key in BB’s secret field and save. Keep it out of messages, briefs and rules.
+2. Open **Settings → Plugins → Superpowers → Bots → AgentMail API key**. Enter the key in BB’s secret field and save. Keep it out of messages, briefs and rules.
 3. On a top-level chat choose **Pin as bot**. In **Bot settings → Rules**, enable **Use bot rules** and save. Reopen **Inbox → Bot email** over HTTPS or localhost.
 4. Enter an existing primary address, or choose **Create a new address** and enter the name before `@agentmail.to`. Choose **Review** and check the address and bot before confirming. Creating an inbox uses your AgentMail account and may incur charges under your plan.
 5. Choose **Check mail** for a preview. After BB next starts that bot’s provider session, you can also ask it to check its email. The tool returns up to five recent inbound previews from the latest 25 messages. Each includes the sender, subject, time and up to 180 characters of text. No attachment downloads or outgoing mail.
@@ -553,7 +565,7 @@ In **Export → My presets**, save up to eight named looks on this device. Each 
 
 Send the review with the source and the outcome you want. For example, “Keep the opening reaction. Bring in the chapter label after the speaker pauses, then export a new MP4 and check the marked frames.” The [Media Studio skill](../skills/media-studio/SKILL.md) gives the agent a workflow for reading sent notes, preserving the original and checking the new cut. The agent cannot read unsent notes or drawings on your device.
 
-**Settings → Plugins → Superpowers → Media Studio skill** is on by default. Superpowers offers one skill description to eligible top-level chats and bots, including untitled chats. A clear media title such as “Video editing” also gets a short reminder. The agent decides when to read the skill. You can request it by name. Child chats and forks do not inherit it from Superpowers. An existing provider session may need to start again to pick up a change.
+**Settings → Plugins → Superpowers → Agents → Media Studio skill** is on by default. Superpowers offers one skill description to eligible top-level chats and bots, including untitled chats. A clear media title such as “Video editing” also gets a short reminder. The agent decides when to read the skill. You can request it by name. Child chats and forks do not inherit it from Superpowers. An existing provider session may need to start again to pick up a change.
 
 The skill points to [shot and motion direction](../skills/media-studio/references/direction.md) and [rendering and cleanup](../skills/media-studio/references/production.md) as needed. It adds no renderer, downloads no tools and starts no workers. Movie exports use the tools available in your environment. Temporary workers require authorization and verified cleanup. The viewer's own **Export** still saves PNG frames.
 
@@ -599,11 +611,11 @@ If you also use Thread Pages, it controls its own page creation. Turn off **Agen
 
 An app’s MCP server can add hundreds of tool descriptions to every chat. [CLI Manager](https://github.com/itsjustanks/bb-plugin-cli-manager) gives agents one command instead, so they look a tool up only when they need it. Reviewed lookups run at once. Anything that may cost money, contact people or change something shows you a card first.
 
-Open **Settings → Plugins → Superpowers → Sidebar setup** and select **Review CLI Manager install**. The latest release comes from the repository above and runs with full trust on your BB server. Choose **Install CLI Manager** only if you trust the source. If you lose the connection, refresh the status or inspect **Plugins** before retrying. Superpowers never installs it on its own, and it leaves an existing copy and its settings alone.
+Open **Settings → Plugins → Superpowers → Setup → Sidebar setup** and select **Review CLI Manager install**. The latest release comes from the repository above and runs with full trust on your BB server. Choose **Install CLI Manager** only if you trust the source. If you lose the connection, refresh the status or inspect **Plugins** before retrying. Superpowers never installs it on its own, and it leaves an existing copy and its settings alone.
 
 ### Visual shortcuts
 
-**Set up cards.** Open **Settings → Plugins → Superpowers → Sidebar setup**. If GenUI is absent, select **Review GenUI install**. Check the author, version and commit against [ComicBit’s repository](https://github.com/ComicBit/bb-plugin-genui). Community plugins run with full trust on your BB server. Choose **Install Generative UI** only if you trust the source. BB checks the source again before installing it. If you lose the connection, refresh the status or inspect **Plugins** before retrying.
+**Set up cards.** Open **Settings → Plugins → Superpowers → Setup → Sidebar setup**. If GenUI is absent, select **Review GenUI install**. Check the author, version and commit against [ComicBit’s repository](https://github.com/ComicBit/bb-plugin-genui). Community plugins run with full trust on your BB server. Choose **Install Generative UI** only if you trust the source. BB checks the source again before installing it. If you lose the connection, refresh the status or inspect **Plugins** before retrying.
 
 If GenUI is present, use **Manage Generative UI** to check or enable it. Superpowers leaves that copy and its settings alone. Start a new provider session for GenUI’s instructions to take effect. Plain-text briefs work without it.
 
@@ -635,7 +647,7 @@ In this example, *Checkout review* is pinned in Claude Code. The new Codex threa
 
 ### Choose the default
 
-Superpowers now defaults to **Replace**. To keep both titles, turn off **Settings → Plugins → Superpowers → Replace on provider switch**. An explicitly saved preference still wins. Clear the checkbox above the composer to group just the next switch without moving pins or changing names. BB may generate a title during handoff. Replace can still give the new thread the earlier title. If the names or pins change while you review, reopen **Sessions** for an updated preview.
+Superpowers now defaults to **Replace**. To keep both titles, turn off **Settings → Plugins → Superpowers → Chats → Replace on provider switch**. An explicitly saved preference still wins. Clear the checkbox above the composer to group just the next switch without moving pins or changing names. BB may generate a title during handoff. Replace can still give the new thread the earlier title. If the names or pins change while you review, reopen **Sessions** for an updated preview.
 
 ### Why two sessions might stay separate
 

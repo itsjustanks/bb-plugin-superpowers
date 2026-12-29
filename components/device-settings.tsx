@@ -80,31 +80,42 @@ export function LayoutControls({ preview = false, changed }: { preview?:boolean;
 export function DeviceSettings() {
   const [reset, setReset] = useState(false);
   return <div className="sp-device-settings" onChange={() => setReset(false)}>
-    <LayoutControls preview changed={()=>setReset(false)}/>
-    <fieldset><legend>Navigation</legend>
-      <DeviceSwitch toggle={focusTabs} label="Needs you and Activity tabs" />
-      <small>Folders stay under View options. Turn this off to keep the original folder tabs.</small>
-      <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
-    </fieldset>
-    <fieldset><legend>Chat tools</legend>
-      <DeviceSwitch toggle={botComposer} label="Call and brief shortcuts in bot chats" />
-      <DeviceSwitch toggle={topicGuide} label="Suggest a separate thread" />
-      <small>In ordinary chats, compare your draft with the title and recent prompts on this device. Only you can send it elsewhere.</small>
-      <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
-      <PhoneComposerSetting />
-      <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
-    </fieldset>
-    <fieldset><legend>Reading and history</legend>
-      <DeviceSwitch toggle={workSoFar} label="Work so far above the desktop composer" />
-      <small>Expand for the current step and source messages. Phones use Since your last visit and Recent activity.</small>
-      <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
-      <small>Remember visit times on this device. Recent messages and saved recaps load only when you open the summary.</small>
-      <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
-      <DeviceSwitch toggle={historyLoading} label="Load older messages on scroll" />
-      <DeviceSwitch toggle={browserWide} label="Open Browser full width" />
-      <small>Use the whole chat area for a single Browser pane. Back to chat keeps the page open.</small>
-    </fieldset>
-    <div className="sp-setup-actions">
+    <div data-sp-overview=""><LayoutControls preview changed={()=>setReset(false)}/></div>
+    <div className="sp-device-sections">
+      <details data-sp-options="navigation needs you and activity tabs folders compact desktop shortcuts sidebar">
+        <summary><Icon name="Layers"/>Navigation<Icon name="ChevronDown"/></summary>
+        <fieldset aria-label="Navigation">
+          <DeviceSwitch toggle={focusTabs} label="Needs you and Activity tabs" />
+          <small>Folders stay under View options. Turn this off to keep the original folder tabs.</small>
+          <DeviceSwitch toggle={desktopShortcuts} label="Compact desktop navigation" />
+        </fieldset>
+      </details>
+      <details data-sp-options="chat tools call and brief shortcuts in bot chats topic suggest a separate thread phone mobile desktop composer spacing">
+        <summary><Icon name="MessageSquare"/>Chat tools<Icon name="ChevronDown"/></summary>
+        <fieldset aria-label="Chat tools">
+          <DeviceSwitch toggle={botComposer} label="Call and brief shortcuts in bot chats" />
+          <DeviceSwitch toggle={topicGuide} label="Suggest a separate thread" />
+          <small>In ordinary chats, compare your draft with the title and recent prompts on this device. Only you can send it elsewhere.</small>
+          <DeviceSwitch toggle={phoneChatTools} label="Chat tools in phone composer" />
+          <PhoneComposerSetting />
+          <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
+        </fieldset>
+      </details>
+      <details data-sp-options="reading history browser load older messages work so far above the desktop composer since your last visit thread mention badges on scroll open browser full width">
+        <summary><Icon name="Clock"/>Reading and history<Icon name="ChevronDown"/></summary>
+        <fieldset aria-label="Reading and history">
+          <DeviceSwitch toggle={workSoFar} label="Work so far above the desktop composer" />
+          <small>Expand for the current step and source messages. Phones use Since your last visit and Recent activity.</small>
+          <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
+          <small>Remember visit times on this device. Recent messages and saved recaps load only when you open the summary.</small>
+          <DeviceSwitch toggle={threadMentionBadges} label="Thread mention badges" />
+          <DeviceSwitch toggle={historyLoading} label="Load older messages on scroll" />
+          <DeviceSwitch toggle={browserWide} label="Open Browser full width" />
+          <small>Use the whole chat area for a single Browser pane. Back to chat keeps the page open.</small>
+        </fieldset>
+      </details>
+    </div>
+    <div className="sp-setup-actions" data-sp-overview="">
       <button type="button" onClick={() => {
         sidebarView.set(sidebarView.defaultValue());
         deviceLayout.set(deviceLayout.defaultValue());

@@ -94,8 +94,11 @@ function SourceDetails({ projectId, threadId, navigationDisabled }: Props) {
       <h4>Project</h4>
       <ul>
         <Source name="Checkout instructions" state="Unverified">
-          Open .bb/AGENTS.md in Project resources to see BB’s workspace instructions. A provider may also read the root AGENTS.md.
+          Open .bb/AGENTS.md in Project guides to see BB’s workspace instructions. The root AGENTS.md is separate.
         </Source>
+        {data?.claudeGuide !== undefined && <Source name="Claude guide reminder" state={data.claudeGuide?"On for new sessions":"Off"}>
+          Superpowers can ask Claude to follow AGENTS.md alongside CLAUDE.md. BB can’t confirm which files Claude loaded.
+        </Source>}
         {data?.orchestrator && <Source name="Orchestrator guidance" state="Offered to this chat">
           New sessions get a short guide to project skills, related threads, tasks and agent loops. Verify results and send gaps back to the same worker. Running sessions can retain earlier instructions.
         </Source>}

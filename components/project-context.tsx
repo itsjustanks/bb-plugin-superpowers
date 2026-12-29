@@ -8,6 +8,7 @@ import {
   type Checkout, type DocumentTarget, type ProjectDoc, type ProjectSkill,
 } from "@/lib/project-context";
 import { folderResult, previewTarget, requestGuide } from "@/lib/project-guides";
+import { documents, isRootGuide, rootGuides } from "@/lib/project-documents";
 import { ProjectGuide } from "./project-guide";
 import { ProjectNotes } from "./project-notes";
 import { ProjectRename } from "./project-rename";
@@ -154,14 +155,26 @@ const destinations=[
 
 function Resources({ready,open,onNavigate,busy}:Pick<GuideProps,"onNavigate"> & {ready:boolean;open:Open;busy:boolean}){
   return <section className="sp-pr-block sp-resources" aria-label="Project resources">
-    <h3>Project resources</h3>
-    <div className="sp-pr-docs sp-resource-list">
-      {([[".bb/AGENTS.md","BB workspace instructions"],["AGENTS.md","Root instructions"],["README.md","Project overview"]] as const).map(([file,hint])=>
-        <button key={file} type="button" data-doc={file} disabled={!ready || busy} onClick={()=>open({file})}>
-          <Icon name={file==="README.md"?"FileText":"BookOpen"}/>
-          <span><strong>{file}</strong><small>{hint}</small></span>
+    <h3>Project guides</h3>
+    <div className="sp-pr-docs sp-resource-list sp-guide-list">
+      {rootGuides.map(file=>{
+        const {label,icon}=documents[file];
+        return <button key={file} type="button" data-doc={file} disabled={!ready || busy} onClick={()=>open({file})}>
+          <span className="sp-doc-icon" aria-hidden="true">
+            {icon==="shield"?<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+              strokeLinecap="round" strokeLinejoin="round"><path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5Z"/><path d="m9 12 2 2 4-4"/></svg>:
+              <Icon name={icon}/>}
+          </span>
+          <span><strong>{file}</strong><small>{label}</small></span>
           <Icon name="ChevronRight"/>
-        </button>)}
+        </button>;
+      })}
+    </div>
+    <div className="sp-pr-docs sp-resource-list sp-workspace-guide">
+      <button type="button" data-doc=".bb/AGENTS.md" disabled={!ready || busy} onClick={()=>open({file:".bb/AGENTS.md"})}>
+        <Icon name="Folder"/><span><strong>.bb/AGENTS.md</strong><small>BB workspace instructions · Read only</small></span>
+        <Icon name="ChevronRight"/>
+      </button>
     </div>
     {onNavigate && <div className="sp-pr-docs sp-resource-list sp-resource-tabs">
       {destinations.map(([tab,name,icon,hint])=>
@@ -171,7 +184,7 @@ function Resources({ready,open,onNavigate,busy}:Pick<GuideProps,"onNavigate"> & 
         </button>)}
     </div>}
     {busy?<p role="status">Finish your edits before opening another resource.</p>:
-      <p>Providers may load AGENTS.md and use skills from this checkout. For a pinned bot, check Bot settings → Rules.</p>}
+      <p>Check Context sources for agent instructions. Bot rules live in Bot settings.</p>}
   </section>;
 }
 
@@ -253,7 +266,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   }
   async function view(path:string){
     request.current?.abort();
-    if(path==="README.md" || path==="AGENTS.md" || path===".bb/AGENTS.md"){open({file:path});return;}
+    if(isRootGuide(path) || path===".bb/AGENTS.md"){open({file:path});return;}
     const {signal}=request.current=new AbortController();
     try {
       await requestGuide({action:"preview",source:s,path},signal);

@@ -1,4 +1,5 @@
 import type { useSdk } from "@get-bb/plugin-sdk/app";
+import { isRootGuide, type GuidePath, type RootGuide } from "./project-documents";
 import { relativeFile } from "./output-pins";
 
 type BrowserSdk = ReturnType<typeof useSdk>;
@@ -9,7 +10,7 @@ export type Checkout = {
   projectId:string; environmentId:string|null; hostId:string; root:string; branch:string|null;
 };
 export type ProjectSkill = Awaited<ReturnType<Sdk["skills"]["list"]>>["skills"][number];
-export type DocumentTarget = {file:"AGENTS.md"|"README.md"|".bb/AGENTS.md"} | {skill:ProjectSkill};
+export type DocumentTarget = {file:GuidePath} | {skill:ProjectSkill};
 export type ProjectDoc = {text:string;revision:string;editable:boolean};
 export const maxContent = 128 * 1024;
 const digest = /^[a-f0-9]{64}$/;
@@ -104,7 +105,7 @@ function readPath(s:Checkout,name:string){
 
 // Writes remain limited to root guides. BB workspace instructions are view only.
 function pathOf(s:Checkout,name:string){
-  if(name!=="AGENTS.md" && name!=="README.md")throw Error();
+  if(!isRootGuide(name))throw Error();
   return s.root.replace(/[/\\]+$/,"")+(s.root.includes("\\")?"\\":"/")+name;
 }
 
@@ -166,7 +167,7 @@ export async function saveProjectDoc(sdk:Sdk,s:Checkout,target:DocumentTarget,do
 // Null is BB's create-only precondition. A failed read (including a missing
 // file, a decode error or an offline machine) never authorizes replacement.
 export async function createProjectGuide(
-  sdk: Sdk, source: Checkout, file: "AGENTS.md" | "README.md", content: string, signal?: AbortSignal,
+  sdk: Sdk, source: Checkout, file: RootGuide, content: string, signal?: AbortSignal,
 ): Promise<ProjectDoc> {
   if (!content.trim() || !editableText(content)) throw Error();
   const path = pathOf(source, file);

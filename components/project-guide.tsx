@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { editableText, type Checkout } from "@/lib/project-context";
 import { guideDocument, type GuideDocument, type GuideFile } from "@/lib/project-guides";
+import { documents, guideOutline } from "@/lib/project-documents";
 import { delta } from "@/lib/guide-markdown";
 import { GuideEditor } from "./guide-editor";
 import { Icon } from "./ui/icon";
@@ -116,6 +117,8 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
     }
   }
   const workspace=file===".bb/AGENTS.md";
+  const rootName=source.root.split(/[/\\]/).filter(Boolean).at(-1);
+  const description=workspace ? "BB workspace instructions" : documents[file].label;
   const unverified=doc?.binding===null || (workspace && !!doc);
   const blocked=!current || !!error || unverified;
   return <div className="sp-pr-panels sp-pr-reading">
@@ -125,10 +128,14 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
           onClick={()=>changed?move("discard"):close(saved.current)}><Icon name="ChevronLeft"/>{back}</button>
         {changed && <small>Unsaved changes</small>}
       </div>
-      <div>
+      <header className="sp-doc-heading">
         <h3 tabIndex={-1} ref={heading}>{file}</h3>
-        <small>{source.root}{doc?.branch && " · "+doc.branch}</small>
-      </div>
+        <small>{description}</small>
+        <details>
+          <summary>{rootName}{doc?.branch && " · "+doc.branch}</summary>
+          <code>{source.root}</code>
+        </details>
+      </header>
       {error?<p role="alert">{error}</p>:!current?
         <p role="alert">The checkout changed. Copy any edits before closing.</p>:unverified?
         <p role="status">{workspace ? doc?.text==null ?
@@ -143,8 +150,14 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
           <button type="button" onClick={()=>{originalBinding.current=undefined;edit(doc?.text??undefined);move("edit");report("");fail("");}}>Discard edits</button>
         </div>
       </>:draft===undefined?(!blocked && (doc===undefined?<p role="status">Opening guide…</p>:<>
-        <p>Couldn’t read this guide. Check for a UTF-8 file up to 128 KiB, or start a new file if it’s missing.</p>
-        <button type="button" className="sp-pr-link" onClick={()=>edit("")}><Icon name="Plus"/>New {file}</button>
+        {!workspace && <div className="sp-doc-start">
+          <p>{documents[file].description}</p>
+          <div className="sp-pr-actions">
+            <button type="button" className="sp-pr-primary" onClick={()=>edit(guideOutline(file))}>Start from outline</button>
+            <button type="button" onClick={()=>edit("")}>New {file}</button>
+          </div>
+          <small>No readable guide found. You can review a draft here. Creating a file won’t replace an existing one.</small>
+        </div>}
       </>)):blocked?<textarea readOnly aria-label={changed?"Unsaved Markdown":"Markdown source"} value={draft}/>:
       step==="review"?<>
         <Review before={doc?.text??""} after={draft}/>

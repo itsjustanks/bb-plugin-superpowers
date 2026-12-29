@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.1
+
+- Open AGENTS.md, DESIGN.md, README.md and SECURITY.md in **Context → Project guides**. Start with a blank page or an editable outline, jump to a heading and review the change before saving.
+- Find settings by section or search. On narrow screens, use the section picker. Search opens matching device controls and restores your view when you clear it.
+- New Claude Code and Claude Agent ACP workspace sessions receive a short AGENTS.md reminder, including child chats. Change it under **Agents**. The plugin leaves Claude’s native file settings alone.
+
 ## 0.33.0
 
 - Keep the left sidebar open while browsing Overview on a touch tablet. The project fits beside it and follows its width. Phones keep the full-screen view.

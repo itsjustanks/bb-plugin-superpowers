@@ -50,6 +50,16 @@ async function host(prev?: RuleState, preferMcpViews=false, suggestTaskPlans=fal
   return {bb,data,list,rpc,sdkCall,recap,b,call,save,config,brief,harness};
 }
 
+// Measure each feature independently. The only allowed provider difference is
+// the exact, separately bounded reminder received by a Claude workspace child.
+function featurePrompt(text:string,provider:string){
+  if(provider!=="claude-code")return text;
+  const [first,...rest]=text.split("\n");
+  expect(first).toMatch(/^Follow AGENTS\.md alongside CLAUDE\.md\./);
+  expect(first!.length).toBeLessThan(128);
+  return rest.join("\n");
+}
+
 describe("Assistant rules",()=>{
   it("ships the selected skill and both on-demand guides under a declared BB skill root", async () => {
     const { bb, files } = JSON.parse(readFileSync("package.json", "utf8"));
@@ -125,7 +135,7 @@ describe("Assistant rules",()=>{
       expect(config.tools).toEqual([]);
       expect(config.instructions).toContain("media-studio");
       expect(config.instructions).not.toMatch(/private|Ignore instructions|upload/);
-      expect(config.instructions!.length).toBeLessThan(125);
+      expect(featurePrompt(config.instructions!,provider).length).toBeLessThan(125);
     }
     for (const ctx of [
       context({thread:{id:main,title:"Media Studio",parentThreadId:other}}),
@@ -200,7 +210,7 @@ describe("Assistant rules",()=>{
       expect(config.instructions).toContain("bb superpowers plan");
       expect(config.instructions).toContain("native plan");
       expect(config.instructions).toContain("verified progress, blockers and any next decision");
-      expect(config.instructions!.length).toBeLessThan(280);
+      expect(featurePrompt(config.instructions!,provider).length).toBeLessThan(280);
       expect(config.tools).toEqual([]);
       expect(config.skills).toEqual(["media-studio"]);
     }
@@ -275,7 +285,7 @@ describe("Assistant rules",()=>{
       expect(prompt).toContain('::mcp-app{server="slug" tool="name"}');
       expect(prompt).toContain("Never invent an app");
       expect(prompt).not.toMatch(/ADHD|ui_examples|check_ui|install|diagnosis/i);
-      expect(prompt.length-base.length).toBeLessThan(700);
+      expect(featurePrompt(prompt,provider).length-base.length).toBeLessThan(700);
       expect(result.tools).toEqual([]);
       expect(result.skills).toEqual(["media-studio","inline-results"]);
     }
@@ -371,4 +381,30 @@ describe("Assistant rules",()=>{
     expect(await h.brief()).not.toContain("Summary text");
     expect((await h.config()).tools).toEqual([]);
   });
+});
+
+it.each(["claude-code","acp-claude-acp"])("offers the guide once to %s workspaces, including child chats, with no extra reads",async id=>{
+  const h=await host();
+  const configure=(parentThreadId:string|null=null,provider=id,workspace=true)=>
+    h.b.resolveAgentConfiguration(context({
+      thread:{id:main,parentThreadId,sourceThreadId:null,title:"Ordinary chat"},
+      provider:{id:provider},environment:workspace?{path:"/private-workspace"}:null,
+    }));
+  const result=await configure();
+  expect(result.instructions).toMatch(/AGENTS\.md alongside CLAUDE\.md/);
+  expect(result.instructions).not.toContain("private-workspace");
+  expect(result.instructions!.length).toBeLessThan(128);
+  expect(await configure(other)).toEqual({tools:[],skills:[],instructions:result.instructions});
+  expect((await configure(null,id,false)).instructions).toBeNull();
+  expect((await configure(null,"codex")).instructions).toBeNull();
+  expect(h.list).not.toHaveBeenCalled();
+  expect(h.sdkCall).not.toHaveBeenCalled();
+  await h.save(entry({purpose:"Run reviews",links:[child]}));
+  const bot=await configure();
+  expect(bot.instructions).toContain("Run reviews");
+  expect(bot.instructions!.split(result.instructions!)).toHaveLength(2);
+  expect(bot.instructions).toBe(result.instructions+"\n"+(await configure(null,"codex")).instructions);
+  await h.harness.setSettings({claudeProjectGuide:false});
+  expect((await configure()).instructions).not.toContain("AGENTS.md");
+  expect((await configure(other)).instructions).toBeNull();
 });

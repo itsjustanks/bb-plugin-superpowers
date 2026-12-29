@@ -16,7 +16,7 @@ Open **Projects** in BB or **Project tools** in a parent chat. Overview fills a 
 
 - Review blockers and suggested status updates in **Overview**. Expand **Threads** and preview replies.
 - Use **Move in sidebar** to group an existing conversation under another project. To use a different checkout, choose **Continue in a project…** and review the handoff.
-- In **Context**, see BB’s workspace instructions and edit the root guide. Check **Context sources** to see what is shared. Open **Skills** or **Files** for that workspace.
+- In **Context**, edit AGENTS.md, DESIGN.md, README.md and SECURITY.md. **Context sources** shows what agents receive. Open **Skills** or **Files** for that workspace.
 - Open **Knowledge** to browse private files. Choose an excerpt to add to a chat draft.
 - Add Do’s and Don’ts in **Memory**. Sharing with agents is optional. Check **MCPs** to see which defaults, project settings and chat overrides apply.
 

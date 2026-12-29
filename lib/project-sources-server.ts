@@ -1,3 +1,4 @@
+import { isClaudeProvider } from "./project-documents";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { routeName } from "./assistant-contract";
@@ -81,7 +82,7 @@ async function inspectChat(sdk: Sdk, input: Extract<SourceRequest, { action: "ch
 }
 
 export function registerProjectSources(bb: BbPluginApi, offersAgreements?: (projectId: string) => boolean,
-  orchestrator?: (projectId:string,threadId:string)=>boolean) {
+  orchestrator?: (projectId:string,threadId:string)=>boolean, claudeGuide?:()=>boolean) {
   if (!bb.http?.route || !bb.http.experimental_caller) return;
   const { sdk } = bb;
   bb.http.route("POST", PROJECT_SOURCES, async c => {
@@ -111,6 +112,7 @@ export function registerProjectSources(bb: BbPluginApi, offersAgreements?: (proj
           ...await contextPlugins(sdk, signal),
           ...(threadId && orchestrator && {orchestrator:orchestrator(projectId,threadId)}),
           offersAgreements: offersAgreements?.(projectId),
+          ...(chat?.environmentId && isClaudeProvider(chat.providerId) && {claudeGuide:claudeGuide?.()}),
         });
       if (chat) {
         const current = await visibleChat(sdk, projectId, chat.id, signal);

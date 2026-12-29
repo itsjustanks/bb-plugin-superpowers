@@ -6,14 +6,24 @@ import { usePortalScopeProps } from "@/lib/portal-scope";
 import { Icon } from "./ui/icon";
 
 const groups = {
-  device: "This device", chats: "Chats", projects: "Projects & pins", bots: "Bots", tools: "Tools", setup: "Setup",
+  device: "This device", chats: "Chats", projects: "Projects & pins", agents:"Agents", bots: "Bots", tools: "Tools", setup: "Setup",
 };
 type Group = keyof typeof groups;
+const choices = {...groups, all:"All settings"};
+type Choice = keyof typeof choices;
+const ids = Object.keys(choices) as Choice[];
+const help:Partial<Record<Choice,string>> = {
+  chats:"Shared defaults for chat rows, provider switches and subthreads.",
+  projects:"Shared sidebar layout. This device can override the view and row size.",
+  agents:"Instructions and skill suggestions on this server apply to new agent sessions. Running sessions keep their current instructions.",
+  tools:"Manage connected services and in-chat results on this server.",
+  bots:"Manage pinned chats, email and phone notifications.",
+};
 const buckets = {
-  projectOrchestrators:"projects", projects:"projects", pinsOutsideProjects:"projects", stickyHeadings:"projects", alphabeticalPins:"projects",
+  projectOrchestrators:"agents", claudeProjectGuide:"agents", projects:"projects", pinsOutsideProjects:"projects", stickyHeadings:"projects", alphabeticalPins:"projects",
   sectionFolders:"projects", archiveFolder:"projects", folderLayout:"projects", phoneFolderLayout:"projects", folderNames:"projects",
   assistantThreadId:"bots", agentMailApiKey:"bots",
-  preferMcpViews:"tools", suggestTaskPlans:"tools", mediaStudioSkill:"tools",
+  preferMcpViews:"tools", suggestTaskPlans:"agents", mediaStudioSkill:"agents",
   groupProviderSwitches:"chats", replaceProviderSwitches:"chats", childArchiveBar:"chats", mainChats:"chats",
   foldChildren:"chats", expandChildren:"chats", childProviders:"chats", hideQuietAfterDays:"chats",
   language:"chats", compactSearch:"chats", density:"chats", avatar:"chats",
@@ -63,7 +73,8 @@ export function SettingsIndex() {
 }
 
 function IndexControls({ host }: { host: HTMLElement }) {
-  const [group, select] = useState<Group|"all">(() => location.hash || location.search ? "all" : "device");
+  const [group, select] = useState<Choice>(() => location.hash || location.search ? "all" : "device");
+  const pick=(id:Choice)=>{select(id);search("");};
   const [term, search] = useState("");
   const [count, total] = useState(0);
   const input = useRef<HTMLInputElement>(null);
@@ -71,10 +82,13 @@ function IndexControls({ host }: { host: HTMLElement }) {
   useLayoutEffect(() => {
     const root = host.parentElement;
     if (!root?.matches(detail)) return;
+    const expanded = new Set<HTMLDetailsElement>();
     const hidden = new Set<HTMLElement>();
     function restore() {
       for (const el of hidden) el.hidden = false;
       hidden.clear();
+      for(const item of expanded)item.open=false;
+      expanded.clear();
     }
     const hide = (el: HTMLElement) => {
       if (!el.hidden) { el.hidden = true; hidden.add(el); }
@@ -92,10 +106,21 @@ function IndexControls({ host }: { host: HTMLElement }) {
             if (!(section instanceof HTMLElement)) continue;
             const own = section.querySelector("[data-sp-settings-panel]");
             const kind = own?.getAttribute("data-sp-settings-panel");
-            if (!kind || !Object.hasOwn(keywords,kind)) continue;
+            if (!own || !kind || !Object.hasOwn(keywords,kind)) continue;
             const key = kind as keyof typeof keywords;
-            if (matches(key, groups[key].toLowerCase()+" "+keywords[key])) found++;
-            else hide(section);
+            const panels=own.querySelectorAll<HTMLDetailsElement>("details[data-sp-options]");
+            const hit = matches(key, groups[key].toLowerCase()+" "+keywords[key]);
+            const sections=[...panels].filter(p=>matches(key,p.dataset.spOptions??""));
+            if (hit || sections.length) {
+              found++;
+              if(query && sections.length){
+                for(const part of own.querySelectorAll<HTMLElement>("[data-sp-overview]"))hide(part);
+                for(const panel of panels) {
+                  if(!sections.includes(panel))hide(panel);
+                  else if(!panel.open){panel.open=true;expanded.add(panel);}
+                }
+              }
+            } else hide(section);
           }
         } else {
           const rows = block.querySelectorAll<HTMLElement>("[data-settings-anchor]");
@@ -134,11 +159,24 @@ function IndexControls({ host }: { host: HTMLElement }) {
       <span title="Loaded Superpowers version">v{version}</span>
     </div>
     <div role="group" aria-label="Superpowers settings">
-      {([...Object.keys(groups),"all"] as (Group|"all")[]).map(id=><button key={id} type="button"
-        aria-pressed={!query && group===id} onClick={()=>{select(id);search("");}}>
-        {id==="all"?"All settings":groups[id]}
+      {ids.map(id=><button key={id} type="button"
+        aria-pressed={!query && group===id} onClick={()=>pick(id)}>
+        {choices[id]}
       </button>)}
     </div>
+    <label className="sp-pref-compact">
+      <Icon name="SlidersHorizontal"/>
+      <select aria-label="Settings section" value={query?"search":group}
+        onChange={event=>{
+          const id=event.target.value;
+          if(Object.hasOwn(choices,id))pick(id as Choice);
+        }}>
+        {query && <option value="search" disabled>Search results</option>}
+        {ids.map(id=><option value={id} key={id}>{choices[id]}</option>)}
+      </select>
+      <Icon name="ChevronDown"/>
+    </label>
+    {!query && help[group] && <p className="sp-pref-help">{help[group]}</p>}
     {query && <p role="status">{!count?"No matching settings":count===1?"1 matching setting or section":count+" matching settings and sections"}
       <button type="button" onClick={()=>{search("");input.current?.focus();}}>Clear search</button></p>}
   </div>;
