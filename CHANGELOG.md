@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Open **Threads** above the composer to see related work, including children in another project. Switch to **All working** to find active threads across BB. Select a thread to open it.
+
 ## 0.34.0
 
 - Use **Orchestrator** to return from another thread in the project. A nested thread keeps its parent shortcut when the parent is a different chat.

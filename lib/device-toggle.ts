@@ -48,6 +48,7 @@ export const focusTabs = deviceToggle("focus-tabs", true);
 export const topicGuide = deviceToggle("topic-guide", true);
 export const botComposer = deviceToggle("bot-composer", true);
 export const phoneChatTools = deviceToggle("phone-chat-tools", true);
+export const composerActivity = deviceToggle("composer-activity", true);
 export const workSoFar = deviceToggle("work-so-far", true);
 export const returnBrief = deviceToggle("return-brief", true);
 

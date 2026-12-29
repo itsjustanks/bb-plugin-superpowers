@@ -1,3 +1,4 @@
+import { liveStatus, parentOf, projectTree, statusRank, type Status } from "@/lib/thread-activity";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import type { AgentPage } from "@/lib/project-info";
@@ -7,59 +8,10 @@ import "./project-delegations.css";
 
 type Props = { projectId:string; threads:Thread[]; parent?:Thread; close?:()=>void };
 const batch = 6;
-const statusRank = [
-  "Needs input", "Queue failed", "Error", "Waiting for host", "Provisioning", "Stopping",
-  "Working", "Starting", "Background agent", "Background command", "Workflow running",
-  "Planning", "Queued", "Not started", "Draft", "Unread", "Idle",
-] as const;
-type Status = typeof statusRank[number];
-
-function liveStatus(thread: Thread): Status {
-  const { activity, indicator, queuedWork, runtimeStatus, status } = thread;
-  if (thread.hasPendingInteraction || indicator === "waiting-for-input") return "Needs input";
-  if (queuedWork === "failed" || indicator === "queued-failed") return "Queue failed";
-  if (status === "error" || runtimeStatus === "error" || indicator === "unread-error") return "Error";
-  switch (runtimeStatus === "idle" ? status : runtimeStatus) {
-    case "waiting-for-host": return "Waiting for host";
-    case "provisioning": return "Provisioning";
-    case "stopping": return "Stopping";
-    case "active": return "Working";
-    case "starting": return "Starting";
-  }
-  if (activity.backgroundAgents || indicator === "background-agent") return "Background agent";
-  if (activity.backgroundCommands || indicator === "background-command") return "Background command";
-  if (activity.workflows || indicator === "workflow") return "Workflow running";
-  if (activity.planMode || indicator === "plan-mode") return "Planning";
-  if (queuedWork === "waiting" || indicator === "queued-waiting") return "Queued";
-  if (status === "pending" || runtimeStatus === "pending") return "Not started";
-  if (indicator === "draft" || indicator === "working-draft") return "Draft";
-  if (thread.isUnread || indicator === "unread-success") return "Unread";
-  return "Idle";
-}
-
-const parentOf = (thread: Thread) => thread.parentThreadId ?? thread.lifecycleOwnerThreadId;
 type Group = { parent:Thread; children:{ thread:Thread; status:Status }[] };
 
 function liveGroups(projectId:string, threads:Thread[], initial?:Thread) {
-  const visible = new Map(threads.filter(thread => thread.projectId === projectId &&
-    !thread.isHidden && !thread.isArchived && thread.archivedAt == null &&
-    thread.originKind !== "fork" && !thread.sourceThreadId).map(thread => [thread.id, thread]));
-
-  // A dangling, hidden or cyclic chain must never appear as work on a
-  // different chat. Cache validated paths so deep chains take linear time.
-  const rooted = new Map<string, boolean>();
-  function hasRoot(id:string) {
-    const path = new Set<string>();
-    let current: string | null = id;
-    while (current !== null && visible.has(current) && !rooted.has(current) && !path.has(current)) {
-      path.add(current);
-      current = parentOf(visible.get(current)!);
-    }
-    const valid = current === null || rooted.get(current) === true;
-    for (const visited of path) rooted.set(visited, valid);
-    return valid;
-  }
-
+  const {visible, hasRoot} = projectTree(projectId, threads);
   const groups = new Map<string, Group>();
   for (const thread of visible.values()) {
     const parentId = parentOf(thread);

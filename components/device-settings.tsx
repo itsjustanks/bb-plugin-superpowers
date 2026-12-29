@@ -4,7 +4,7 @@ import { SidebarViewPicker } from "./sidebar-view";
 import { useSidebarView } from "@/hooks/use-sidebar-view";
 import { parseSettings } from "@/lib/settings";
 import {
-  botComposer, browserWide, desktopChatTools, desktopShortcuts, deviceLayout, sidebarView, focusTabs, historyLoading, layouts,
+  botComposer, browserWide, composerActivity, desktopChatTools, desktopShortcuts, deviceLayout, sidebarView, focusTabs, historyLoading, layouts,
   phoneChatTools, phoneSpacing, returnBrief, workSoFar, threadMentionBadges, topicGuide, type DeviceLayout, type DeviceToggle,
 } from "@/lib/device-toggle";
 import { Icon } from "./ui/icon";
@@ -101,9 +101,11 @@ export function DeviceSettings() {
           <DeviceSwitch toggle={desktopChatTools} label="Chat tools in desktop composer" />
         </fieldset>
       </details>
-      <details data-sp-options="reading history browser load older messages work so far above the desktop composer since your last visit thread mention badges on scroll open browser full width">
+      <details data-sp-options="project threads working activity reading history browser load older messages work so far above the desktop composer since your last visit thread mention badges on scroll open browser full width">
         <summary><Icon name="Clock"/>Reading and history<Icon name="ChevronDown"/></summary>
         <fieldset aria-label="Reading and history">
+          <DeviceSwitch toggle={composerActivity} label="Thread activity above the composer" />
+          <small>See project threads and their live status. Open All working to check other projects.</small>
           <DeviceSwitch toggle={workSoFar} label="Work so far above the desktop composer" />
           <small>Expand for the current step and source messages. Phones use Since your last visit and Recent activity.</small>
           <DeviceSwitch toggle={returnBrief} label="Since your last visit" />
@@ -120,7 +122,7 @@ export function DeviceSettings() {
         sidebarView.set(sidebarView.defaultValue());
         deviceLayout.set(deviceLayout.defaultValue());
         for (const t of [focusTabs, botComposer, topicGuide, desktopShortcuts, phoneChatTools, phoneSpacing, desktopChatTools,
-          returnBrief, workSoFar, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
+          returnBrief, composerActivity, workSoFar, threadMentionBadges, historyLoading, browserWide]) t.set(t.defaultValue());
         setReset(true);
       }}>Reset this device</button>
       {reset && <span role="status">Device defaults restored.</span>}

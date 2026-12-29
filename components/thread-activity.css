@@ -1,0 +1,63 @@
+.sp-activity-peek,.sp-thread-activity button {
+  display:flex; align-items:center; gap:.4rem; min-width:0; cursor:pointer; text-align:start;
+  border-radius:.45rem; font-size:.8125rem; line-height:1.35; color:var(--muted-foreground);
+}
+.sp-activity-peek .sp-activity-label {
+  min-width:0; max-width:14rem; overflow:hidden; text-overflow:ellipsis;
+  border-inline-start:1px solid var(--border); padding-inline-start:.5rem; color:var(--foreground);
+}
+.sp-activity-peek { max-width:min(100%,calc(100vw - 4rem)); min-height:1.75rem; padding:.25rem .375rem; white-space:nowrap; }
+.sp-activity-peek span:first-of-type { flex:none; }
+.sp-activity-peek svg,.sp-thread-activity svg { flex:none; width:.9375rem; height:.9375rem; }
+.sp-activity-peek svg:last-child { width:.75rem; }
+.sp-activity-peek b {
+  border-radius:.3125rem; font-variant-numeric:tabular-nums; padding:0 .25rem;
+  background:var(--muted); color:var(--foreground); font-size:.75rem;
+}
+.sp-thread-activity {
+  min-width:0; width:100%; container:sp-thread-work / inline-size; font-size:.8125rem;
+  padding:.25rem; border-top:1px solid var(--border); color:var(--foreground);
+}
+.sp-thread-activity header { display:flex; align-items:center; gap:.25rem; padding-block:.125rem; }
+.sp-thread-activity button { min-height:2rem; padding:.375rem .5rem; }
+.sp-thread-activity header button:last-child { margin-inline-start:auto; justify-content:center; flex:none; width:2rem; }
+.sp-thread-activity header button span { color:var(--muted-foreground); font-size:.75rem; }
+.sp-thread-activity button[aria-pressed=true],.sp-activity-peek[aria-expanded=true] {
+  background:var(--muted); color:var(--foreground); font-weight:550;
+}
+.sp-thread-activity :is(p,input) { padding:.5rem; color:var(--muted-foreground); }
+.sp-thread-activity input { width:100%; font-size:.875rem; color:var(--foreground); }
+.sp-thread-activity .sp-thread-results {
+  max-height:min(14rem,30dvh); overflow:auto; overscroll-behavior:contain; scroll-padding-block:.25rem;
+}
+.sp-thread-results button { width:100%; padding-block:.5rem; gap:.625rem; }
+.sp-thread-results i { width:.4375rem; height:.4375rem; border-radius:50%; background:var(--muted-foreground); opacity:.45; flex:none; }
+.sp-thread-results [data-state=running] i { background:var(--chart-2, #239778); opacity:1; }
+.sp-thread-results [data-state=attention] i { background:#d89221; opacity:1; }
+.sp-thread-results [data-state=waiting] i { background:transparent; box-shadow:0 0 0 1px currentColor; opacity:1; }
+.sp-thread-results button > span:first-of-type { min-width:0; flex:1; }
+.sp-thread-results button > span:last-child { max-width:36%; text-align:end; overflow-wrap:anywhere; }
+.sp-thread-results :is(small,button > span:last-child) { font-size:.75rem; }
+.sp-thread-results strong,.sp-thread-results small {
+  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.sp-thread-results strong { font-weight:500; color:var(--foreground); }
+.sp-thread-results [aria-current] { background:color-mix(in srgb,var(--foreground) 4%,transparent); }
+.sp-activity-peek:focus-visible,.sp-thread-activity :focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+@media (hover:hover) {
+  .sp-activity-peek:hover,.sp-thread-activity button:hover { color:var(--foreground); background:var(--muted); }
+}
+@media (pointer:coarse) {
+  .sp-activity-peek { min-height:2rem; }
+  .sp-thread-activity button,.sp-thread-activity input { min-height:44px; }
+  .sp-thread-activity header button:last-child { min-width:44px; }
+  .sp-thread-activity input { font-size:1rem; }
+}
+@container sp-thread-work (width < 20rem) {
+  .sp-thread-activity button { gap:.3125rem; padding-inline:.3125rem; }
+  .sp-thread-activity header button { font-size:.75rem; }
+  .sp-thread-activity header button span { display:none; }
+}
+@container sp-thread-work (width < 29rem) {
+  .sp-thread-results strong { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }
+}

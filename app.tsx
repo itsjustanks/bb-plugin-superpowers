@@ -18,6 +18,7 @@ import "./child-work.css";
 import "./mcp-apps.css";
 import "./review.css";
 import "./browser.css";
+import { threadActivity } from "./components/thread-activity";
 import { WorkSoFar } from "./components/work-so-far";
 import { BotPreferences } from "./components/bot-preferences";
 import { preferencesRenderer } from "./lib/bot-preferences";
@@ -155,6 +156,8 @@ export default definePluginApp((app) => {
   app.slots.experimental_threadHeaderRow({
     id: "project-context", order: 35, component: ProjectRibbon,
   });
+  // Stay above the composer even when the wide pane shows the context card.
+  app.slots.experimental_threadContextSegment?.(threadActivity);
   app.slots.experimental_threadContextItem?.({
     id: "child-work", title: "Child threads",
     group: sectionGroups.related, order: 11,

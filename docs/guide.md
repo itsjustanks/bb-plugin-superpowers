@@ -2,7 +2,7 @@
 
 - **Project navigation** · [Project channels](#project-channels) · [Folder homes and briefs](#folder-homes) · [Pin placement](#folders-and-pins) · [Work so far](#work-so-far)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
-- **Follow work** · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
+- **Follow work** · [Thread activity](#thread-activity) · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
 - **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
 - **Manage chats** · [Chat context](#chat-context) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
 - **Connect chats** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
@@ -37,6 +37,14 @@ Start in **All** for the whole tree. On mobile, tap **All chats** to switch view
 The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. Returning to the tab within 30 seconds reuses recent results for unchanged background chats. The active chat and pending suggestions can refresh sooner. These checks leave the decision count alone.
 
 If work changed while you were away, open **Since your last visit**. See what finished, the current step if available and which children need a decision. Follow the links to a reply, file or child chat. An older saved summary appears separately under **Earlier recap**. This view checks recent messages on demand and may miss older work. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
+
+## Thread activity
+
+Open the thread count above the composer on a phone or desktop. **Related** shows your project’s threads and their children, even when a child runs in a different project. **All working** shows live work across your visible projects. Pick a row to open that thread. Escape returns to the composer area.
+
+Each working thread counts once, even with several background agents. BB reports waiting, unstarted, idle and attention states separately. Long lists support search by thread or parent title. No prompts, model calls or history scans are involved. Discussing a topic in a chat does not create a separate thread.
+
+The row stays hidden in a one-thread project without background agents or other active threads. Turn it off in **This device → Reading and history → Thread activity above the composer**.
 
 ## Work so far
 
