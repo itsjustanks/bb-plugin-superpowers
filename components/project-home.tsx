@@ -237,7 +237,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
     </div>}
     {((tab==="overview" && !draftParent) || posting) && <div className="sp-pr-scroll" hidden={tab!=="overview" || !!draftParent}>
       <div className="sp-pr-inner">
-        <ProjectStatus projectId={projectId} active={tab==="overview" && !draftParent} onWriting={keepUpdate}/>
+        <ProjectStatus projectId={projectId} threads={active} active={tab==="overview" && !draftParent} onWriting={keepUpdate}/>
         {tab==="overview" && !draftParent && <Overview project={project} threads={active} go={go} side={side}
           directory={directory} createTask={createTask} newChat={newChat} branch={id=>draft(id)} trigger={trigger}/>}
       </div>

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import { UPDATE_LIMIT, stages, type ProjectLog } from "@/lib/project-info";
 import { infoFetch } from "./project-info-request";
+import { ProjectProgress } from "./project-progress";
 import { Icon } from "./ui/icon";
 import "./project-status.css";
 
@@ -11,13 +13,13 @@ const names:Record<Update["stage"],string>={
 };
 const stamp=(at:number)=>new Date(at).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 
-export function ProjectStatus({projectId,active,onWriting}:{
-  projectId:string; active:boolean; onWriting:(open:boolean)=>void;
+export function ProjectStatus({projectId,active,onWriting,threads}:{
+  projectId:string; active:boolean; onWriting:(open:boolean)=>void;threads?:Thread[];
 }) {
-  return <Status key={projectId} {...{projectId,active,onWriting}}/>;
+  return <Status key={projectId} {...{projectId,active,onWriting,threads}}/>;
 }
 
-function Status({projectId,active,onWriting}:Parameters<typeof ProjectStatus>[0]){
+function Status({projectId,active,onWriting,threads}:Parameters<typeof ProjectStatus>[0]){
   const [page,setPage]=useState<ProjectLog|null>();
   const [nonce,refresh]=useState(0);
   const [editing,edit]=useState(false);
@@ -31,6 +33,7 @@ function Status({projectId,active,onWriting}:Parameters<typeof ProjectStatus>[0]
   const live=useRef(false);
   const visible=useRef(active);
   const trigger=useRef<HTMLButtonElement>(null);
+  const note=useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(()=>{visible.current=active;},[active]);
   useLayoutEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
   useEffect(()=>{
@@ -93,9 +96,15 @@ function Status({projectId,active,onWriting}:Parameters<typeof ProjectStatus>[0]
         </select>
       </label>
       <label>Update <small>Optional · {message.length}/{UPDATE_LIMIT}</small>
-        <textarea value={message} maxLength={UPDATE_LIMIT} disabled={saving} rows={3} aria-label="Status update"
+        <textarea ref={note} value={message} maxLength={UPDATE_LIMIT} disabled={saving} rows={3} aria-label="Status update"
           placeholder="What changed, what’s next, or what’s blocking progress?" onChange={e=>write(e.target.value)}/>
       </label>
+      {active && threads && !message && !saving && !error && <ProjectProgress projectId={projectId}
+        threads={threads} onPick={row=>{
+          if (!visible.current || pending.current || !note.current || note.current.value) return;
+          write(row.text);
+          note.current.focus();
+        }}/>}
       <small>For your project overview only. The latest eight updates are kept.</small>
       <div className="sp-pr-actions">
         <button type="button" disabled={saving} onClick={cancel}>Cancel</button>

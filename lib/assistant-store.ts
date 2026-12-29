@@ -19,7 +19,7 @@ const mediaTitles = [
   /\b(?:image|screenshot) annotations?\b|\.(?:mp4|mov|webm|m4v)\b/i,
 ];
 const mediaHint = "For media edits or timecoded feedback, use the media-studio skill. Keep originals intact.";
-const planGuidance = 'For multi-step work, keep your native plan current. If no plan tool is available, share milestones with bb superpowers plan "done Inspect" "doing Build" "todo Test". Replace the examples with your own steps. Use blocked for blockers. Omit secrets.';
+const planGuidance = 'For multi-step work, update your native plan or use bb superpowers plan "done Inspect" "doing Build" "todo Test" with your own steps (blocked for blockers). Lead the final reply with verified progress, blockers and any next decision. Omit secrets.';
 const storageKey = (id: string) => prefix + id;
 const changed = "Bot settings changed. Reopen the chat settings.";
 const unavailable = "The selected chats are unavailable. Check the bot settings.";

@@ -199,6 +199,7 @@ describe("Assistant rules",()=>{
       const config=await h.config(other,provider);
       expect(config.instructions).toContain("bb superpowers plan");
       expect(config.instructions).toContain("native plan");
+      expect(config.instructions).toContain("verified progress, blockers and any next decision");
       expect(config.instructions!.length).toBeLessThan(280);
       expect(config.tools).toEqual([]);
       expect(config.skills).toEqual(["media-studio"]);

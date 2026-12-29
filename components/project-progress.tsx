@@ -1,24 +1,29 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
-import { attentionTime } from "@/lib/chat-activity";
+import { attentionTime, maySuggest } from "@/lib/chat-activity";
 import { PROJECT_PROGRESS, progressChats, progressReply, type ProgressRow } from "@/lib/project-progress";
 import { beforeOpen } from "@/lib/visits";
 import { projectOrchestratorLabel } from "./project-lead";
 import { Icon } from "./ui/icon";
 import "./project-progress.css";
 
-type Props={projectId:string;threads:Thread[];leadId?:string;close?:()=>void};
+type Props={projectId:string;threads:Thread[];leadId?:string;close?:()=>void;onPick?:(row:ProgressRow)=>void};
 
-export function ProjectProgress({projectId,threads,leadId,close}:Props) {
-  const recent=useMemo(()=>progressChats(projectId,threads,leadId),[projectId,threads,leadId]);
+export function ProjectProgress({projectId,threads,leadId,close,onPick}:Props) {
+  // An active chat can still have an older reply. Do not offer that reply
+  // as a status draft while a new turn or an approval is outstanding.
+  const picking=!!onPick;
+  const recent=useMemo(()=>progressChats(projectId,picking?threads.filter(t=>
+    maySuggest(t) && t.runtimeStatus==="idle" && t.queuedWork==="none"
+  ):threads,leadId),[projectId,threads,leadId,picking]);
   if (!recent.length) return null;
   // A new scope gets a closed reader immediately, even if an old fetch
   // resolves late or the user switches back to the previous project.
   const scope=JSON.stringify([projectId,leadId,recent.map(t=>[t.id,attentionTime(t),t.status,t.queuedWork,t.hasPendingInteraction])]);
-  return <Reader key={scope} projectId={projectId} threads={recent} leadId={leadId} close={close}/>;
+  return <Reader key={scope} projectId={projectId} threads={recent} leadId={leadId} close={close} onPick={onPick}/>;
 }
 
-function Reader({projectId,threads,leadId,close}:Props) {
+function Reader({projectId,threads,leadId,close,onPick}:Props) {
   const nav=useBbNavigate();
   const id=useId();
   const [state,set]=useState<"closed"|"loading"|"error"|ProgressRow[]>("closed");
@@ -47,12 +52,12 @@ function Reader({projectId,threads,leadId,close}:Props) {
     } catch { if (!signal.aborted) set("error"); }
   }
 
-  return <section className="sp-pr-progress">
+  return <section className="sp-pr-progress" data-picking={!!onPick || undefined}>
     <h3><button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>
-      Work so far
-      <small>{open && Array.isArray(state)
+      {onPick?"Use a recent update":"Work so far"}
+      {!onPick && <small>{open && Array.isArray(state)
         ? (state.length===1?"1 update":state.length+" updates")
-        : (threads.length===1?"1 recent chat":threads.length+" recent chats")}</small>
+        : (threads.length===1?"1 recent chat":threads.length+" recent chats")}</small>}
       <Icon name={open?"ChevronUp":"ChevronDown"}/>
     </button></h3>
     <div id={id} hidden={!open} aria-live="polite">
@@ -62,11 +67,14 @@ function Reader({projectId,threads,leadId,close}:Props) {
         <ul>{state.map(row=>{
           const chat=threads.find(t=>t.id===row.id)!;
           return <li key={row.id}>
-            <button type="button" onClick={()=>{close?.();beforeOpen(chat);nav.toThread(chat.id);}}>
+            <button type="button" onClick={()=>{
+              if (onPick) return onPick(row);
+              close?.();beforeOpen(chat);nav.toThread(chat.id);
+            }}>
               <span>{row.text}</span>
               <small><bdi>{chat.id===leadId ? projectOrchestratorLabel(chat.displayTitle) : chat.displayTitle}</bdi>
                 <span>· {row.source==="recap"?"Saved recap":"Last reply"}</span>
-                <Icon name="ArrowUpRight"/>
+                <Icon name={onPick?"Plus":"ArrowUpRight"}/>
               </small>
             </button>
           </li>;

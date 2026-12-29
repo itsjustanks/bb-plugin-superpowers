@@ -23,6 +23,10 @@
   background:var(--background); padding:.5rem .625rem; border:1px solid var(--border);
 }
 .sp-health .sp-pr-actions { flex-wrap:wrap; justify-content:flex-end; }
+.sp-health .sp-pr-progress[data-picking] { border:0; padding:0; }
+.sp-health .sp-pr-progress[data-picking] h3 { font-size:.8125rem; font-weight:525; }
+.sp-health .sp-pr-progress[data-picking] h3 button { justify-content:space-between; padding-inline:0; }
+.sp-health .sp-pr-progress[data-picking] h3 svg { width:1rem; height:1rem; flex:none; }
 .sp-health ol { list-style:none; margin:0; padding:0; }
 .sp-health li { padding-bottom:.75rem; border-top:1px solid var(--pr-line); }
 .sp-health [role=alert] { color:var(--destructive); padding-bottom:.625rem; }

@@ -85,6 +85,34 @@
   .sp-pr-head .sp-pr-name h2 { font-size:.9375rem; }
   .sp-pr-tabbar .sp-pr-jump { padding-inline:.375rem; font-size:.8125rem; }
 }
+/* Keep touch controls at their normal hit size. Only the plugin's display
+   type and whitespace get denser, still following the user's BB scale. */
+@media (pointer:coarse) and (max-width:1100px) {
+  .superpowers {
+    --sp-title:.8125rem;
+    --sp-row-padding:clamp(4px,.3125rem,7px);
+    --sp-detail-gap:.125rem;
+  }
+  @container sp-project (max-width:32rem) {
+    .sp-project[data-section] .sp-pr-head .sp-pr-name h2 { font-size:1rem; }
+    .sp-project .sp-pr-inner { padding-block-start:.625rem; gap:.625rem; }
+    .sp-project .sp-pr-today { gap:.5rem; }
+    .sp-project .sp-pr-today h3,.sp-project .sp-pr-block h3 { font-size:.875rem; }
+    .sp-project .sp-pr-orchestrator .sp-pr-resume {
+      padding-block:.5rem; font-size:.8125rem; line-height:1.35;
+    }
+    .sp-project .sp-pr-activity li button { font-size:.8125rem; }
+    .sp-project .sp-pr-compose-actions { gap:.375rem; }
+    .sp-project .sp-pr-tabbar .sp-pr-jump { font-size:.8125rem; }
+    .sp-project .sp-pr-today .sp-pr-progress h3 button { padding-block:.25rem; }
+    .sp-project .sp-pr-overview .sp-pr-block { padding:.75rem; }
+  }
+  @container sp-project (max-width:22rem) {
+    .sp-project[data-section] .sp-pr-head .sp-pr-name h2 { font-size:.9375rem; }
+    .sp-project .sp-pr-compose-actions .sp-check-long { display:none; }
+    .sp-project .sp-pr-orchestrator .sp-pr-resume { padding-inline:.5rem; }
+  }
+}
 @container sp-context (max-width:20rem) {
   .sp-pr-ribbon .sp-pr-role { display:none; }
   .sp-pr-ribbon .sp-pr-mobile :is(.sp-pr-current,.sp-project-strip) { display:none; }

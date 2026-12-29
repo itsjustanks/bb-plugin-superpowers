@@ -3,7 +3,7 @@ import { ownsDraft,type DraftOwner } from "./composer-action";
 import { threadIdPattern } from "./provider-sessions";
 
 export const CHECK_IN_LIMIT=5;
-export const checkInPrompt="Review the latest relevant updates in these chats. Summarize progress, blockers and the next decision. Leave running work with its current owner.";
+export const checkInPrompt="Review the latest relevant updates in these chats. Start with a short project status draft covering verified progress, blockers and the next decision. Separate ongoing work from completed work. Leave running work with its current owner.";
 
 // Use one synchronous append, including the native mentions, after checking
 // the current panel and every selected row. No provider calls or chat bodies.

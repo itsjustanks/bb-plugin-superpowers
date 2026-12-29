@@ -107,3 +107,58 @@ it("keeps a status draft through a conflict and requires a fresh save",async()=>
   expect(screen.getByText("Check date")).toBeTruthy();
   expect(JSON.parse(mock.mock.calls[3]![1].body)).toEqual({projectId:alpha.id,revision:1,action:"update",stage:"at_risk",message:"Check date"});
 });
+
+it("uses a recent recap as an editable project status only on request",async()=>{
+  const log={projectId:alpha.id,revision:4,entries:[]};
+  const text="The checkout is ready for a phone test.";
+  const item={id:nested.id,at:nested.updatedAt};
+  const fetch=vi.fn().mockResolvedValueOnce(Response.json(log))
+    .mockResolvedValueOnce(Response.json({projectId:alpha.id,rows:[{...item,source:"recap",text}]}))
+    .mockResolvedValueOnce(Response.json({...log,revision:5,entries:[
+      {id:"a".repeat(32),stage:"at_risk",message:"Phone test delayed",at:1000},
+    ]}));
+  vi.stubGlobal("fetch",fetch);
+  const view=renderSlot({component:ProjectStatus},{
+    projectId:alpha.id,active:true,onWriting:vi.fn(),
+    threads:[nested,hidden,{...chat,status:"active"},thread("thr_queued",{queuedWork:"waiting"}),
+      thread("thr_pending",{hasPendingInteraction:true}),thread("thr_foreign",{projectId:beta.id}),
+      thread("thr_failed",{indicator:"unread-error"}),
+      thread("thr_background",{activity:{...chat.activity,backgroundCommands:1}})],
+  },{});
+  fireEvent.click(await screen.findByText("Set status"));
+  fireEvent.change(screen.getByRole("combobox"),{target:{value:"at_risk"}});
+  expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("Use a recent update"));
+  fireEvent.click(await screen.findByRole("button",{name:/checkout is ready.*Design.*Saved recap/i}));
+  expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual({projectId:alpha.id,chats:[item]});
+  const note=screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect(note.value).toBe(text);
+  expect(document.activeElement).toBe(note);
+  expect(screen.queryByText("Use a recent update")).toBeNull();
+  expect(view.inspection.navigateCalls).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.change(note,{target:{value:"Phone test delayed"}});
+  fireEvent.click(screen.getByText("Save update"));
+  await screen.findByText("Phone test delayed");
+  expect(JSON.parse(fetch.mock.calls[2]![1].body)).toEqual({projectId:alpha.id,revision:4,action:"update",
+    stage:"at_risk",message:"Phone test delayed"});
+});
+
+it("drops a late reply if the owner has started typing a status",async()=>{
+  let finish!:(value:Response)=>void;
+  const fetch=vi.fn().mockResolvedValueOnce(Response.json({projectId:alpha.id,revision:0,entries:[]}))
+    .mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  vi.stubGlobal("fetch",fetch);
+  renderSlot({component:ProjectStatus},{projectId:alpha.id,threads,active:true,onWriting:vi.fn()},{});
+  fireEvent.click(await screen.findByText("Set status"));
+  fireEvent.click(screen.getByText("Use a recent update"));
+  const note=screen.getByRole("textbox") as HTMLTextAreaElement;
+  fireEvent.change(note,{target:{value:"My update"}});
+  await act(async()=>finish(Response.json({projectId:alpha.id,rows:[
+    {id:chat.id,at:chat.updatedAt,source:"reply",text:"Stale reply"},
+  ]})));
+  expect(note.value).toBe("My update");
+  expect(screen.queryByText("Stale reply")).toBeNull();
+  fireEvent.click(screen.getByText("Cancel"));
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
