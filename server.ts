@@ -13,6 +13,7 @@ import { threadIdPattern as validPin } from "./lib/provider-sessions";
 import { createSwitchStore } from "./lib/provider-store";
 import { replyStatus } from "./lib/reply-status";
 import { projectFilingStore } from "./lib/project-filing";
+import { projectOrchestrators } from "./lib/project-orchestrators";
 import { createProjectLeadStore } from "./lib/project-lead-store";
 import { createPinPlaceStore } from "./lib/pin-place-store";
 import { registerProjectSources } from "./lib/project-sources-server";
@@ -65,11 +66,9 @@ export default function plugin(bb: BbPluginApi) {
   registerProjectHome(bb);
   registerProjectInfo(bb);
   registerProjectGuides(bb);
-  registerProjectRename(bb);
   registerProjectKnowledge(bb);
   registerProjectProgress(bb);
   const memory = registerProjectMemory(bb);
-  registerProjectSources(bb, id => !!memory.instructions(id));
   registerProjectWork(bb);
   const settings = bb.settings.define(SETTINGS);
 
@@ -214,6 +213,12 @@ export default function plugin(bb: BbPluginApi) {
   let suggestPlans: boolean | undefined;
   let offerMediaStudio: boolean | undefined;
   const currentPins = async () => inboxIds((await settings.get()).assistantThreadId);
+  const roles = projectOrchestrators(bb, async () => {
+    const config = await settings.get();
+    return {enabled:config.projectOrchestrators===true,bots:inboxIds(config.assistantThreadId)};
+  });
+  registerProjectRename(bb, id=>void roles.refresh(id));
+  registerProjectSources(bb, id => !!memory.instructions(id), (id, threadId)=>!!roles.guidance(id,threadId));
   const assistants = createAssistantStore(
     bb, currentPins, () => suggestViews === true,
     () => suggestPlans === true,
@@ -234,6 +239,8 @@ export default function plugin(bb: BbPluginApi) {
     suggestViews = next.preferMcpViews === true;
     suggestPlans = next.suggestTaskPlans === true;
     offerMediaStudio = next.mediaStudioSkill === true;
+    if (next.projectOrchestrators !== prev.projectOrchestrators || next.assistantThreadId !== prev.assistantThreadId)
+      void roles.reset();
     if (next.assistantThreadId !== prev.assistantThreadId) {
       const ids = inboxIds(next.assistantThreadId);
       assistants.syncInboxPins(ids);
@@ -303,7 +310,10 @@ export default function plugin(bb: BbPluginApi) {
   const switches = createSwitchStore(bb, async () => (await settings.get()).groupProviderSwitches !== false, async () => {
     const values = await settings.get();
     return values.replaceProviderSwitches === true && values.foldChildren !== false;
-  }, leads.inherit);
+  }, async (...args) => {
+    try { await leads.inherit(...args); }
+    finally { void roles.refresh(); }
+  });
   const filing = projectFilingStore(bb, async () => (await switches.get()).links);
   const pinPlaces = createPinPlaceStore(bb);
   bb.rpc.register(rpcContract, {
@@ -315,7 +325,11 @@ export default function plugin(bb: BbPluginApi) {
       return {...state,replacements,...(filings && {filings})};
     },
     project_place_set: (input, ctx) => filing.set(ctx.experimental_user.id, input),
-    project_lead_set: (input, ctx) => leads.set(ctx.experimental_user.id, input),
+    project_lead_set: async (input, ctx) => {
+      const result=await leads.set(ctx.experimental_user.id,input);
+      if(result.ok)void roles.refresh(input.projectId);
+      return result;
+    },
     pin_places_get: (_, ctx) => pinPlaces.get(ctx.experimental_user.id),
     pin_places_set: (input, ctx) => pinPlaces.set(ctx.experimental_user.id, input),
     ...assistants.handlers,
@@ -377,5 +391,5 @@ export default function plugin(bb: BbPluginApi) {
     offerMediaStudio ??= values.mediaStudioSkill === true;
   }).catch(() => { suggestViews ??= false; suggestPlans ??= false; offerMediaStudio ??= false; });
   return Promise.all([assistants.ready, callbacks.ready, preferences, briefs.ready, memory.ready,
-    registerThreadContext(bb, chat => [memory.instructions(chat.projectId), briefs.instructions(chat)].filter(Boolean).join("\n") || null)]).then(() => undefined);
+    registerThreadContext(bb, chat => [roles.guidance(chat.projectId,chat.threadId), memory.instructions(chat.projectId), briefs.instructions(chat)].filter(Boolean).join("\n") || null)]).then(() => undefined);
 }

@@ -480,7 +480,8 @@ function Overview({project,threads,go,side,directory,createTask,newChat,branch,t
         <div className="sp-pr-orchestrator">
           <h3><button type="button" className="sp-pr-resume" title={projectOrchestratorLabel(main.displayTitle)}
             aria-label={(here?"Return to ":"Open ")+projectOrchestratorLabel(main.displayTitle)} onClick={()=>open(main)}>
-            <span>Project orchestrator <span>({main.displayTitle})</span></span>
+            {main.displayTitle.endsWith(" (Orchestrator)") ? <span>{main.displayTitle}</span> :
+              <span>Project orchestrator <span>({main.displayTitle})</span></span>}
             <small>{providerLabel(main.providerId)}</small><Icon name={here?"ChevronLeft":"ArrowUpRight"}/>
           </button></h3>
           <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>

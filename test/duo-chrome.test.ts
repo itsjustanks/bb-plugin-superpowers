@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { scrollEdges } from "../lib/scroll-edges";
-import { compactUsage, watchSidebar } from "../lib/duo-chrome";
+import { compactUsage, watchSidebar, watchProjectInset } from "../lib/duo-chrome";
 
 afterEach(()=>{
   document.body.replaceChildren();
@@ -147,4 +147,35 @@ it.each(["tabs","page"])("shows %s edge hints only where content remains",kind=>
   extent=240;
   move(45);
   expect(edges()).toEqual([false,false]);
+});
+
+it("keeps an expanded touch sidebar usable without reserving phone drawer space",async()=>{
+  document.body.innerHTML='<div data-app-shell><div data-side="left" data-state="expanded" data-variant="sidebar">'+
+    '<div data-sidebar="gap"></div><div data-sidebar="panel"></div></div><span></span></div>';
+  const media=Object.assign(new EventTarget(),{matches:true});
+  vi.stubGlobal("matchMedia",()=>media);
+  let resize!:()=>void;
+  vi.stubGlobal("ResizeObserver",class{constructor(fn:()=>void){resize=fn;}observe(){}disconnect(){}});
+  const gap=document.querySelector<HTMLElement>('[data-sidebar="gap"]')!;
+  const panel=document.querySelector<HTMLElement>('[data-sidebar="panel"]')!;
+  Object.defineProperty(panel,"clientWidth",{value:280});
+  let width=280;
+  vi.spyOn(gap,"getBoundingClientRect").mockImplementation(()=>new DOMRect(0,0,width,640));
+  const place=vi.fn();
+  const stop=watchProjectInset(document.querySelector("span")!,place);
+  expect(place).toHaveBeenLastCalledWith(280);
+  width=312;resize();
+  expect(place).toHaveBeenLastCalledWith(312);
+  media.matches=false;
+  media.dispatchEvent(new Event("change"));
+  expect(place).toHaveBeenLastCalledWith(0);
+  media.matches=true;
+  gap.parentElement!.dataset.state="collapsed";
+  await Promise.resolve();
+  expect(place).toHaveBeenLastCalledWith(0);
+  stop!();
+  place.mockClear();
+  window.dispatchEvent(new Event("resize"));
+  expect(place).not.toHaveBeenCalled();
+  expect(panel.getAttribute("style")).toBeNull();
 });

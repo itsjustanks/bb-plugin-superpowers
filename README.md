@@ -83,11 +83,13 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 ## Open a project
 
-Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. Expand it to see the other chats and subthreads. Switch back to Threads to see the original titles. You can change views on one device without changing anyone else’s layout.
+Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. Expand it to see the other chats and subthreads. Switch back to Threads to see individual chat titles. You can change views on one device without changing anyone else’s layout.
 
-Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Tap **Overview** or choose a section in **Project shortcuts** to use the full screen. **Chat** returns you to the same conversation and composer. On desktop the diagonal arrow expands the panel into a full project page.
+Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Tap **Overview** or choose a section in **Project shortcuts** to fill the available space. On touch tablets, an open sidebar stays visible. **Chat** returns you to the same conversation and composer. On desktop the diagonal arrow expands the panel into a full project page.
 
 [![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
+
+**Give a project a lead.** Turn on **Name and guide project orchestrators** to name the chosen parent `<Project name> (Orchestrator)` and offer it a short project brief. **Replace** carries that role across providers. The brief asks agents to verify work and return specific gaps to the same worker. [How orchestrators work](docs/guide.md#project-channels)
 
 **Catch up.** Set the project status at the top of **Overview**. Add a short update about what shipped or what needs a decision. Expand **Work so far** for recent replies with links to the original chats. Use **Change** or the chevron next to **Project orchestrator** to choose another parent. Each chat keeps its own title. A confirmed provider **Replace** carries the role forward.
 

@@ -96,6 +96,9 @@ function SourceDetails({ projectId, threadId, navigationDisabled }: Props) {
         <Source name="Checkout instructions" state="Unverified">
           Open .bb/AGENTS.md in Project resources to see BB’s workspace instructions. A provider may also read the root AGENTS.md.
         </Source>
+        {data?.orchestrator && <Source name="Orchestrator guidance" state="Offered to this chat">
+          New sessions get a short guide to project skills, related threads, tasks and agent loops. Verify results and send gaps back to the same worker. Running sessions can retain earlier instructions.
+        </Source>}
         <Source name="Working agreements" state={data?.offersAgreements==null ? "Unknown" :
           data.offersAgreements ? "Offered to agents" : "Not offered"}>
           In Memory, choose which agreements to share with new sessions in this project, including pinned bots.

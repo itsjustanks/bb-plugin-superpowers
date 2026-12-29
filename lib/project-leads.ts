@@ -5,10 +5,21 @@ export const PROJECT_LEADS_CHANNEL = "project-leads";
 export const EMPTY_LEADS: ProjectLeads = { revision:0, picks:[] };
 export type ProjectLeads = { revision:number; picks:{projectId:string; threadId:string}[] };
 export type LeadEdit = { revision:number; projectId:string; threadId:string|null };
-export type Lead = { thread:Thread; automatic:Thread; candidates:Thread[]; saved:string|null; unavailable:boolean };
+type Candidate = Pick<Thread,"id"|"projectId"|"parentThreadId"|"lifecycleOwnerThreadId"|"isHidden"|"isArchived"|
+  "archivedAt"|"createdAt"|"isPinned"|"providerId"|"originKind"|"originPluginId"|"sourceThreadId"> &
+  {environment:{id:string|null}|null};
+export type Lead<T extends Candidate=Thread> = { thread:T; automatic:T; candidates:T[]; saved:string|null; unavailable:boolean };
 export type LeadSwitch = Switch & {originAt?:number};
 
-export function canLead(t:Thread) {
+export function orchestratorTitle(name:string) {
+  const suffix=" (Orchestrator)";
+  const label=name.trim().replace(/\s*\(Orchestrator\)$/i,"").slice(0,200-suffix.length)
+    .replace(/[\uD800-\uDBFF]$/,"").trimEnd();
+  if(!label || /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(label))return;
+  return label+suffix;
+}
+
+export function canLead(t:Candidate) {
   return !t.parentThreadId && !t.lifecycleOwnerThreadId && !t.isHidden && !t.isArchived && t.archivedAt == null;
 }
 
@@ -16,7 +27,7 @@ export function canLead(t:Thread) {
 // continuation, a grouping preference or a mention alone never moves a lead.
 // The store accepts a replacement only after BB verifies the actual pair.
 // Keep following a saved id even if the old session has since been archived.
-function successors(threads:readonly Thread[], links:readonly LeadSwitch[]) {
+function successors(threads:readonly Candidate[], links:readonly LeadSwitch[]) {
   const next=new Map<string,string>();
   const origins=new Map<string,number>();
   const byId=new Map(threads.map(t=>[t.id,t]));
@@ -50,12 +61,12 @@ function successors(threads:readonly Thread[], links:readonly LeadSwitch[]) {
 
 // Always use the whole native inventory. Sorting a view, browsing a folder,
 // opening a worker, or a new message arriving must never pick a different lead.
-export function projectLeads(
-  threads:readonly Thread[], links:readonly LeadSwitch[], saved:ProjectLeads, bots:readonly string[],
+export function projectLeads<T extends Candidate>(
+  threads:readonly T[], links:readonly LeadSwitch[], saved:ProjectLeads, bots:readonly string[],
 ) {
   const {resolve,origins}=successors(threads,links);
   const starts=new Map<string,number>();
-  const groups=new Map<string,Thread[]>();
+  const groups=new Map<string,T[]>();
   for (const thread of threads) {
     if (!canLead(thread)) continue;
     const id=resolve(thread.projectId,thread.id)??thread.id;
@@ -67,8 +78,8 @@ export function projectLeads(
   }
   const picks=new Map(saved.picks.map(p=>[p.projectId,p.threadId]));
   const botIds=new Set(bots);
-  const rank=(t:Thread)=>Number(botIds.has(t.id))*4 + Number(!!t.originPluginId || !!t.originKind || !!t.sourceThreadId)*2 + Number(!t.isPinned);
-  const leads=new Map<string,Lead>();
+  const rank=(t:T)=>Number(botIds.has(t.id))*4 + Number(!!t.originPluginId || !!t.originKind || !!t.sourceThreadId)*2 + Number(!t.isPinned);
+  const leads=new Map<string,Lead<T>>();
   for (const [projectId,candidates] of groups) {
     // Prefer established pinned parents. A replacement inherits the first
     // session's age, so a newer provider doesn't send the project elsewhere.

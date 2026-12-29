@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.33.0
+
+- Keep the left sidebar open while browsing Overview on a touch tablet. The project fits beside it and follows its width. Phones keep the full-screen view.
+- Expand subthreads and preview the last reply from **Threads**. Find work with the same avatars, status labels and chevrons as the sidebar.
+- Enable **Name and guide project orchestrators** in Superpowers settings to name the chosen parent `<Project name> (Orchestrator)`. Confirmed **Replace** switches carry the role across providers. Check **Context sources** to see which thread receives guidance.
+- Orchestrators and **Plan and delegate** prefer bounded agent loops. Verify the outcome, return concrete gaps to the same worker and check again. The plugin starts no work in the background and leaves the model and service tier alone.
+
 ## 0.32.0
 
 - Open **Overview**, **Threads** and other project views full screen on phones and small touch tablets. Tap **Chat** to return to the same conversation and composer. Desktop keeps its side panel.

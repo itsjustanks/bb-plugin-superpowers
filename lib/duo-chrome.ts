@@ -99,3 +99,41 @@ export function watchSidebar(marker:HTMLElement,show:(panel:HTMLElement|null)=>v
     cancelAnimationFrame(frame);release?.();
   };
 }
+
+// A persistent sidebar is part of BB's workspace. The phone drawer floats
+// over it and must never reserve a strip of space when folded.
+export function watchProjectInset(marker:HTMLElement, place:(width:number)=>void) {
+  const shell=marker.closest("[data-app-shell]");
+  if(!shell || typeof ResizeObserver==="undefined")return;
+  const query=window.matchMedia("(pointer: coarse) and (min-width: 768px)");
+  const selector=':scope > [data-variant="sidebar"][data-side="left"]';
+  const resize=new ResizeObserver(measure);
+  const changes=new MutationObserver(bind);
+  function measure(){
+    const left=shell?.querySelector<HTMLElement>(selector);
+    const gap=left?.querySelector<HTMLElement>(':scope > [data-sidebar="gap"]');
+    const panel=left?.querySelector<HTMLElement>(':scope > [data-sidebar="panel"]');
+    if(!query.matches || !gap || !panel || left?.dataset.state!=="expanded" || panel.closest(hidden))
+      return place(0);
+    const {width,right}=gap.getBoundingClientRect();
+    // Respect BB's actual gap, including a rail and the user's own resize.
+    place(width>0 && right>0 && right<window.innerWidth && panel.clientWidth>0 ? right : 0);
+  }
+  function bind(){
+    resize.disconnect();
+    changes.disconnect();
+    if(!shell)return;
+    changes.observe(shell,{childList:true});
+    const left=shell.querySelector(selector);
+    if(left){
+      changes.observe(left,{childList:true,attributeFilter:["data-state","data-collapsible","hidden","inert"]});
+      for(const node of left.querySelectorAll(':scope > [data-sidebar="gap"],:scope > [data-sidebar="panel"]'))
+        resize.observe(node);
+    }
+    measure();
+  }
+  bind();
+  window.addEventListener("resize",measure);
+  query.addEventListener("change",measure);
+  return ()=>{resize.disconnect();changes.disconnect();window.removeEventListener("resize",measure);query.removeEventListener("change",measure);};
+}

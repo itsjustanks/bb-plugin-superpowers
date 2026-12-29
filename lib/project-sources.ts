@@ -20,6 +20,7 @@ export const sourceSummary = scope.extend({
   customInstructions: pluginStatus,
   memory: pluginStatus,
   // Snapshot of the active instruction cache, never a memory or prompt body.
+  orchestrator: z.boolean().optional(),
   offersAgreements: z.boolean().optional(),
 });
 export const chatMcp = scope.extend({

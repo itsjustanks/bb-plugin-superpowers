@@ -48,6 +48,12 @@ export const SETTINGS = {
     description: "Offer editing, annotation and rendering guidance in top-level chats and bots. Agents can read it when needed. Changes apply on the next provider session.",
     default: true,
   },
+  projectOrchestrators: {
+    type: "boolean",
+    label: "Name and guide project orchestrators",
+    description: "Use Project name (Orchestrator) for the owner’s lead chat in each standard project. Offer short project and delegation guidance on new sessions. Changing the lead restores its former title when safe. Personal and bots stay separate.",
+    default: false,
+  },
   groupProviderSwitches: {
     type: "boolean",
     label: "Keep provider switches together",

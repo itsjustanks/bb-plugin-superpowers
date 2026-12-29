@@ -10,7 +10,7 @@ const groups = {
 };
 type Group = keyof typeof groups;
 const buckets = {
-  projects:"projects", pinsOutsideProjects:"projects", stickyHeadings:"projects", alphabeticalPins:"projects",
+  projectOrchestrators:"projects", projects:"projects", pinsOutsideProjects:"projects", stickyHeadings:"projects", alphabeticalPins:"projects",
   sectionFolders:"projects", archiveFolder:"projects", folderLayout:"projects", phoneFolderLayout:"projects", folderNames:"projects",
   assistantThreadId:"bots", agentMailApiKey:"bots",
   preferMcpViews:"tools", suggestTaskPlans:"tools", mediaStudioSkill:"tools",

@@ -4,6 +4,7 @@ import { Icon } from "./ui/icon";
 import "./project-lead.css";
 
 export function projectOrchestratorLabel(title:string) {
+  if(title.endsWith(" (Orchestrator)"))return title;
   return `Project orchestrator (${title})`;
 }
 

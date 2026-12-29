@@ -10,11 +10,11 @@ Open **Needs you** for decisions. Drafts and suggested replies sit below under *
 
 ## Keep work organised
 
-Switch between **Threads** and **Projects** in **View options**. Tap a project for its orchestrator or expand it for other threads. Change the orchestrator in **Overview**.
+Switch between **Threads** and **Projects** in **View options**. Tap a project for its orchestrator or expand it for other threads. Change it in **Overview**. Enable **Name and guide project orchestrators** for managed titles and agent loops.
 
-Open **Projects** in BB or **Project tools** in a parent chat. On mobile, **Overview** and **Project shortcuts** open full screen. Tap **Chat** to return to your draft.
+Open **Projects** in BB or **Project tools** in a parent chat. Overview fills a phone screen and keeps an open tablet sidebar. Tap **Chat** to return to your draft.
 
-- Review blockers and suggested status updates in **Overview**. See past work and storage in **Threads**.
+- Review blockers and suggested status updates in **Overview**. Expand **Threads** and preview replies.
 - Use **Move in sidebar** to group an existing conversation under another project. To use a different checkout, choose **Continue in a project…** and review the handoff.
 - In **Context**, see BB’s workspace instructions and edit the root guide. Check **Context sources** to see what is shared. Open **Skills** or **Files** for that workspace.
 - Open **Knowledge** to browse private files. Choose an excerpt to add to a chat draft.

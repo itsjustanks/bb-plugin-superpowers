@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { watchProjectInset } from "@/lib/duo-chrome";
 import { createPortal } from "react-dom";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { useDrawerKeyboardInset, usePersistentOverlayFocus } from "./ui/responsive-overlay";
@@ -14,22 +15,38 @@ export function ProjectScreen({projectId,threadId,name,tab,select,close,opener}:
   const panelRef=useRef<HTMLDivElement>(null);
   const [draft,retain]=useState<{threadId:string;projectId:string}|null>(null);
   const open=!!tab;
+  const anchor=useRef<HTMLSpanElement>(null);
+  const [inset,place]=useState(0);
+  useLayoutEffect(()=>{
+    if(open && anchor.current)return watchProjectInset(anchor.current,place);
+    place(0);
+  },[open]);
   useDrawerKeyboardInset(panelRef,open);
   usePersistentOverlayFocus({
-    open,panelRef,requestClose:close,
+    open:open && !inset,panelRef,requestClose:close,
     onAfterCloseAutoFocus(){
       if(opener?.isConnected)opener.focus({preventScroll:true});
     },
   });
+  const docked=open && inset>0;
+  useLayoutEffect(()=>{
+    if(docked)panelRef.current?.focus({preventScroll:true});
+  },[docked]);
   // Only an unfinished edit needs to remain mounted while the user chats.
   if(!open && !draft)return null;
-  return createPortal(
+  // Docked views leave BB navigation interactive. Only the full viewport
+  // version is modal. Neither mode changes the sidebar preference.
+  return <><span hidden ref={anchor}/>{createPortal(
     <div {...scope} ref={panelRef} className="sp-project-screen" tabIndex={-1}
-      role="dialog" aria-modal={open || undefined} aria-label={name+" project"} hidden={!open} inert={!open}>
+      style={{left:inset}} role={inset?"region":"dialog"} aria-modal={open && !inset || undefined}
+      onKeyDown={e=>{
+        if(!inset || e.key!=="Escape" || e.defaultPrevented || e.target instanceof HTMLSelectElement)return;
+        e.stopPropagation();e.preventDefault();close();opener?.focus({preventScroll:true});
+      }} aria-label={name+" project"} hidden={!open} inert={!open}>
       <ProjectPage projectId={projectId} tab={tab??"overview"}
         side={{threadId,select,close,retain,paused:!open,fullscreen:true}}/>
       <button className="sp-project-exit" type="button" onClick={close}>Return to chat</button>
     </div>,
     document.body,
-  );
+  )}</>;
 }

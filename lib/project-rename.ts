@@ -16,7 +16,7 @@ export type ProjectRenameRequest = z.infer<typeof rename>;
 const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
 const empty=(status:number)=>new Response(null,{status,headers});
 
-export function registerProjectRename(bb:BbPluginApi) {
+export function registerProjectRename(bb:BbPluginApi,renamed?:(id:string)=>void) {
   if(typeof bb.http?.route!=="function" || typeof bb.http.experimental_caller!=="function")return;
   const writing=new Set<string>();
   bb.http.route("POST",PROJECT_RENAME,async c=>{
@@ -42,6 +42,7 @@ export function registerProjectRename(bb:BbPluginApi) {
       const saved=await projects.update({projectId,name});
       const latest=await projects.get({projectId});
       if(![saved,latest].every(p=>p.id===projectId && p.kind==="standard" && p.name===name))return empty(503);
+      renamed?.(projectId);
       return Response.json({projectId,name},{headers});
     } catch {return empty(503);}
     finally {writing.delete(projectId);}

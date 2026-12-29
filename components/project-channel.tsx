@@ -3,6 +3,7 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { Icon } from "@/components/ui/icon";
 import { ChatMenu } from "./chat-menu";
 import { providerLabel } from "@/lib/provider-sessions";
+import { orchestratorTitle } from "@/lib/project-leads";
 import { swatch } from "@/lib/colors";
 import { mostUrgentLane, type ProjectGroup } from "@/lib/model";
 import type { PluginSidebarProject } from "@get-bb/plugin-sdk/app";
@@ -63,7 +64,7 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
         {lead && <span aria-hidden="true" className="sp-channel-meta">
           {busy && <>{t(lane==="attention" ? "status.waiting" : "status.working")} · </>}
           {providerLabel(lead.thread.providerId)}
-          {lead.thread.displayTitle!==name && <> · <bdi>{lead.thread.displayTitle}</bdi></>}
+          {lead.thread.displayTitle!==name && lead.thread.displayTitle!==orchestratorTitle(name) && <> · <bdi>{lead.thread.displayTitle}</bdi></>}
         </span>}
       </span>
       {main?.thread.isPinned && <span className="sp-channel-pin" aria-hidden="true"><Icon name="Pin"/></span>}
