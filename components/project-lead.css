@@ -9,16 +9,7 @@
   .sp-pr-home-chat .sp-pr-pick svg { width:1rem; height:1rem; }
 }
 
-/* Keep the whole chat link above Move, the picker and child disclosure in
-   narrow panels. Preserve DOM and tab order, including single-parent rows. */
 @container sp-project (max-width:23rem) {
-  .sp-pr-chats li[data-lead]:has(> :is(.sp-pr-pick,.sp-pr-move)) {
-    flex-wrap:wrap;
-    justify-content:flex-end;
-    padding-block-end:.25rem;
-  }
-  .sp-pr-chats li[data-lead] > .sp-pr-chat { flex-basis:100%; }
-  .sp-pr-chats li[data-lead] > .sp-pr-pick { padding-inline:.25rem; }
   .sp-dir-open small[title] {
     display:-webkit-box;
     -webkit-line-clamp:2;

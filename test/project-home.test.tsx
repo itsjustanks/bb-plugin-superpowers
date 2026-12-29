@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
 import app from "../app";
+import { attentionTime } from "../lib/chat-activity";
 import { ProjectHome } from "../components/project-home";
 import { project, thread, NOW } from "./fixtures";
 
@@ -120,18 +121,19 @@ it("opens exact chats and decisions under collapsed parents even with identical 
   expect(screen.queryByText("Hidden")).toBeNull();
   expect(screen.queryByText("Previous")).toBeNull();
   expect(screen.queryByText("Design review")).toBeNull();
-  expect(button(/All 3/)).toBeTruthy();
+  for (const name of ["All · 3","Needs you · 1","Working · 1","Pinned · 1"])
+    expect(screen.getByRole("option",{name})).toBeTruthy();
   fireEvent.click(button("Expand Rollout subthreads"));
   expect(screen.getAllByText("Review")).toHaveLength(1);
   fireEvent.click(button("Collapse Rollout subthreads"));
-  fireEvent.click(button(/Needs you 1/));
+  select("Filter project threads","needs");
   fireEvent.click(button(/Review.*Rollout/));
-  fireEvent.click(button(/Working 1/));
+  select("Filter project threads","working");
   expect(screen.queryByText("Review")).toBeNull();
   expect(screen.getByText("Copy")).toBeTruthy();
-  fireEvent.click(button(/Pinned 1/));
+  select("Filter project threads","pinned");
   expect(screen.getByText("Rollout")).toBeTruthy();
-  fireEvent.click(button(/All 3/));
+  select("Filter project threads","all");
   fireEvent.change(screen.getByLabelText("Find a project thread"),{target:{value:"rev"}});
   expect(screen.getAllByText("Review")).toHaveLength(1);
   fireEvent.click(button("New thread"));
@@ -225,6 +227,7 @@ it("loads the archive on demand and never crosses project or lifecycle boundarie
   expect(await screen.findByRole("button",{name:"Open Project orchestrator (Rollout)"})).toBeTruthy();
   expect(screen.queryByText("Previous")).toBeNull();
   fireEvent.click(button("Show archived threads"));
+  expect(screen.queryByRole("button",{name:/^Preview /})).toBeNull();
   expect(screen.queryByText("Rollout")).toBeNull();
   expect(screen.queryByText("Foreign")).toBeNull();
   fireEvent.click(button("Load older archived threads"));
@@ -285,4 +288,105 @@ it("returns from the expanded project to the exact source chat, excluding invisi
     view.rerender(<ProjectHome {...props} experimental_search={"?from="+id}/>);
     expect(screen.queryByRole("button",{name:"Chat"})).toBeNull();
   }
+});
+
+it("keeps resources reachable without nesting another row of project tabs",async()=>{
+  const view=open("proj_a/chats");
+  await screen.findByText("Rollout");
+  expect(within(screen.getByRole("navigation",{name:"Project views"})).getAllByRole("button")
+    .map(b=>b.textContent)).toEqual(["Overview","Threads","Tasks","Context","Artifacts"]);
+  const resources=within(screen.getByRole("group",{name:"Resources"}));
+  expect(resources.getAllByRole("option").map(option=>option.textContent))
+    .toEqual(["Knowledge","Memory","Skills","Files","MCPs"]);
+  select("Jump to project view","files");
+  expect(view.inspection.navigateCalls).toEqual([
+    {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/files"}},
+  ]);
+});
+
+it("collapses individual branches, retaining nested choices without requesting replies",async()=>{
+  const calls=respond();
+  const nested=[...threads,thread("thr_grandchild",{title:"Devices",parentThreadId:"thr_leaf"}),
+    thread("thr_sibling",{title:"iOS",parentThreadId:"thr_rollout"}),
+    thread("thr_peer",{title:"Desktop",parentThreadId:"thr_second"})];
+  open("proj_a/chats",{sidebarThreads:{status:"ready",threads:nested,projects,sections:[]}});
+  await screen.findByText("Devices");
+  expect(button("Collapse Rollout subthreads").textContent).toContain("3");
+  fireEvent.click(button("Collapse Review subthreads"));
+  expect(screen.queryByText("Devices")).toBeNull();
+  expect(screen.getByText("iOS")).toBeTruthy();
+  fireEvent.click(button("Collapse Rollout subthreads"));
+  expect(screen.queryByText("iOS")).toBeNull();
+  expect(screen.getByText("Desktop")).toBeTruthy();
+  fireEvent.click(button("Expand Rollout subthreads"));
+  expect(screen.queryByText("Devices")).toBeNull();
+  fireEvent.click(button("Expand Review subthreads"));
+  expect(screen.getByText("Devices")).toBeTruthy();
+  expect(calls).not.toHaveBeenCalled();
+});
+
+it("reads one scoped preview on request, keeps the chat closed, and restores focus on Escape",async()=>{
+  const calls=respond(({chats})=>Response.json({projectId,rows:[{...(chats as object[])[0],text:"Ready for review",source:"recap"}]}));
+  const view=open("proj_a/chats");
+  const peek=await screen.findByRole("button",{name:"Preview Review"});
+  expect(calls).not.toHaveBeenCalled();
+  fireEvent.click(peek);
+  const text=await screen.findByText("Ready for review");
+  expect(screen.getByText("Saved recap")).toBeTruthy();
+  expect(peek.getAttribute("aria-expanded")).toBe("true");
+  expect(calls).toHaveBeenCalledOnce();
+  expect(calls.mock.calls[0]![0]).toMatch(/\/project-progress$/);
+  expect(JSON.parse(String(calls.mock.calls[0]![1].body))).toEqual({
+    projectId,chats:[{id:"thr_leaf",at:attentionTime(threads[1]!)}],
+  });
+  expect(view.inspection.navigateCalls).toHaveLength(0);
+  fireEvent.keyDown(text,{key:"Escape"});
+  expect(screen.queryByText("Ready for review")).toBeNull();
+  expect(document.activeElement).toBe(peek);
+  expect(peek.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(peek);
+  fireEvent.click(button("Open thread"));
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_leaf"}]);
+});
+
+it("cancels superseded previews and never shows a foreign reply, including after retry",async()=>{
+  let resolve!:(data:Response)=>void;
+  let signal:AbortSignal|undefined;
+  const request=vi.fn(async(_url:string,init:RequestInit)=>{
+    const {chats}=JSON.parse(String(init.body));
+    if(chats[0].id==="thr_rollout"){
+      signal=init.signal!;
+      return new Promise<Response>(r=>{resolve=r;});
+    }
+    return Response.json({projectId:request.mock.calls.length===2?"proj_b":projectId,
+      rows:[{...chats[0],source:"reply",text:"Review approvals"}]});
+  });
+  vi.stubGlobal("fetch",request);
+  open("proj_a/chats");
+  fireEvent.click(await screen.findByRole("button",{name:"Preview Rollout"}));
+  fireEvent.click(button("Preview Review"));
+  expect(signal?.aborted).toBe(true);
+  resolve(Response.json({projectId,rows:[{id:"thr_rollout",at:attentionTime(threads[0]!),source:"reply",text:"Stale reply"}]}));
+  const retry=await screen.findByRole("button",{name:"Try again"});
+  expect(screen.queryByText("Review approvals")).toBeNull();
+  fireEvent.click(retry);
+  expect(await screen.findByText("Review approvals")).toBeTruthy();
+  expect(screen.queryByText("Stale reply")).toBeNull();
+  select("Filter project threads","needs");
+  expect(screen.queryByText("Review approvals")).toBeNull();
+});
+
+it("retains a visible preview across branch changes without reopening hidden replies",async()=>{
+  const calls=respond(({chats})=>Response.json({projectId,rows:[{...(chats as object[])[0],text:"Test refunds",source:"reply"}]}));
+  const nested=[...threads,thread("thr_peer",{title:"Desktop",parentThreadId:"thr_second"})];
+  open("proj_a/chats",{sidebarThreads:{status:"ready",threads:nested,projects,sections:[]}});
+  fireEvent.click(await screen.findByRole("button",{name:"Preview Review"}));
+  await screen.findByText("Test refunds");
+  fireEvent.click(button("Collapse Copy subthreads"));
+  expect(screen.getByText("Test refunds")).toBeTruthy();
+  fireEvent.click(button("Collapse Rollout subthreads"));
+  expect(screen.queryByText("Test refunds")).toBeNull();
+  fireEvent.click(button("Expand Rollout subthreads"));
+  expect(button("Preview Review").getAttribute("aria-expanded")).toBe("false");
+  expect(calls).toHaveBeenCalledOnce();
 });

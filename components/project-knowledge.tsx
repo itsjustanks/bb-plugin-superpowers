@@ -249,7 +249,7 @@ function Library({projectId,current,onWriting,scope}:Omit<Props,"inChat">&{scope
         <div className="sp-pr-actions">
           {!view?<button type="button" aria-label="Refresh knowledge files" disabled={busy}
             onClick={()=>void run({action:"list",projectId})}><Icon name="ArrowReloadHorizontal"/></button>
-            :view.kind==="read" && <button type="button" onClick={()=>change()}><Icon name="ArrowLeft"/>All files</button>}
+            :view.kind==="read" && <button type="button" onClick={()=>change()}><Icon name="ChevronLeft"/>All files</button>}
         </div>
       </div>
       {!view && feedback}
@@ -342,7 +342,7 @@ export function ProjectKnowledgeReview(){
   const [open,toggle]=useState(false);
   return <div className="sp-knowledge">
     <button type="button" className="sp-pr-link" aria-expanded={open} onClick={()=>toggle(!open)}>
-      Review files from unlisted projects <Icon name={open?"ChevronUp":"ChevronDown"}/>
+      Review files from unlisted projects <Icon name={open?"ChevronDown":"ChevronRight"}/>
     </button>
     {open && <Review/>}
   </div>;

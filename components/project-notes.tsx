@@ -154,7 +154,7 @@ export function ProjectNotes({ projectId, threads, current, inChat, onWriting }:
         <ul>{notes.map(note => <li key={note.id}>
           <button className="sp-note-open" type="button" disabled={edit?.kind === "remove"}
             aria-expanded={selected === note.id} onClick={() => select(selected === note.id ? undefined : note.id)}>
-            <Icon name="FileText"/><strong>{note.title}</strong><Icon name={selected === note.id ? "ChevronUp" : "ChevronDown"}/>
+            <Icon name="FileText"/><strong>{note.title}</strong><Icon name={selected === note.id ? "ChevronDown" : "ChevronRight"}/>
           </button>
           {selected === note.id && <div className="sp-note-content">
             <p>{note.body}</p>

@@ -608,6 +608,6 @@ export function initialOf(name: string): string {
 }
 
 /** A row's avatar letter: the project's, or the chat's own in the personal project. */
-export function avatarLetter(row: Chat): string {
+export function avatarLetter(row: Pick<Chat,"thread"|"project">): string {
   return initialOf(row.project && !row.project.isPersonal ? row.project.name : row.thread.displayTitle);
 }

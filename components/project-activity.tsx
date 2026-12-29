@@ -25,7 +25,7 @@ export function ProjectBlockers({rows,close}:{rows:Blocker[];close?:()=>void}) {
       <span><strong>Needs attention · {rows.length}</strong>
         <small>{Array.from(counts,([label,n])=>blockerTotal(label,n)).join(" · ")}</small>
       </span>
-      <Icon name={open?"ChevronUp":"ChevronDown"}/>
+      <Icon name={open?"ChevronDown":"ChevronRight"}/>
     </button>
     <ul hidden={!open} id={list}>{open && rows.map(({thread,parent,reason})=>
       <li key={thread.id}><button type="button" onClick={()=>{

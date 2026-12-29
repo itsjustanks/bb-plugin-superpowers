@@ -122,7 +122,7 @@ function GuideSession({scope,source,file,active,current,back,close}:Props & {sco
     <section className="sp-pr-block sp-guide-panel" aria-label={file}>
       <div className="sp-pr-title">
         <button type="button" className="sp-pr-link" disabled={busy}
-          onClick={()=>changed?move("discard"):close(saved.current)}><Icon name="ArrowLeft"/>{back}</button>
+          onClick={()=>changed?move("discard"):close(saved.current)}><Icon name="ChevronLeft"/>{back}</button>
         {changed && <small>Unsaved changes</small>}
       </div>
       <div>

@@ -9,7 +9,7 @@ export function projectOrchestratorLabel(title:string) {
 
 // The adjacent navigation button already shows the chat name. Keep the
 // native picker separate so choosing a parent never opens it or its children.
-export function LeadPicker({lead,choose}:{lead:Lead;choose:(id:string|null)=>void}) {
+export function LeadPicker({lead,choose,label="Change"}:{lead:Lead;label?:string;choose:(id:string|null)=>void}) {
   const {thread,automatic,candidates}=lead;
   const title=projectOrchestratorLabel(thread.displayTitle);
   if (candidates.length===1 && !lead.saved) return null;
@@ -21,7 +21,7 @@ export function LeadPicker({lead,choose}:{lead:Lead;choose:(id:string|null)=>voi
     seen.add(name);
   }
   return <label className="sp-pr-pick" title={title}>
-    <span>Change</span><Icon name="ChevronDown"/>
+    <span>{label}</span><Icon name="ChevronDown"/>
     <select key={thread.projectId} aria-label="Choose project orchestrator" value={lead.saved && !lead.unavailable ? thread.id : ""}
       onChange={e=>{
         const select=e.currentTarget;

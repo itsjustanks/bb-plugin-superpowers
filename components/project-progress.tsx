@@ -65,7 +65,7 @@ function Reader({projectId,threads,leadId,close,onPick}:Props) {
       {!onPick && <small>{open && Array.isArray(state)
         ? (state.length===1?"1 update":state.length+" updates")
         : (threads.length===1?"1 recent thread":threads.length+" recent threads")}</small>}
-      <Icon name={open?"ChevronUp":"ChevronDown"}/>
+      <Icon name={open?"ChevronDown":"ChevronRight"}/>
     </button></h3>
     <div id={id} hidden={!open} aria-live="polite">
       {state==="loading" && <p>Reading recent updates…</p>}

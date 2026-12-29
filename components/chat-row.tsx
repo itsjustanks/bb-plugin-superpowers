@@ -43,7 +43,7 @@ import { toActionTarget } from "./thread-actions";
 
 export type ProviderSummary = ReturnType<typeof experimental_useProviders>["providers"][number];
 
-export function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; profile?: AssistantProfile }) {
+export function Avatar({ row, size, profile }: { row: Pick<Chat,"thread"|"project"|"lane">; size: "md" | "sm"; profile?: AssistantProfile }) {
   const { avatar, assistantThreadId } = useChat().settings;
   const color = useProjectColors().threadColorOf(row.thread, row.project?.id ?? null);
   const { iconOf } = useChatIcons();
@@ -78,7 +78,7 @@ export function Avatar({ row, size, profile }: { row: Chat; size: "md" | "sm"; p
 }
 
 /** Status first, then another plugin's row status, then the draft marker. */
-function StatusBadge({ row, active, short = false, followUp }: { row: Chat; active: boolean; short?: boolean; followUp?: FollowUp }) {
+export function StatusBadge({ row, active, short = false, followUp }: { row: Pick<Chat,"thread"|"lane"|"busyChildren">; active: boolean; short?: boolean; followUp?: FollowUp }) {
   const { t } = useChat().i18n;
   const { thread, lane } = row;
   const rowStatus = useSidebarThreadRowStatus(thread.id);

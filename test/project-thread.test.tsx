@@ -102,6 +102,7 @@ it("keeps replaced sessions and their own children under the new lead without tr
   expect(await screen.findByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
   fireEvent.click(button("Threads"));
   expect(screen.getByRole("button",{name:"Return to Project orchestrator (Launch)"})).toBeTruthy();
+  fireEvent.click(button("Preview Launch"));
   const picker=screen.getByLabelText("Choose project orchestrator") as HTMLSelectElement;
   expect([...picker.options].map(e=>e.value)).toEqual(["",latest.id,groupedOnly.id]);
   const collapse=button("Collapse Launch subthreads");

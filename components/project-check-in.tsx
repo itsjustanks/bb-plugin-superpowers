@@ -57,7 +57,7 @@ export function ProjectCheckIn(props:Props) {
   if (props.threads.length<2) return null;
   return <div className="sp-check-in">
     <button type="button" aria-label="Draft a project check-in" aria-expanded={open} ref={button} onClick={()=>show(!open)}>
-      <Icon name="MessageSquare"/><span>Draft <span className="sp-check-long">a project </span>check-in</span><Icon name={open?"ChevronUp":"ChevronDown"}/>
+      <Icon name="MessageSquare"/><span>Draft <span className="sp-check-long">a project </span>check-in</span><Icon name={open?"ChevronDown":"ChevronRight"}/>
     </button>
     {open && <ChooseChats {...props} cancel={()=>{show(false);button.current?.focus();}}/>}
   </div>;

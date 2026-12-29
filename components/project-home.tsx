@@ -4,14 +4,18 @@ import {
   experimental_useSidebarThreads, useBbNavigate, useSettings, type PluginNavPanelProps,
   type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
-import { isDecision, reasonFor, type Reason } from "@/lib/chat-activity";
+import { attentionTime, isDecision, reasonFor, type Reason } from "@/lib/chat-activity";
 import { swatch } from "@/lib/colors";
-import { buildChats, childTree } from "@/lib/model";
+import { buildChats } from "@/lib/model";
 import { projectKey } from "@/lib/project-home";
 import { canLead } from "@/lib/project-leads";
 import { earlier, projectSessions, providerLabel } from "@/lib/provider-sessions";
 import { parseSettings } from "@/lib/settings";
-import { useChannelColor } from "./project-colors";
+import { useNow } from "@/hooks/use-now";
+import { ChatProvider } from "./chat-context";
+import { ChatIconsProvider } from "./chat-icons";
+import { projectBranches, ProjectThreadRow } from "./project-thread-list";
+import { channelIds, ProjectColorsProvider, useChannelColor } from "./project-colors";
 import { ProjectLibrary } from "./artefacts";
 import { beforeOpen } from "@/lib/visits";
 import { LeadPicker, projectOrchestratorLabel } from "./project-lead";
@@ -37,10 +41,13 @@ import { ProjectChecklist, ProjectTasks } from "./project-tasks";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
 
-export const projectTabs = [
-  ["overview","Overview"],["chats","Threads"],["tasks","Tasks"],["context","Context"],
-  ["knowledge","Knowledge"],["memory","Memory"],["skills","Skills"],["files","Files"],["artifacts","Artifacts"],["connections","MCPs"],
+export const primaryTabs = [
+  ["overview","Overview"],["chats","Threads"],["tasks","Tasks"],["context","Context"],["artifacts","Artifacts"],
 ] as const;
+const resources = [
+  ["knowledge","Knowledge"],["memory","Memory"],["skills","Skills"],["files","Files"],["connections","MCPs"],
+] as const;
+export const projectTabs = [...primaryTabs,...resources] as const;
 export type ProjectSection = typeof projectTabs[number][0] | "storage";
 type Tab=ProjectSection;
 type Side={
@@ -69,16 +76,18 @@ export function ProjectJump({selected,go,orchestrator}:{
   selected?:ProjectSection;go:(tab:ProjectSection)=>void;orchestrator?:{label:string;open:()=>void};
 }) {
   const label=projectTabs.find(([key])=>key===selected)?.[1];
-  return <label className="sp-pr-jump">
+  const resource=resources.some(([key])=>key===selected);
+  return <label className="sp-pr-jump" data-resource={resource||undefined}>
     {label && <span aria-hidden="true">{label}</span>}
-    <Icon name="ChevronDown"/>
+    {!resource && <b aria-hidden="true">More</b>}<Icon name="ChevronDown"/>
     <select aria-label="Jump to project view" value={selected??""} onChange={e=>{
       if(e.target.value==="orchestrator"){orchestrator?.open();return;}
       const found=projectTabs.find(([key])=>key===e.target.value);
       if(found)go(found[0]);
     }}>
       {!selected && <option value="" disabled>Project views</option>}
-      {projectTabs.map(([key,label])=><option value={key} key={key}>{label}</option>)}
+      <optgroup label="Project">{primaryTabs.map(([key,label])=><option value={key} key={key}>{label}</option>)}</optgroup>
+      <optgroup label="Resources">{resources.map(([key,label])=><option value={key} key={key}>{label}</option>)}</optgroup>
       {orchestrator && <option value="orchestrator">{orchestrator.label}</option>}
     </select>
   </label>;
@@ -188,11 +197,11 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
           title={backTo?"Return to "+backTo.displayTitle:"Return to chat"} onClick={()=>{
           if(side)side.close();
           else if(backTo){beforeOpen(backTo);nav.toThread(backTo.id);}
-        }}><Icon name="ArrowLeft"/><span>Chat</span></button>}
+        }}><Icon name="ChevronLeft"/><span>Chat</span></button>}
         <nav ref={scrollEdges} className="sp-project-strip" aria-label="Project views">
-        {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={selected===key?"page":undefined}
-          ref={selected===key?current:undefined}
-          onClick={()=>{if(key!==requested)go(key);}}>{label}</button>)}
+          {primaryTabs.map(([key,label])=><button type="button" key={key} aria-current={selected===key?"page":undefined}
+            ref={selected===key?current:undefined}
+            onClick={()=>{if(key!==requested)go(key);}}>{label}</button>)}
         </nav>
         <ProjectJump selected={selected} go={go}/>
       </div>
@@ -227,7 +236,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
       </div>
     </div>}
     {tab==="storage" && <div className="sp-pr-return">
-      <button type="button" className="sp-pr-link" onClick={()=>go("chats")}><Icon name="ArrowLeft"/>Back to threads</button>
+      <button type="button" className="sp-pr-link" onClick={()=>go("chats")}><Icon name="ChevronLeft"/>Back to threads</button>
     </div>}
     {draftParent && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="overview"}>
       <div className="sp-pr-inner sp-pr-compose">
@@ -252,7 +261,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
       <div ref={scrollEdges} className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
-            <ProjectChats all={threads} projects={projects} project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
+            <ProjectChats key={projectId} all={threads} projects={projects} project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}
         </div>
       </div>}
   </section>;
@@ -288,7 +297,13 @@ function ProjectChats({project,threads,go,side,settings,directory,all,projects}:
   const unavailable=archive && (history.status==="error" || older?.status==="error");
   const fold=settings.groupProviderSwitches && settings.foldChildren;
   const lead=directory.error?undefined:directory.leads?.get(project.id);
-  const [expanded,expand]=useState(()=>new Set(threads.filter(canLead).map(t=>t.id)));
+  const palette=useMemo(()=>{
+    const ids=channelIds(project.id,all);
+    return projects.filter(p=>ids.has(p.id));
+  },[project.id,all,projects]);
+  const now=useNow(30_000);
+  const [collapsed,collapse]=useState(()=>new Set<string>());
+  const [peek,preview]=useState<{id:string;at:number}|null>(null);
   const nav=useBbNavigate();
   function openChat(row:Thread) {
     side?.close();
@@ -314,99 +329,96 @@ function ProjectChats({project,threads,go,side,settings,directory,all,projects}:
   };
   const query=term.trim().toLocaleLowerCase();
   const grouped=!archive && !query && selected==="all";
-  const rows=grouped ? tree.flatMap(chat=>[
-    {thread:chat.thread,depth:0,count:chat.children.length},
-    ...(expanded.has(chat.thread.id)?childTree(chat).map(node=>({...node,count:0})):[]),
-  ]) : (archive?past:threads).filter(t=>(archive || matches(t,selected))&&t.displayTitle.toLocaleLowerCase().includes(query))
+  const branches=useMemo(()=>projectBranches(tree,collapsed),[tree,collapsed]);
+  const rows=grouped ? branches : (archive?past:threads)
+    .filter(t=>(archive || matches(t,selected))&&t.displayTitle.toLocaleLowerCase().includes(query))
     .map(thread=>({thread,depth:0,count:0}));
+  const page=rows.slice(0,limit);
+  // Folding another branch should leave the reader in place. If the selected
+  // row disappears or changes, expanding it later must not fetch a new reply.
+  const visiblePreview=peek && !loading && !unavailable && page.some(({thread})=>
+    thread.id===peek.id && attentionTime(thread)===peek.at);
+  useLayoutEffect(()=>{if(peek && !visiblePreview)preview(null);},[peek,visiblePreview]);
+  const choices=filters.map(([id,label])=>({id,label,count:threads.filter(t=>matches(t,id)).length}));
+  const filter=choices.find(option=>option.id===selected)!;
   return <>
-    <div className="sp-pr-summary" role="group" aria-label="Filter project threads">
-      {filters.map(([key,label])=>{
-        const total=threads.filter(t=>matches(t,key)).length;
-        return <button key={key} data-kind={key} data-empty={!total || undefined} type="button"
-          aria-pressed={!archive && selected===key} onClick={()=>{browseArchive(false);select(key);search("");more(36);}}>
-          <span>{label}</span>{" "}<strong>{total}</strong>
-        </button>;
-      })}
-    </div>
-    <div className="sp-pr-panels" data-all-chats="">
-      <section className="sp-pr-block sp-pr-chats" aria-label="Project threads">
-        <div className="sp-pr-title">
-          <h3>{archive?"Archived":selected==="all"?"Threads":filters.find(([k])=>selected===k)?.[1]}</h3>
-          <label><Icon name="Search"/><Input type="search" placeholder="Find a thread" aria-label="Find a project thread"
-            value={term} onChange={e=>{search(e.target.value);more(36);}}/></label>
-          <button type="button" aria-label={archive?"Back to active threads":"Show archived threads"}
-            title={archive?"Back to active threads":"Show archived threads"} aria-pressed={archive}
-            onClick={()=>{pick(false);browseArchive(!archive);search("");more(36);}}><Icon name={archive?"ArrowLeft":"Archive"}/></button>
-        </div>
-        {!archive && !choosing && selected==="all" && <FiledChats project={project} threads={all} projects={projects}
-          placements={directory.placed} query={query} open={openChat}/>}
-        {choosing && <div className="sp-ho-pick" role="status">
-          <span>Choose a thread to hand off</span>
-          <button className="sp-pr-link" type="button" autoFocus onClick={()=>{
-            pick(false);requestAnimationFrame(()=>action.current?.focus());
-          }}>Cancel</button>
-        </div>}
-        {grouped && <OrchestratorStatus directory={directory} project={project}/>}
-        {loading ? <p role="status">Loading archived threads…</p> :
-          unavailable ? <p role="alert">The archive is unavailable.</p> :
-          !rows.length && <p>{archive && older?.hasNextPage ? "No matching threads on these archive pages." :
-          query?"No matching threads.":archive?"No archived threads in this project.":selected==="needs"?"No decisions or errors waiting.":
-          selected==="working"?"No threads running or queued.":selected==="pinned"?"No threads pinned in this project.":"Start a new thread in this project."}</p>}
-        <ul>{rows.slice(0,limit).map(({thread:t,depth,count})=>{
-          const flag=archive?null:state.get(t.id);
-          const parent=archive?null:byId.get(t.parentThreadId??t.lifecycleOwnerThreadId??"");
-          const open=expanded.has(t.id);
-          const title=t.displayTitle;
-          const isLead=!archive && lead && t.id===lead.thread.id;
-          const here=side?.threadId===t.id;
-          return <li key={t.id} data-lead={isLead||undefined} data-nested={!!depth || undefined} style={{"--depth":Math.min(depth,3)} as CSSProperties}>
-            <button type="button" className="sp-pr-chat" aria-current={here?"page":undefined}
-              aria-label={choosing?"Continue "+title:isLead?(here?"Return to ":"Open ")+projectOrchestratorLabel(title):undefined}
-              aria-description={isLead?[providerLabel(t.providerId),flag && status[flag]].filter(Boolean).join(" · "):undefined}
-              onClick={e=>{
-                if(choosing){pick(false);reviewHandoff(t,e.currentTarget);}
-                else openChat(t);
-              }}>
-              <span className="sp-pr-chat-icon" data-pinned={t.isPinned||undefined}>
-                <Icon name={archive?"Archive":t.isPinned?"Pin":depth?"CornerDownRight":"MessageSquare"}/>
-              </span>
-              <span><strong>{title}</strong>{" "}<small>{isLead && "Orchestrator · "}{earlier(t) && "Earlier session · "}{providerLabel(t.providerId)}{parent&&!grouped && " · "+parent.displayTitle}
-                {isLead && flag && " · "+status[flag]}
-                {archive && t.archivedAt!=null && " · "+new Date(t.archivedAt).toLocaleDateString()}</small></span>{" "}
-              {!isLead && flag && <span className="sp-pr-flag" data-status={flag}>
-                {flag==="working" && <span className="chat-spinner" aria-hidden="true"/>}
-                {status[flag]}
-              </span>}
-            </button>
-            {!archive && !choosing && canLead(t) && !earlier(t) &&
-              <button className="sp-pr-move" type="button" aria-label={"Move in sidebar · "+title} title="Move in sidebar"
-                onClick={e=>moveChat(t,e.currentTarget)}><Icon name="Folder"/></button>}
-            {isLead && grouped && !choosing && <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
-            {!!count && <button type="button" className="sp-pr-children" aria-expanded={open}
-              aria-label={(open?"Collapse ":"Expand ")+title+" subthreads"} onClick={()=>{
-                const ids=new Set(expanded);
-                if (open)ids.delete(t.id);
-                else ids.add(t.id);
-                expand(ids);
-              }}>{count}<Icon name={open?"ChevronDown":"ChevronRight"}/></button>}
-          </li>;
-        })}</ul>
-        {rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>more(n=>n+36)}>
-          Show more threads · {rows.length-limit} left</button>}
-        {!loading && !unavailable && rows.length<=limit && older?.hasNextPage &&
-          <button type="button" className="sp-pr-link" disabled={older.isFetchingNextPage}
-            onClick={()=>void older.fetchNextPage().catch(()=>{})}>
-            {older.isFetchingNextPage?"Loading…":older.isFetchNextPageError?"Retry older threads":"Load older archived threads"}
-          </button>}
-      </section>
-    </div>
+    <section className="sp-pr-block sp-pr-chats" aria-label="Project threads">
+      <div className="sp-thread-tools">
+        <label className="sp-thread-search"><Icon name="Search"/><Input type="search"
+          placeholder="Search" aria-label="Find a project thread"
+          value={term} onChange={e=>{preview(null);search(e.target.value);more(36);}}/></label>
+        {archive ? <span>Archived</span> : <label className="sp-thread-filter">
+          <span aria-hidden="true">{filter.label}</span><b aria-hidden="true">{filter.count}</b><Icon name="ChevronDown"/>
+          <select aria-label="Filter project threads" value={selected} onChange={e=>{
+            const next=choices.find(c=>c.id===e.currentTarget.value);
+            if(next){preview(null);select(next.id);more(36);}
+          }}>
+            {choices.map(({id,label,count})=><option key={id} value={id}>{label} · {count}</option>)}
+          </select>
+        </label>}
+        <button type="button" aria-label={archive?"Back to active threads":"Show archived threads"}
+          title={archive?"Back to active threads":"Show archived threads"} aria-pressed={archive}
+          onClick={()=>{preview(null);pick(false);browseArchive(!archive);search("");more(36);}}>
+          <Icon name={archive?"ChevronLeft":"Archive"}/>
+        </button>
+      </div>
+      {!archive && !choosing && selected==="all" && <FiledChats project={project} threads={all} projects={projects}
+        placements={directory.placed} query={query} open={openChat}/>}
+      {choosing && <div className="sp-ho-pick" role="status">
+        <span>Choose a thread to hand off</span>
+        <button className="sp-pr-link" type="button" autoFocus onClick={()=>{
+          pick(false);requestAnimationFrame(()=>action.current?.focus());
+        }}>Cancel</button>
+      </div>}
+      {grouped && <OrchestratorStatus directory={directory} project={project}/>}
+      {loading ? <p role="status">Loading archived threads…</p> :
+        unavailable ? <p role="alert">The archive is unavailable.</p> :
+        !rows.length && <p>{archive && older?.hasNextPage ? "No matching threads on these archive pages." :
+        query?"No matching threads.":archive?"No archived threads in this project.":selected==="needs"?"No decisions or errors waiting.":
+        selected==="working"?"No threads running or queued.":selected==="pinned"?"No threads pinned in this project.":"Start a new thread in this project."}</p>}
+      <ChatProvider>
+        <ProjectColorsProvider projects={palette} threads={threads}>
+          <ChatIconsProvider>
+            <ul className="sp-thread-list">{page.map(row=>{
+              const t=row.thread;
+              const parent=grouped || archive?undefined:byId.get(t.parentThreadId??t.lifecycleOwnerThreadId??"");
+              const isLead=!archive && lead?.thread.id===t.id;
+              const at=attentionTime(t);
+              return <ProjectThreadRow {...row} key={t.id} project={project} parent={parent} lead={isLead}
+                now={now} current={side?.threadId===t.id} choosing={choosing}
+                expanded={!collapsed.has(t.id)} toggle={()=>{
+                  const next=new Set(collapsed);
+                  if(!next.delete(t.id))next.add(t.id);
+                  collapse(next);
+                }}
+                preview={!!visiblePreview && peek?.id===t.id}
+                showPreview={open=>preview(open?{id:t.id,at}:null)}
+                open={trigger=>{
+                  if(choosing){pick(false);reviewHandoff(t,trigger);}
+                  else openChat(t);
+                }}>
+                {canLead(t) && !earlier(t) && <button type="button" aria-label={"Move in sidebar · "+t.displayTitle}
+                  onClick={e=>moveChat(t,e.currentTarget)}><Icon name="Folder"/>Move in sidebar</button>}
+                {isLead && lead && <LeadPicker label="Change orchestrator" lead={lead} choose={id=>void directory.choose(project.id,id)}/>}
+              </ProjectThreadRow>;
+            })}</ul>
+          </ChatIconsProvider>
+        </ProjectColorsProvider>
+      </ChatProvider>
+      {rows.length>limit && <button type="button" className="sp-pr-link" onClick={()=>more(n=>n+36)}>
+        Show more threads · {rows.length-limit} left</button>}
+      {!loading && !unavailable && rows.length<=limit && older?.hasNextPage &&
+        <button type="button" className="sp-pr-link" disabled={older.isFetchingNextPage}
+          onClick={()=>void older.fetchNextPage().catch(()=>{})}>
+          {older.isFetchingNextPage?"Loading…":older.isFetchNextPageError?"Retry older threads":"Load older archived threads"}
+        </button>}
+    </section>
     <div className="sp-pr-title sp-pr-chat-actions">
       {!archive && !choosing && <button type="button" className="sp-pr-link"
         onClick={e=>bringChat(project.id,e.currentTarget)}><Icon name="Folder"/>Bring a thread</button>}
       {!archive && !!rows.length && !choosing && <button className="sp-pr-link" ref={action}
-        type="button" onClick={()=>pick(true)}><Icon name="ArrowUpRight"/>Continue thread</button>}
-      <button className="sp-pr-link" type="button" onClick={()=>go("storage")}><Icon name="FolderOpen"/>Storage by chat <Icon name="ArrowRight"/></button>
+        type="button" onClick={()=>{preview(null);pick(true);}}><Icon name="ArrowUpRight"/>Continue thread</button>}
+      <button className="sp-pr-link" type="button" onClick={()=>go("storage")}><Icon name="FolderOpen"/>Storage by chat <Icon name="ChevronRight"/></button>
     </div>
   </>;
 }
@@ -469,7 +481,7 @@ function Overview({project,threads,go,side,directory,createTask,newChat,branch,t
           <h3><button type="button" className="sp-pr-resume" title={projectOrchestratorLabel(main.displayTitle)}
             aria-label={(here?"Return to ":"Open ")+projectOrchestratorLabel(main.displayTitle)} onClick={()=>open(main)}>
             <span>Project orchestrator <span>({main.displayTitle})</span></span>
-            <small>{providerLabel(main.providerId)}</small><Icon name={here?"ArrowLeft":"ArrowUpRight"}/>
+            <small>{providerLabel(main.providerId)}</small><Icon name={here?"ChevronLeft":"ArrowUpRight"}/>
           </button></h3>
           <LeadPicker lead={lead} choose={id=>void directory.choose(project.id,id)}/>
         </div>
@@ -489,7 +501,7 @@ function Overview({project,threads,go,side,directory,createTask,newChat,branch,t
       <ProjectProgress projectId={project.id} threads={threads} leadId={main?.id} close={side?.close}/>
       <section className="sp-pr-activity">
         <div className="sp-pr-title"><h3>{activity.length||hasBlockers?"Activity":"Up to date"}</h3>
-          <button type="button" className="sp-pr-link" onClick={()=>go("chats")}>Threads · {threads.length-(main ? 1 : 0)}<Icon name="ArrowRight"/></button>
+          <button type="button" className="sp-pr-link" onClick={()=>go("chats")}>Threads · {threads.length-(main ? 1 : 0)}<Icon name="ChevronRight"/></button>
         </div>
         {activity.length>0 ? <ul>{activity.slice(0,4).map(({thread,reason})=>
           <li key={thread.id}><button type="button" onClick={()=>open(thread)}>

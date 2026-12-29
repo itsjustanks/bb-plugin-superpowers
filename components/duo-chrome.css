@@ -5,6 +5,8 @@
   display:grid; place-items:center; color:var(--muted-foreground); border-bottom:1px solid var(--border);
   min-width:44px; min-height:44px;
 }
+.sp-rail-toggle svg { width:1rem; height:1rem; }
+.sp-rail-toggle:has(+ .sp-project-rail:popover-open) svg { transform:rotate(180deg); }
 .sp-pr-ribbon .sp-project-rail {
   position:fixed; inset:auto; top:var(--sp-rail-top);
   right:clamp(.5rem, var(--sp-rail-right), 100vw - 15.5rem);
@@ -17,6 +19,10 @@
 .sp-pr-ribbon .sp-project-rail button {
   display:flex; align-items:center; text-align:start; min-height:44px; font-size:.875rem;
   gap:.75rem; padding:.5rem .75rem; border-radius:.625rem; overflow-wrap:anywhere;
+}
+.sp-project-rail button[data-divider] { position:relative; margin-top:.5rem; }
+.sp-project-rail button[data-divider]::before {
+  content:""; position:absolute; inset:-.25rem .625rem auto; border-top:1px solid var(--border);
 }
 .sp-project-rail button span { flex:1; min-width:0; }
 .sp-project-rail button svg { color:var(--muted-foreground); }

@@ -269,14 +269,14 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
     }
   }
   if(preview)return <section className="sp-pr-block sp-guide-preview">
-    <button type="button" className="sp-pr-link" onClick={()=>show(undefined)}><Icon name="ArrowLeft"/>Files</button>
+    <button type="button" className="sp-pr-link" onClick={()=>show(undefined)}><Icon name="ChevronLeft"/>Files</button>
     <h3 ref={top} tabIndex={-1}>{preview}</h3>
     <div><FilePreview target={previewTarget(s,preview)} renderPreview={({content})=><pre>{content}</pre>}/></div>
   </section>;
   const parts=folder?folder.split("/"):[];
   return <section className="sp-pr-block sp-pr-folder">
     <div className="sp-pr-title"><h3 ref={top} tabIndex={-1}>Files</h3>
-      {!!folder && <button type="button" className="sp-pr-link" onClick={()=>go(parts.slice(0,-1).join("/"))}><Icon name="ArrowLeft"/>Up one level</button>}</div>
+      {!!folder && <button type="button" className="sp-pr-link" onClick={()=>go(parts.slice(0,-1).join("/"))}><Icon name="ChevronLeft"/>Up one level</button>}</div>
     <Input type="search" aria-label="Find in folder" maxLength={160} value={term} placeholder="Find a file or folder"
       onChange={e=>{search(e.target.value);extend(45);}}/>
     <div className="sp-pr-crumbs"><button type="button" onClick={()=>go("")}>Root</button>
@@ -349,7 +349,7 @@ function Reader({source,target,close,origin,active,current}:{
   return <div className="sp-pr-panels sp-pr-reading">
     <section className="sp-pr-block">
       <div className="sp-pr-title">
-        <button type="button" className="sp-pr-link" disabled={busy || changed} onClick={()=>close(!!saved)}><Icon name="ArrowLeft"/>{{context:"Context",skills:"Skills",files:"Files"}[origin]}</button>
+        <button type="button" className="sp-pr-link" disabled={busy || changed} onClick={()=>close(!!saved)}><Icon name="ChevronLeft"/>{{context:"Context",skills:"Skills",files:"Files"}[origin]}</button>
         {active && current && doc?.editable && edit===undefined && <button type="button" className="sp-pr-link" onClick={()=>change(doc.text)}>Edit</button>}
       </div>
       <h3 ref={heading} tabIndex={-1}>{path}</h3>

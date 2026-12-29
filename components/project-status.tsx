@@ -120,7 +120,7 @@ function Status({projectId,active,onWriting,threads,lastChild,close}:Parameters<
       </div>
     </form> : latest && <>
       <button type="button" className="sp-pr-link" aria-expanded={past} disabled={saving}
-        onClick={()=>{history(!past);remove(undefined);}}>Update history<Icon name={past?"ChevronUp":"ChevronDown"}/></button>
+        onClick={()=>{history(!past);remove(undefined);}}>Update history<Icon name={past?"ChevronDown":"ChevronRight"}/></button>
       {past && <ol aria-label="Project update history">{page.entries.map(entry=><li key={entry.id}>
         <div className="sp-health-head"><span data-stage={entry.stage}><i aria-hidden/>{names[entry.stage]}</span>
           <time title={new Date(entry.at).toLocaleString()}>{stamp(entry.at)}</time>

@@ -29,13 +29,11 @@ export function ProjectRail({go,orchestrator,waiting}:{
         const style=rail.current?.style;
         style?.setProperty("--sp-rail-right",Math.max(8,window.innerWidth-b.right)+"px");
         style?.setProperty("--sp-rail-top",Math.max(8,b.bottom+4)+"px");
-      }}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
-        {[2,11].flatMap(x=>[2,11].map(y=><rect key={x+"-"+y} x={x} y={y} width="6.5" height="6.5" rx="1.6"/>))}
-      </svg></button>
+      }}><Icon name="ChevronDown"/></button>
     <nav popover="auto" id={id} ref={attach} className="sp-project-rail" aria-label="Project shortcuts">
       {orchestrator && <button type="button" onClick={()=>{rail.current?.hidePopover();orchestrator.open();}}>
         <Icon name="ArrowUpRight"/><span>{orchestrator.label}</span></button>}
-      {projectTabs.map(([section,title])=><button type="button" key={section} onClick={()=>{
+      {projectTabs.map(([section,title])=><button type="button" key={section} data-divider={section==="knowledge"||undefined} onClick={()=>{
         rail.current?.hidePopover();go(section,trigger.current);
       }}>
         {section==="skills" ? <Sparkles/> : section==="knowledge" ?

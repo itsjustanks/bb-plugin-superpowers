@@ -93,7 +93,7 @@ Open **Projects** from BB’s menu to see every project, including ones with no 
 
 **Track the work.** Expand **Needs attention** to open a blocked thread. Once workers finish, review a suggested status update based on BB activity and an existing recap. You decide what to save. This adds no model requests or prompt text.
 
-**Split the work.** Open **Threads** to see the orchestrator and its nested work. Use **+** on a project to start an independent thread, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
+**Split the work.** Open **Threads** to see the orchestrator and its nested work. Expand a branch with the chevron or tap the eye to preview a recap or recent reply without leaving your chat. Use **+** on a project to start an independent thread, or choose **New subthread** on a chat to give it a worker. In **Tasks**, save your first task and BB creates a linked board if you need one. Switch between **List** and **Board** and open a task in BB Tasks to change its status.
 
 **Coordinate a team.** In a parent chat, choose **+ → Agent swarm**. Try “Check the payment retry flow, fix the duplicate order and verify the receipt.” Start with **Plan only**. To authorize delegation, choose **Plan and delegate**, set a limit including the reviewer and read the request before sending. The coordinator can use different providers for implementation and review. [How model choice and usage work](docs/guide.md#agent-swarm)
 

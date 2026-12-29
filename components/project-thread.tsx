@@ -13,7 +13,7 @@ import { isDecision, reasonFor } from "@/lib/chat-activity";
 import { canLead } from "@/lib/project-leads";
 import { parseSettings } from "@/lib/settings";
 import { beforeOpen } from "@/lib/visits";
-import { ProjectPage, projectTabs, type ProjectSection } from "./project-home";
+import { ProjectPage, primaryTabs, type ProjectSection } from "./project-home";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { projectOrchestratorLabel } from "./project-lead";
 import { useMediaQuery } from "./ui/hooks/use-media-query";
@@ -126,7 +126,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
         aria-label={"Open full "+name+" project"} onClick={e=>show("overview",e.currentTarget)}><Icon name="Folder"/><span>{name}</span></button>
       <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?projectOrchestratorLabel(lead.displayTitle):"Chat"}>Chat</span>
       <div ref={scrollEdges} className="sp-project-strip">
-      {projectTabs.map(([id,label])=><button type="button" key={id} onClick={e=>show(id,e.currentTarget)}>
+      {primaryTabs.map(([id,label])=><button type="button" key={id} onClick={e=>show(id,e.currentTarget)}>
         {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>)}
       </div>

@@ -104,7 +104,7 @@ function TaskPane({projectId,more,workspace,onWriting,startNew=false,createTask,
   }
   return <section className="sp-pr-block sp-task-pane" aria-label="Project tasks">
     {!writing && <div className="sp-pr-title sp-task-heading"><h3>{more?"Open tasks":heading}</h3>
-      {more ? <button className="sp-pr-link" type="button" onClick={more}>All tasks <Icon name="ArrowRight"/></button> :
+      {more ? <button className="sp-pr-link" type="button" onClick={more}>All tasks <Icon name="ChevronRight"/></button> :
         <div className="sp-pr-actions">
           <select aria-label="Task filter" value={filter} onChange={e=>select(e.target.value)}>
             <option value="open">Open tasks</option><option value="all">All tasks</option></select>
