@@ -13,6 +13,7 @@ A checkout test is running. The refund email is still a draft. Yesterday’s lau
 | I want to… | Open |
 | --- | --- |
 | Coordinate work across chats | [Project tools](#open-a-project) |
+| See which threads are running | [Threads above the composer](docs/guide.md#thread-activity) |
 | Answer the agent waiting on me | [Needs you](#go-straight-to-the-next-decision) |
 | Get back up to speed before replying | [Work so far](#pick-up-where-you-left-off) |
 | Reopen a dashboard, file or answer | [Artifacts](#open-a-dashboard-in-the-chat) |
@@ -56,6 +57,8 @@ Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread l
 The dashboard stays in the chat’s storage. A future edit can update the same page. Superpowers never needs to install a plugin for each dashboard. [Page locations and limits](docs/guide.md#artifacts)
 
 ## Pick up where you left off
+
+Open the **Threads** count above the composer. **Related** includes your project’s threads and their children, even when a child runs in another project. **All working** shows active threads across BB. Select one to jump there. Your draft stays in the original chat.
 
 [![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 

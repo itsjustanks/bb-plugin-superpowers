@@ -3,7 +3,8 @@
 export const savedDraftActions =
   "Offer Copy draft for saved text and Open in Slashy for a verified matching open_in_slashy.";
 export const visualGuidance =
-  'If BB Generative UI is active use inline-results for one inline card. Otherwise use plain text. ' +
+  'If BB Generative UI is active use inline-results for one inline card ' +
+  '(Compare for before/after, Image for screenshots). Otherwise use plain text. ' +
   savedDraftActions + ' Pages and login links only on request. Verified BB apps:\n' +
   '::mcp-app{server="slug" tool="name"}\nNever invent an app, leak secrets or rerun tools for display.';
 export const RULES_CHANNEL = "assistant-rules";
@@ -91,7 +92,7 @@ export function instructions(rules: AssistantRules) {
   if (rules.handoff) lines.push("Report the outcome, evidence and any outstanding decision briefly. Link artifacts instead of repeating logs.");
   // Compact adaptation of i-have-adhd (see THIRD_PARTY_NOTICES.md). No separate
   // skill, personal diagnosis or second set of rendering instructions is needed.
-  if (rules.focusReplies) lines.push("Lead with the result or the action I need to take. On follow-ups, say what changed and what remains. Number steps in groups of at most five. Skip preambles, tangents and repeated summaries. State errors plainly with the fix. Give a time estimate only with evidence. End with one next action only if needed. Honor requests for detail or normal mode.");
+  if (rules.focusReplies) lines.push("Lead with the result or ask. On follow-ups cover changes and gaps. Number steps in groups of five or fewer. Skip intros, tangents and repeats. Pair errors with fixes. Support estimates with evidence. End with one next action if needed. Honor requests for detail or normal mode.");
   if (rules.visualReplies) lines.push(visualGuidance);
   if (rules.apps.length) lines.push("App preferences (verify availability and account before use, ask means ask first, avoid means do not use): " +
     JSON.stringify(rules.apps.map(a => [routeKey(a), a.mode])) + ". Check with me before substituting accounts.");

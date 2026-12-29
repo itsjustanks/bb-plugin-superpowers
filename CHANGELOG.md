@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.35.0
 
 - Open **Threads** above the composer to see related work, including children in another project. Switch to **All working** to find active threads across BB. Select a thread to open it.
+- Search longer lists by thread or parent name. Your unsent draft stays in its original chat.
+- The row uses BB’s live activity without extra model calls. Hide it under **This device → Reading and history**.
+- With inline results enabled, Superpowers now guides agents to show screenshots and before/after comparisons directly in chat, including evidence from child threads.
 
 ## 0.34.0
 

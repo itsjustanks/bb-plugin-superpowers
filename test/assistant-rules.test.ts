@@ -79,6 +79,11 @@ describe("Assistant rules",()=>{
     const folder="skills/inline-results/";
     const manifest=readFileSync(folder+"SKILL.md","utf8");
     expect(manifest).toMatch(/^---\r?\nname: inline-results\r?\ndescription: .*Slashy/);
+    expect(manifest).toContain("Compare");
+    expect(manifest).toContain("before first");
+    expect(manifest).toContain("Image");
+    expect(manifest).toContain("$BB_THREAD_STORAGE");
+    expect(manifest).toContain("check_ui");
     const cards=["email","results"].flatMap(name=>{
       const ref="references/"+name+".md";
       expect(manifest).toContain("("+ref+")");
@@ -250,6 +255,8 @@ describe("Assistant rules",()=>{
       expect(result.skills).toEqual(["inline-results"]);
       expect(result.tools).toEqual([]);
       expect(result.instructions).toContain("inline-results");
+      expect(result.instructions).toContain("Compare for before/after");
+      expect(result.instructions).toContain("Image for screenshots");
       expect(result.instructions).toContain("Slashy");
       expect(result.instructions).toContain("Open in Slashy for a verified matching open_in_slashy");
       expect(result.instructions).toContain("Copy draft");
@@ -279,6 +286,7 @@ describe("Assistant rules",()=>{
       const prompt=result.instructions!;
       expect(prompt).toContain("one next action");
       expect(prompt).toContain("If BB Generative UI is active");
+      expect(prompt).toContain("Compare for before/after");
       expect(prompt).toContain("Otherwise use plain text");
       expect(prompt).toContain("login links only on request");
       expect(prompt).toContain("Open in Slashy for a verified matching open_in_slashy");

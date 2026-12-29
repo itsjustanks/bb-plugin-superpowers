@@ -1,6 +1,8 @@
 ## Pick up a chat without reading it all again
 
-Open **Needs you** for decisions. Drafts and suggested replies sit below under **Optional follow-ups**.
+Open **Threads** above the composer. **Related** includes children in other projects. **All working** shows active threads across BB. Jump to one and your draft stays behind.
+
+Open **Needs you** for decisions. Drafts and suggested replies appear under **Optional follow-ups**.
 
 ## Start in BB
 
@@ -24,11 +26,11 @@ Open **Projects** in BB or **Project tools** in a parent chat. Overview fills a 
 
 Use **New thread** for an independent conversation or **New subthread** for a worker that reports back. Saving the first task connects a BB Tasks board. Switch between **List** and **Board**. Open a title to update it.
 
-For larger jobs, choose **+ → Agent swarm** in a parent chat. **Plan only** asks for the split first. **Plan and delegate** asks the parent to use economical workers and reserve a slot for independent review. You can edit the request before sending. The suggested count guides the coordinator. Provider usage depends on your configuration.
+Choose **+ → Agent swarm** in a parent chat. **Plan only** proposes a split. **Plan and delegate** asks the parent to assign workers and reserve a slot for independent review. Edit the request before sending.
 
 Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. One bot stays above the list on desktop. The tray opens the other bots and their inboxes.
 
-Drag related chats onto a folder. Give the folder a short brief and choose which chats receive it in their next session.
+Drag chats onto a folder and choose which receive its brief next session.
 
 Drag a pin while the rest stay alphabetical. Drag an avatar right over a parent to nest a chat or choose **Move to top level** for a child. On phones, hold the avatar first.
 
