@@ -3,7 +3,7 @@
 .sp-family-slot .sp-child-bar[data-inline] > .sp-browse-children { min-width:44px; padding-inline:.375rem; }
 .sp-pr-ribbon .sp-rail-toggle {
   display:grid; place-items:center; color:var(--muted-foreground); border-bottom:1px solid var(--border);
-  min-width:44px; min-height:44px; box-shadow:-.625rem 0 .875rem -.625rem var(--border);
+  min-width:44px; min-height:44px;
 }
 .sp-pr-ribbon .sp-project-rail {
   position:fixed; inset:auto; top:var(--sp-rail-top);
@@ -29,7 +29,7 @@
   .sp-pr-ribbon .sp-pr-mobile-bar > :is(.sp-pr-mobile,.sp-family-slot,.sp-pr-jump,.sp-rail-toggle) { border-bottom:0; }
   .sp-pr-ribbon .sp-pr-mobile-bar :is(button,.sp-pr-current,.sp-pr-jump) { min-height:44px; }
   .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-mobile :is(button,.sp-pr-current) { font-size:.8125rem; }
-  .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-mobile .sp-pr-current { padding-inline:.25rem; }
+  .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-mobile .sp-pr-current { padding-inline:.625rem; }
   .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-mobile .sp-project-strip button { padding-inline:.45rem; }
 }
 .sp-chat-rail {
@@ -45,3 +45,52 @@
 .sp-chat-rail svg { width:1.125rem; height:1.125rem; }
 .sp-chat-rail i { position:absolute; right:.375rem; top:.375rem; width:.375rem; height:.375rem;
   border-radius:50%; background:var(--primary); }
+
+/* Keep the thread and both BB panels mounted beneath the touch project. */
+.sp-project-screen {
+  position:fixed; inset:0; z-index:50; height:calc(100dvh - var(--bb-drawer-keyboard-inset,0px)); box-sizing:border-box;
+  background:var(--background); color:var(--foreground);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  display:flex; flex-direction:column; outline:none;
+}
+.sp-project-screen[hidden] { display:none; }
+.sp-project-screen > .sp-project { min-height:0; flex:1; }
+.sp-project-screen:has(.sp-pr-back-chat) .sp-project-exit { display:none; }
+.sp-project-exit { min-height:44px; padding-bottom:env(safe-area-inset-bottom); }
+.sp-project-screen .sp-pr-scroll { scrollbar-gutter:auto; overscroll-behavior-y:contain; padding-bottom:env(safe-area-inset-bottom); }
+.sp-project-screen .sp-pr-head .sp-pr-back-chat {
+  border:0; margin:0; padding-inline:.75rem; background:var(--pr-soft);
+  gap:.375rem; border-radius:.625rem; font-weight:550;
+}
+.sp-project-screen .sp-pr-back-chat svg { display:block; width:.875rem; height:.875rem; }
+@container sp-project (width > 22rem) {
+  .sp-project-screen .sp-pr-head .sp-pr-tabbar { gap:.375rem; align-items:center; padding-block:.25rem; }
+  .sp-project-screen .sp-pr-tabbar .sp-pr-jump { margin:0; }
+  .sp-project-screen .sp-pr-tabbar .sp-pr-back-chat { min-height:44px; }
+}
+@container sp-project (width <= 22rem) {
+  .sp-project-screen .sp-pr-head .sp-pr-back-chat { padding:0; }
+}
+@media (pointer:coarse) and (max-width:1100px) {
+  .sp-pr-ribbon .sp-pr-mobile-bar { padding-inline:.375rem; }
+  .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-mobile { padding-inline:0 .375rem; gap:.25rem; }
+  .sp-pr-ribbon .sp-pr-mobile-bar .sp-pr-current::after { inset-inline:.625rem; }
+  .sp-pr-ribbon .sp-pr-mobile-bar .sp-project-strip button { padding-inline:.25rem; }
+  .sp-pr-ribbon .sp-family-slot { margin-inline:.125rem; }
+}
+/* Only the edges with hidden content cast a shadow. No layer intercepts a
+   swipe or changes the width used by snap points and tab focus. */
+.sp-project-strip,.sp-pr-scroll,.sp-pr-ribbon .sp-project-rail {
+  --sp-start:transparent; --sp-end:transparent;
+  --sp-edge:color-mix(in srgb,var(--foreground) 14%,transparent);
+}
+:is(.sp-project-strip,.sp-pr-scroll,.sp-project-rail)[data-sp-before] { --sp-start:var(--sp-edge); }
+:is(.sp-project-strip,.sp-pr-scroll,.sp-project-rail)[data-sp-after] { --sp-end:var(--sp-edge); }
+.sp-project-strip { box-shadow:inset 12px 0 12px -12px var(--sp-start), inset -12px 0 12px -12px var(--sp-end); }
+.sp-project-strip:dir(rtl) { --sp-start:transparent; --sp-end:transparent; }
+.sp-project-strip:dir(rtl)[data-sp-before] { --sp-end:var(--sp-edge); }
+.sp-project-strip:dir(rtl)[data-sp-after] { --sp-start:var(--sp-edge); }
+.sp-pr-scroll,.sp-pr-ribbon .sp-project-rail {
+  box-shadow:inset 0 12px 12px -12px var(--sp-start), inset 0 -12px 12px -12px var(--sp-end),var(--sp-outer,0 0 transparent);
+}
+.sp-pr-ribbon .sp-project-rail { --sp-outer:0 6px 30px #0002; }

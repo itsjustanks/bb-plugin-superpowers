@@ -91,6 +91,7 @@ export function ProjectChannel({group,collapsed,sticky,activeThreadId,onOpen,ope
           title={t("project.newThread",{name})} onClick={()=>add(project.id)}><Icon name="Plus"/></button>}
         {project && expands ? <button type="button" className="sp-channel-toggle" aria-label={label}
           aria-controls={collapsed ? undefined : tree} aria-expanded={!collapsed} onClick={toggle}>
+          <span className="sp-channel-badge" data-unread={!!unread || undefined} aria-hidden="true">{extra}</span>
           <Icon name={collapsed ? "ChevronRight" : "ChevronDown"}/>
         </button> : null}
       </div>

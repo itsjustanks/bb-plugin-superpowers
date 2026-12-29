@@ -85,7 +85,7 @@ For a written handover, choose **+ → Inline brief → Catch me up**. Review th
 
 Keep **Threads** for a list of parent chats, or choose **View options → Projects** to group work by project. In Projects, the project row opens its project orchestrator. Expand it to see the other chats and subthreads. Switch back to Threads to see the original titles. You can change views on one device without changing anyone else’s layout.
 
-Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Swipe the tabs or use the down arrow to open project tools. Narrow panels keep the project name and a single view picker visible. Open the full project with the diagonal arrow, then use **Chat** to go back.
+Open **Projects** from BB’s menu to see every project, including ones with no chats yet. You can create tasks and save context before choosing an orchestrator. In any parent chat, **Project tools** opens beside your draft on desktop. Phones and small touch tablets open the chat first. Tap **Overview** or choose a section in **Project shortcuts** to use the full screen. **Chat** returns you to the same conversation and composer. On desktop the diagonal arrow expands the panel into a full project page.
 
 [![A project, its main conversation and the work beside it.](screenshots/project-home.png)](docs/guide.md#project-channels)
 

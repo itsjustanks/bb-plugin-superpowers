@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
+import { scrollEdges } from "../lib/scroll-edges";
 import { compactUsage, watchSidebar } from "../lib/duo-chrome";
 
 afterEach(()=>{
@@ -121,4 +122,29 @@ it("does not steal sidebar focus or modify a split view, a collapsed sidebar or 
   button.className="";
   expect(start()).toBeUndefined();
   expect(body.style.visibility).toBe("");
+});
+
+it.each(["tabs","page"])("shows %s edge hints only where content remains",kind=>{
+  const el=document.createElement("div");
+  if(kind==="tabs")el.className="sp-project-strip";
+  const size=kind==="tabs"?"Width":"Height";
+  const offset=kind==="tabs"?"scrollLeft":"scrollTop";
+  let extent=240;
+  Object.defineProperty(el,"client"+size,{value:120});
+  Object.defineProperty(el,"scroll"+size,{get:()=>extent});
+  const edges=()=>[el.hasAttribute("data-sp-before"),el.hasAttribute("data-sp-after")];
+  const move=(x:number)=>{el[offset]=x;el.dispatchEvent(new Event("scroll"));};
+  const release=scrollEdges(el);
+  expect(edges()).toEqual([false,true]);
+  move(50);
+  expect(edges()).toEqual([true,true]);
+  move(120);
+  expect(edges()).toEqual([true,false]);
+  extent=120;
+  move(0);
+  expect(edges()).toEqual([false,false]);
+  release?.();
+  extent=240;
+  move(45);
+  expect(edges()).toEqual([false,false]);
 });

@@ -128,8 +128,27 @@ it("offers the touch project picker on an unfolded device with a route to the or
   const view=await header(parent);
   const picker=await screen.findByLabelText<HTMLSelectElement>("Jump to project view");
   await waitFor(()=>expect([...picker.options].some(o=>o.text==="Project orchestrator (Launch)")).toBe(true));
-  fireEvent.change(picker,{target:{value:"knowledge"}});
-  expect(view.inspection.experimental_panelCalls).toHaveLength(1);
+  vi.stubGlobal("fetch",vi.fn(async (_url:string,{body}:RequestInit)=>
+    Response.json(JSON.parse(String(body)).action==="status"
+      ? {projectId:"proj_a",entries:[],revision:0}
+      : {projectId:"proj_a",boards:[],rows:[],next:null,board:null})));
+  picker.focus();
+  fireEvent.change(picker,{target:{value:"chats"}});
+  const project=await screen.findByRole("dialog",{name:"Studio project"});
+  expect(project.classList.contains("sp-project-screen")).toBe(true);
+  expect(project.querySelector('.sp-project[data-section="chats"]')).toBeTruthy();
+  fireEvent.click(button("Overview"));
+  fireEvent.click(await screen.findByRole("button",{name:"Set status"}));
+  fireEvent.change(screen.getByLabelText("Status update"),{target:{value:"Keep this draft"}});
+  fireEvent.click(button("Chat"));
+  await waitFor(()=>expect(document.activeElement).toBe(picker));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  fireEvent.change(picker,{target:{value:"overview"}});
+  expect((await screen.findByLabelText<HTMLTextAreaElement>("Status update")).value).toBe("Keep this draft");
+  fireEvent.keyDown(document,{key:"Escape"});
+  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+  expect(view.inspection.experimental_panelCalls).toEqual([]);
+  expect(view.inspection.navigateCalls).toEqual([]);
   fireEvent.change(picker,{target:{value:"orchestrator"}});
   expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:lead.id}]);
 });

@@ -1,13 +1,15 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 
 // BB owns this viewport. This can be a drawer, a desktop sidebar or a pane.
 // Never walk the shell DOM or scroll the document to move between threads.
-export function useScrollArea(scroller: HTMLElement, trackHeight: boolean, compact: boolean, inset: number) {
+export function useScrollArea(scroller: HTMLElement, trackHeight: boolean, compact: boolean, inset: number, head?:RefObject<HTMLElement|null>) {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [farFromTop, setFarFromTop] = useState(false);
   useLayoutEffect(() => {
     if (!scroller) return;
+    const bar=compact?head?.current:null;
     const update = () => {
+      bar?.toggleAttribute("data-scrolled",scroller.scrollTop>1);
       setFarFromTop(scroller.scrollTop > scroller.clientHeight * 0.8);
     };
     const measure = () => {
@@ -21,8 +23,9 @@ export function useScrollArea(scroller: HTMLElement, trackHeight: boolean, compa
     return () => {
       scroller.removeEventListener("scroll", update);
       observer?.disconnect();
+      bar?.removeAttribute("data-scrolled");
     };
-  }, [scroller, trackHeight]);
+  }, [scroller, trackHeight, compact, head]);
 
   useLayoutEffect(() => {
     if (!scroller) return;

@@ -1,6 +1,6 @@
 ## Pick up a chat without reading it all again
 
-Your checkout test is running and another agent needs a decision. Open **Needs you** for the decision. Drafts and suggested replies sit below under **Optional follow-ups**.
+Open **Needs you** for decisions. Drafts and suggested replies sit below under **Optional follow-ups**.
 
 ## Start in BB
 
@@ -10,11 +10,11 @@ Your checkout test is running and another agent needs a decision. Open **Needs y
 
 ## Keep work organised
 
-Switch between **Threads** and **Projects** in **View options**. The project row opens its orchestrator. Choose another parent in **Overview**. Expand it to see the other chats and their children.
+Switch between **Threads** and **Projects** in **View options**. Tap a project for its orchestrator or expand it for other threads. Change the orchestrator in **Overview**.
 
-Choose **Projects** from BB’s menu or **Project tools** in a parent chat. Phones and small touch tablets start in the chat. Swipe the tabs or use the view picker.
+Open **Projects** in BB or **Project tools** in a parent chat. On mobile, **Overview** and **Project shortcuts** open full screen. Tap **Chat** to return to your draft.
 
-- Post a status update in **Overview**. See past work and storage in **Chats**.
+- Review blockers and suggested status updates in **Overview**. See past work and storage in **Threads**.
 - Use **Move in sidebar** to group an existing conversation under another project. To use a different checkout, choose **Continue in a project…** and review the handoff.
 - In **Context**, see BB’s workspace instructions and edit the root guide. Check **Context sources** to see what is shared. Open **Skills** or **Files** for that workspace.
 - Open **Knowledge** to browse private files. Choose an excerpt to add to a chat draft.
@@ -22,7 +22,7 @@ Choose **Projects** from BB’s menu or **Project tools** in a parent chat. Phon
 
 ## Give each agent a clear job
 
-Use **New chat** for an independent conversation or **New subthread** for a worker that reports back. Save a task and BB Tasks connects the first board for you. Switch between **List** and **Board**, then open a title to update it in BB Tasks.
+Use **New thread** for an independent conversation or **New subthread** for a worker that reports back. Saving the first task connects a BB Tasks board. Switch between **List** and **Board**. Open a title to update it.
 
 For larger jobs, choose **+ → Agent swarm** in a parent chat. **Plan only** asks for the split first. **Plan and delegate** asks the parent to use economical workers and reserve a slot for independent review. You can edit the request before sending. The suggested count guides the coordinator. Provider usage depends on your configuration.
 

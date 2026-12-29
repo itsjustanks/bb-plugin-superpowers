@@ -1,3 +1,4 @@
+import { scrollEdges } from "@/lib/scroll-edges";
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   experimental_useSidebarThreads, useBbNavigate, useSettings, type PluginNavPanelProps,
@@ -43,7 +44,7 @@ export const projectTabs = [
 export type ProjectSection = typeof projectTabs[number][0] | "storage";
 type Tab=ProjectSection;
 type Side={
-  threadId:string;select:(tab:Tab)=>void;close:()=>void;paused?:boolean;
+  threadId:string;select:(tab:Tab)=>void;close:()=>void;paused?:boolean;fullscreen?:boolean;
   retain?:(draft:{threadId:string;projectId:string}|null)=>void;
 };
 const filters = [
@@ -175,7 +176,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
           onClick={()=>nav.toPluginPanel("project")}><Icon name="Folder"/></button>
         <div className="sp-pr-name"><span>Project</span><h2 title={name}>{name}</h2></div>
         <div className="sp-pr-actions">
-          {side && <button type="button" className="sp-pr-gear sp-pr-expand" title="Open full project" aria-label="Open full project"
+          {side && !side.fullscreen && <button type="button" className="sp-pr-gear sp-pr-expand" title="Open full project" aria-label="Open full project"
             onClick={()=>expand(requested)}><Icon name="ArrowUpRight"/></button>}
           <ProjectSettings href={project.settingsHref} name={name}/>
           {(active.length>0 || tab!=="overview") && <button type="button" className="sp-pr-primary" aria-label="New thread"
@@ -183,12 +184,12 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
         </div>
       </header>
       <div className="sp-pr-tabbar">
-        {(side?compact:!!backTo) && <button type="button" className="sp-pr-back-chat" aria-label="Chat"
+        {(side?side.fullscreen || compact:!!backTo) && <button type="button" className="sp-pr-back-chat" aria-label="Chat"
           title={backTo?"Return to "+backTo.displayTitle:"Return to chat"} onClick={()=>{
           if(side)side.close();
           else if(backTo){beforeOpen(backTo);nav.toThread(backTo.id);}
         }}><Icon name="ArrowLeft"/><span>Chat</span></button>}
-        <nav className="sp-project-strip" aria-label="Project views">
+        <nav ref={scrollEdges} className="sp-project-strip" aria-label="Project views">
         {projectTabs.map(([key,label])=><button type="button" key={key} aria-current={selected===key?"page":undefined}
           ref={selected===key?current:undefined}
           onClick={()=>{if(key!==requested)go(key);}}>{label}</button>)}
@@ -196,21 +197,21 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
         <ProjectJump selected={selected} go={go}/>
       </div>
     </div>
-    {(tab==="knowledge" || writingKnowledge) && <div className="sp-pr-scroll" hidden={tab!=="knowledge"}>
+    {(tab==="knowledge" || writingKnowledge) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="knowledge"}>
       <div className="sp-pr-inner sp-pr-library">
         <ProjectKnowledge projectId={projectId} current={parent} inChat={!!side} onWriting={keepKnowledge}/>
       </div>
     </div>}
-    {(tab==="memory" || writingMemory) && <div className="sp-pr-scroll" hidden={tab!=="memory"}>
+    {(tab==="memory" || writingMemory) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="memory"}>
       <div className="sp-pr-inner"><ProjectMemory key={projectId} projectId={projectId} onWriting={keepMemory}/></div>
     </div>}
-    {(guides || editingGuide) && <div className="sp-pr-scroll" hidden={!guides}>
+    {(guides || editingGuide) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={!guides}>
       <div className="sp-pr-inner">
         <ProjectContext project={project} threads={active} current={origin??parent} onReading={keepGuide}
           tab={guides} onNavigate={go} selected={checkout} select={selectCheckout} inChat={!!side}/>
       </div>
     </div>}
-    {(tab==="tasks" || writingTask) && <div className="sp-pr-scroll" hidden={tab!=="tasks"}>
+    {(tab==="tasks" || writingTask) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="tasks"}>
       <div className="sp-pr-inner">
         <div className="sp-pr-panels sp-pr-task-columns">
           <div className="sp-pr-task-main">
@@ -228,7 +229,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
     {tab==="storage" && <div className="sp-pr-return">
       <button type="button" className="sp-pr-link" onClick={()=>go("chats")}><Icon name="ArrowLeft"/>Back to threads</button>
     </div>}
-    {draftParent && <div className="sp-pr-scroll" hidden={tab!=="overview"}>
+    {draftParent && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="overview"}>
       <div className="sp-pr-inner sp-pr-compose">
         {creating ? <ProjectSubthread projectId={projectId} active={tab==="overview"} parent={creating} close={endDraft} opened={id=>{
           draft(undefined);
@@ -238,7 +239,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
           <button type="button" className="sp-pr-link" onClick={endDraft}>Back to overview</button></div>}
       </div>
     </div>}
-    {((tab==="overview" && !draftParent) || posting) && <div className="sp-pr-scroll" hidden={tab!=="overview" || !!draftParent}>
+    {((tab==="overview" && !draftParent) || posting) && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="overview" || !!draftParent}>
       <div className="sp-pr-inner">
         {!!blockers.length && <ProjectBlockers key={projectId} rows={blockers} close={side?.close}/>}
         <ProjectStatus projectId={projectId} lastChild={lastChild} close={side?.close} threads={active} active={tab==="overview" && !draftParent && !side?.paused} onWriting={keepUpdate}/>
@@ -248,7 +249,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
     </div>}
     {tab==="artifacts" || tab==="storage" ? <ProjectLibrary projectId={projectId} section={tab}/> :
       (tab==="connections" || tab==="chats") &&
-      <div className="sp-pr-scroll" key={tab}>
+      <div ref={scrollEdges} className="sp-pr-scroll" key={tab}>
         <div className="sp-pr-inner">
           {tab==="connections" ? <ProjectConnections name={name} projectId={projectId} personal={project.isPersonal} threads={active}/> :
             <ProjectChats all={threads} projects={projects} project={project} threads={active} go={go} side={side} settings={settings} directory={directory}/>}

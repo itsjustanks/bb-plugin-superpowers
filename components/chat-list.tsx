@@ -193,7 +193,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   // the host scroller. On phones only the tabs stay in view.
   const topHeight = useHeight(touch ? topRef : dockRef);
   const { treeRef, expanded, folded, toggleChat, toggleBranch, onTreeKeyDown } = useChatTree(scroller, topHeight);
-  const scrollArea = useScrollArea(scroller, rail || !touch, touch, topHeight);
+  const scrollArea = useScrollArea(scroller, rail || !touch, touch, topHeight, topRef);
   const focusTop = () => {
     // Do not open the software keyboard or shift the host drawer.
     const target = searchToggle.current ??

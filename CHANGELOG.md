@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0
+
+- Open **Overview**, **Threads** and other project views full screen on phones and small touch tablets. Tap **Chat** to return to the same conversation and composer. Desktop keeps its side panel.
+- Swipe the padded tabs or open **Project shortcuts**. Subtle edge shadows show where there’s more to scroll. The mobile sidebar groups project counts with their arrows and gives thread titles more room.
+- Review **Needs attention** and follow a blocker to its thread. When a worker finishes, review a suggested update from existing BB activity and saved recaps. Only you can save the update. No additional model calls or prompt text.
+- Use the compact header and collapsible chat rail on supported touch layouts. Closing the right panel restores the sidebar unless you changed it yourself.
+
 ## 0.31.0
 
 - Open the conversation first on phones and small touch tablets. In narrow project panels, switch views from one menu or expand the project and return to the original chat.

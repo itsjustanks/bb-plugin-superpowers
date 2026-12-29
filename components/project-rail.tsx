@@ -1,4 +1,5 @@
-import { useId, useRef } from "react";
+import { scrollEdges } from "@/lib/scroll-edges";
+import { useCallback, useId, useRef } from "react";
 import { ProjectJump, projectTabs, type ProjectSection } from "./project-home";
 import { Icon, Sparkles } from "./ui/icon";
 
@@ -10,14 +11,19 @@ const icons:Record<Exclude<ProjectSection,"storage">,string>={
 // The browser's top layer keeps the shortcuts inside BB's usable viewport
 // without reserving a permanent column over the chat or its composer.
 export function ProjectRail({go,orchestrator,waiting}:{
-  go:(tab:ProjectSection)=>void;orchestrator?:{label:string;open:()=>void};waiting:number;
+  go:(tab:ProjectSection,opener?:HTMLElement|null)=>void;orchestrator?:{label:string;open:()=>void};waiting:number;
 }) {
   const id=useId();
+  const trigger=useRef<HTMLButtonElement>(null);
   const rail=useRef<HTMLElement>(null);
+  const attach=useCallback((node:HTMLElement|null)=>{
+    rail.current=node;
+    return scrollEdges(node);
+  },[]);
   if(typeof HTMLElement==="undefined" || !HTMLElement.prototype.showPopover)
     return <ProjectJump go={go} orchestrator={orchestrator}/>;
   return <>
-    <button type="button" popoverTarget={id} className="sp-rail-toggle" aria-label="Project shortcuts"
+    <button type="button" ref={trigger} popoverTarget={id} className="sp-rail-toggle" aria-label="Project shortcuts"
       title="Project shortcuts" onClick={e=>{
         const b=e.currentTarget.getBoundingClientRect();
         const style=rail.current?.style;
@@ -26,11 +32,11 @@ export function ProjectRail({go,orchestrator,waiting}:{
       }}><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
         {[2,11].flatMap(x=>[2,11].map(y=><rect key={x+"-"+y} x={x} y={y} width="6.5" height="6.5" rx="1.6"/>))}
       </svg></button>
-    <nav popover="auto" id={id} ref={rail} className="sp-project-rail" aria-label="Project shortcuts">
+    <nav popover="auto" id={id} ref={attach} className="sp-project-rail" aria-label="Project shortcuts">
       {orchestrator && <button type="button" onClick={()=>{rail.current?.hidePopover();orchestrator.open();}}>
         <Icon name="ArrowUpRight"/><span>{orchestrator.label}</span></button>}
       {projectTabs.map(([section,title])=><button type="button" key={section} onClick={()=>{
-        rail.current?.hidePopover();go(section);
+        rail.current?.hidePopover();go(section,trigger.current);
       }}>
         {section==="skills" ? <Sparkles/> : section==="knowledge" ?
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>

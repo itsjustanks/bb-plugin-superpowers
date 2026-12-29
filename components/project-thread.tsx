@@ -1,6 +1,8 @@
+import { ProjectScreen } from "./project-screen";
+import { scrollEdges } from "@/lib/scroll-edges";
 import { DuoChrome } from "./duo-chrome";
 import { ProjectRail } from "./project-rail";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import {
   experimental_useAppPanel, experimental_useSidebarThreads, experimental_useTabVisible, useBbNavigate, useSettings,
   type ExperimentalThreadHeaderRowProps, type ExperimentalThreadTabProps,
@@ -71,7 +73,7 @@ export function ProjectRibbon(props:ExperimentalThreadHeaderRowProps) {
   const {values}=useSettings();
   const settings=parseSettings(values);
 
-  return <><DuoChrome/><ParentProject key={props.threadId} {...props} bots={settings.assistantThreadId}/></>;
+  return <><DuoChrome/><ParentProject key={JSON.stringify([props.projectId,props.threadId])} {...props} bots={settings.assistantThreadId}/></>;
 }
 
 function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProps & {bots:string}) {
@@ -80,6 +82,12 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   const compact=useIsCompactViewport();
   const tablet=useMediaQuery("(pointer: coarse) and (max-width: 1100px)");
   const chatFirst=compact || tablet;
+  const [screen,setScreen]=useState<{tab:ProjectSection|null;opener:HTMLElement|null}>();
+  const select=useCallback((tab:ProjectSection|null)=>setScreen(prev=>({tab,opener:prev?.opener??null})),[]);
+  const close=useCallback(()=>select(null),[select]);
+  function show(tab:ProjectSection,focused:Element|null=document.activeElement) {
+    setScreen({tab,opener:focused instanceof HTMLElement ? focused : null});
+  }
   const {status,projects,threads}=experimental_useSidebarThreads(active);
   const project=projects.find(p=>p.id===projectId);
   const rows=useMemo(()=>threads.filter(t=>t.projectId===projectId && !t.isHidden && !t.isArchived && t.archivedAt==null),[threads,projectId]);
@@ -109,23 +117,25 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
     label:projectOrchestratorLabel(lead.displayTitle),
     open:()=>{beforeOpen(lead);nav.toThread(lead.id);},
   }:undefined;
-  if(chatFirst)return <div className="sp-pr-ribbon">
+  const overlay=screen && <ProjectScreen projectId={projectId} threadId={threadId} name={name}
+    tab={screen.tab} select={select} close={close} opener={screen.opener}/>;
+  if(chatFirst)return <>{overlay}<div className="sp-pr-ribbon">
     <div className="sp-pr-mobile-bar">
     <nav className="sp-pr-mobile" aria-label={name+" project views"}>
       <button type="button" className="sp-pr-full" title={"Open full "+name+" project"}
-        aria-label={"Open full "+name+" project"} onClick={full}><Icon name="Folder"/><span>{name}</span></button>
+        aria-label={"Open full "+name+" project"} onClick={e=>show("overview",e.currentTarget)}><Icon name="Folder"/><span>{name}</span></button>
       <span aria-current="page" className="sp-pr-current" title={lead?.id===threadId?projectOrchestratorLabel(lead.displayTitle):"Chat"}>Chat</span>
-      <div className="sp-project-strip">
-      {projectTabs.map(([id,label])=><button type="button" key={id} onClick={()=>open(id)}>
+      <div ref={scrollEdges} className="sp-project-strip">
+      {projectTabs.map(([id,label])=><button type="button" key={id} onClick={e=>show(id,e.currentTarget)}>
         {label}{id==="overview" && waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>)}
       </div>
     </nav>
     <div className="sp-family-slot" data-sp-family-slot={threadId}/>
-    <ProjectRail go={open} orchestrator={orchestrator} waiting={waiting}/>
+    <ProjectRail go={show} orchestrator={orchestrator} waiting={waiting}/>
     </div>
-  </div>;
-  return <div className="sp-pr-ribbon">
+  </div></>;
+  return <>{overlay}<div className="sp-pr-ribbon">
     <div role="group" aria-label="Project context">
       <button type="button" className="sp-pr-breadcrumb" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={full}>
@@ -144,5 +154,5 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
         {waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>
     </div>
-  </div>;
+  </div></>;
 }
