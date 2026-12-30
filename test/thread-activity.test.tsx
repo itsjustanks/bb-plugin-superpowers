@@ -44,6 +44,16 @@ it("registers a compact segment in the native composer context row",async()=>{
   expect(p.onToggle).toHaveBeenCalledOnce();
 });
 
+it.each([false, true])("marks only a standalone activity row for joining the composer (expanded: %s)",isExpanded=>{
+  const self={pluginId:"superpowers",key:"superpowers/thread-activity"};
+  const p={...props(),isExpanded,segments:[self]};
+  const view=renderSlot({component:threadActivity.summary},p,options());
+  expect(screen.getByRole("button").hasAttribute("data-sp-activity-solo")).toBe(true);
+  view.unmount();
+  renderSlot({component:threadActivity.summary},{...p,segments:[self,{pluginId:"bb--core",key:"bb--core/example"}]},options());
+  expect(screen.getByRole("button").hasAttribute("data-sp-activity-solo")).toBe(false);
+});
+
 it("includes visible peers, forks and nested agents exactly once without attributing hidden work",()=>{
   const snapshot=projectActivity("proj_a",[...rows, ...rows,
     thread("archive",{archivedAt:10}),thread("hidden",{isHidden:true}),

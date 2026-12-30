@@ -6,7 +6,25 @@ const shell = "[data-app-composer][data-promptbox-shell]:not([data-inline-messag
 const stack = "> :first-child:not([data-follow-up-composer-anchor])";
 const box = '> [data-follow-up-composer-anchor] [data-bb-plugin="bb--composer"] form[data-promptbox]:not([data-promptbox-voice-active])';
 const glow = `${shell}:has(${stack} [data-sp-composer-glow]) ${box}`;
+// BB owns the context section. Only join a standalone Superpowers row to
+// an immediately following Queue or the stock follow-up editor. Other
+// segments, intervening cards and inline editors keep BB's layout.
+const solo = '> div:first-child > [data-bb-plugin="superpowers"] > [role="group"] > [data-sp-activity-solo]';
+const activity = `${shell}:has(${box}) ${stack} > section:has(${solo})`;
+const queue = "+ section > header[data-queued-messages-mode]";
 const css = `
+${activity}:is(:last-child, :has(${queue})) {
+  /* Mirror Queue's padding and overlap, including the two-unit stack gap. */
+  padding-bottom: calc(3 * var(--spacing));
+  margin-bottom: calc(-5 * var(--spacing));
+  border-bottom-width: 0;
+  border-radius: calc(var(--radius) + 4px) calc(var(--radius) + 4px) 0 0;
+}
+${activity} > div:first-child { padding: 0; }
+/* Leave the activity toggle reachable below the project tabs on short screens. */
+${activity}:has(${queue}:not([data-queued-messages-mode="collapsed"])) {
+  --sp-activity-results-limit: clamp(6rem, 100dvh - 34rem, 30dvh);
+}
 @media (forced-colors: none) {
   ${PALETTE.map(color =>
     `${shell}:has(${stack} [data-sp-composer-glow="${color.id}"]) { --sp-composer-glow: ${swatch(color)}; }`

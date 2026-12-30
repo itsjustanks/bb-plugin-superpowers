@@ -103,7 +103,7 @@ function Summary(props:Props) {
     content = <span className="sp-activity-line"><Preview row={featured}/></span>;
   }
   return <button type="button" className="sp-activity-peek" ref={props.toggleRef} onClick={props.onToggle}
-    title={title} aria-expanded={props.isExpanded}>
+    data-sp-activity-solo={props.segments.length === 1 || undefined} title={title} aria-expanded={props.isExpanded}>
     <span className="sr-only">{title}{featured && !compact && " ·"}</span>{" "}
     {content}
     {!compact && more>0 && <span className="sp-activity-more" aria-hidden="true">+{more}</span>}
