@@ -48,6 +48,8 @@ Each working thread counts once, even with several background agents. BB reports
 
 Only the open chat’s live checklist is read for the preview. A visible row refreshes it when Superpowers receives a plan report and every 30 seconds while the chat is active. Other threads use BB’s sidebar metadata. No prompts, model calls or history scans are involved. Discussing a topic in a chat does not create a separate thread.
 
+In the desktop sidebar, standard two-line rows can mirror the current step from the selected chat. A collapsed project or parent can show which thread is busy. The sidebar uses the same activity data without opening other chats. Compact rows and phones keep their short labels.
+
 The row stays hidden in a one-thread project without background agents or other active threads. Turn it off in **This device → Reading and history → Thread activity above the composer**.
 
 ## Work so far

@@ -157,6 +157,8 @@ export const en = {
   "status.waitingReply": "Waiting for your reply",
   "status.sendFailed": "Message failed to send",
   "status.error": "Stopped with an error",
+  "status.blocked": "Blocked",
+  "status.commands": {one:"{count} command", other:"{count} commands"},
   "status.working": "Working",
   "status.provisioning": "Preparing the environment",
   "status.waitingForHost": "Waiting for the machine",

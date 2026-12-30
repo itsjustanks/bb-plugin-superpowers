@@ -58,7 +58,7 @@ The dashboard stays in the chat’s storage. A future edit can update the same p
 
 ## Pick up where you left off
 
-Look above the composer for the open chat’s current step under **Now**, or the name of a thread in progress under **Working on**. Open the row to see **Related** threads, including children working in another project. **All working** shows active threads across BB. Select one to jump there. Your draft stays in the original chat.
+Look above the composer for the open chat’s current step under **Now**, or the name of a thread in progress under **Working on**. The desktop sidebar can show the same step and a running child’s name. Open the row to see **Related** threads, including children working in another project. **All working** shows active threads across BB. Select one to jump there. Your draft stays in the original chat.
 
 [![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 

@@ -145,7 +145,7 @@ export function activityDetails({thread, status}: ActivityRow) {
   return details;
 }
 
-export function activityDuration({thread, status}: ActivityRow, now: number) {
+export function activityDuration({thread, status}: Pick<ActivityRow,"thread"|"status">, now: number) {
   // A thread's transition time isn't the start of its background jobs.
   const start = thread.experimental_statusChangedAt;
   if (status !== "Working" || thread.status !== "active" || !start || start > now) return "";

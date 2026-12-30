@@ -11,6 +11,7 @@ import { conciseUpdate } from "@/lib/work-so-far";
 import { activityDetails, activityDuration, activityOrder, featuredActivity, projectActivity, type ActivityRow } from "@/lib/thread-activity";
 import { beforeOpen } from "@/lib/visits";
 import { useDeviceToggle } from "./device-settings";
+import { useDisplayedStep } from "./sidebar-run";
 import { useTaskPlan } from "./chat-tasks";
 import { Icon } from "./ui/icon";
 import "./thread-activity.css";
@@ -64,6 +65,7 @@ function CurrentStep({row, fallback}: {row: ActivityRow; fallback: ActivityRow})
     ? plan.steps.find(s=>s.status === "active" || s.status === "blocked") : null;
   const text = step && conciseUpdate(step.text, 140);
   const blocked = step?.status === "blocked";
+  useDisplayedStep(row.thread, text, blocked);
   return <span className="sp-activity-line" ref={root} data-step={text ? true : undefined}>
     {text && typeof plan === "object" ? <>
       <ActivityLabel kind={blocked ? "attention" : "running"} label={blocked ? "Blocked" : "Now"} text={text}/>{" "}

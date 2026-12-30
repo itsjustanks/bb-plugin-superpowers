@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Icon } from "@/components/ui/icon";
+import { SidebarRun, sidebarWorker } from "./sidebar-run";
 import { ChatMenu } from "./chat-menu";
 import { providerLabel } from "@/lib/provider-sessions";
 import { orchestratorTitle } from "@/lib/project-leads";
@@ -13,6 +14,7 @@ import { ProjectColorSubmenu, useProjectColors } from "./project-colors";
 import type { FollowUp } from "@/lib/chat-activity";
 
 type ChannelProps = {
+  desktopNow?: number;
   followUp?: FollowUp;
   group: ProjectGroup;
   collapsed: boolean;
@@ -27,7 +29,7 @@ type ChannelProps = {
 };
 
 // These rows belong to the sidebar, never to BB's chat or drag registries.
-export function ProjectChannel({group,followUp,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children,add}: ChannelProps) {
+export function ProjectChannel({group,desktopNow,followUp,collapsed,sticky,activeThreadId,onOpen,open,overview,toggle,children,add}: ChannelProps) {
   const t = useT();
   const tree = useId();
   const summary = useId();
@@ -53,21 +55,26 @@ export function ProjectChannel({group,followUp,collapsed,sticky,activeThreadId,o
   const busy = lane === "attention" || lane === "working";
   const status = busy ? t(lane === "attention" ? "status.waiting" : "status.working") :
     selected && !hint ? t("project.role") : null;
+  const worker = desktopNow !== undefined && lane === "working" && !hint && lead
+    ? sidebarWorker(members.flatMap(chat=>[chat.thread,...chat.children]),activeThreadId) : undefined;
   const label = t(collapsed ? "folder.expand" : "folder.collapse", { name });
   const count = extra ? t("project.threads", {count:extra}) : main ? null : t("project.outside");
   const button = (
     <button type="button" data-channel-name="" data-chat-id={main?.thread.id} aria-current={active && main ? "page" : undefined}
       aria-label={project ? t("project.open",{name}) : label}
-      aria-expanded={project ? undefined : !collapsed} aria-describedby={summary}
+      aria-expanded={project ? undefined : !collapsed} aria-describedby={worker ? summary+" "+summary+"-work" : summary}
       disabled={!!project && directory?.isLoading} aria-busy={!!project && directory?.isLoading || undefined}
       title={[destination || (project ? t("project.open",{name}) : label), count, unread && t("project.unread",{count:unread})].filter(Boolean).join(" · ")} onClick={project ? open : toggle}>
       <span className="sp-channel-icon" aria-hidden="true">
         <Icon name={pins ? "Pin" : "Folder"}/>
-        {busy && <span data-lane={lane} className="chat-lane-dot chat-pulse"/>}
+        {busy && !worker && <span data-lane={lane} className="chat-lane-dot chat-pulse"/>}
       </span>
       <span className="sp-channel-label">{name}
         {start && <span aria-hidden="true">{t("project.startLead")}</span>}
-        {lead && <span aria-hidden="true" className="sp-channel-meta">
+        {worker && desktopNow !== undefined ? <span className="sp-channel-meta" id={summary+"-work"}>
+          <SidebarRun thread={worker} selected={worker.id===activeThreadId} now={desktopNow}
+            named={worker.id!==lead?.thread.id}/>
+        </span> : lead && <span aria-hidden="true" className="sp-channel-meta">
           {hint && <><strong data-follow-up={followUp}>{hint}</strong> · </>}
           {[status, !(busy && hint) && providerLabel(lead.thread.providerId)].filter(Boolean).join(" · ")}
           {!selected && !hint && lead.thread.displayTitle!==name && lead.thread.displayTitle!==orchestratorTitle(name) && <> · <bdi>{lead.thread.displayTitle}</bdi></>}

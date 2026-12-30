@@ -445,6 +445,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   });
   const renderBranch = (chat: Chat) => (
     <SubThreadRows
+      desktop={!touch}
       followUps={focused ? activity.followUps : undefined}
       row={chat}
       protection={protection}
@@ -482,6 +483,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       workFor?.(id, muted);
     const props = {
       row: chat,
+      desktop: !touch && !search && !archiveMode ? {activeThreadId} : undefined,
       focused,
       waiting: !!waiting?.length,
       followUp: focused ? activity.followUps.get(id) : undefined,
@@ -683,7 +685,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                     note(emptyText)
                   ) : page ? (
                     page.groups.map((group, index) => channels ? (
-                      <ProjectChannel add={startLead} key={group.key} group={groups[index]!}
+                      <ProjectChannel desktopNow={touch ? undefined : now} add={startLead} key={group.key} group={groups[index]!}
                         followUp={focused && group.main ? activity.followUps.get(group.main.thread.id) : undefined}
                         collapsed={channel.closed.has(group.key)}
                         sticky={settings.stickyHeadings} activeThreadId={activeThreadId} onOpen={open}

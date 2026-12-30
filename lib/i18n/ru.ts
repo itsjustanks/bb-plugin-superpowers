@@ -157,6 +157,8 @@ export const ru: Messages = {
   "status.waitingReply": "Ждёт ответа",
   "status.sendFailed": "Сообщение не отправилось",
   "status.error": "Упал с ошибкой",
+  "status.blocked": "Заблокировано",
+  "status.commands": {one:"{count} команда", few:"{count} команды", many:"{count} команд", other:"{count} команды"},
   "status.working": "Работает",
   "status.provisioning": "Готовит окружение",
   "status.waitingForHost": "Ждёт машину",

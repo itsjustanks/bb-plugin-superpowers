@@ -26,6 +26,7 @@ import { sidebarReason, type Parent } from "@/lib/child-archive";
 import { earlier, sessionOf } from "@/lib/provider-sessions";
 import type { FollowUp } from "@/lib/chat-activity";
 import { laneOf, statusMessage } from "@/lib/status";
+import { activityDuration, liveStatus } from "@/lib/thread-activity";
 import { formatChatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useChat } from "./chat-context";
@@ -107,6 +108,7 @@ function ChildStatus({ node, followUp }: { node: ChildNode; followUp?: FollowUp 
 }
 
 function ChildRow({
+  desktop,
   followUp,
   main, provider, parentId, disclosure,
   onArchive,
@@ -117,6 +119,7 @@ function ChildRow({
 }: {
   followUp?: FollowUp;
   main: boolean;
+  desktop:boolean;
   parentId: string;
   disclosure: { count: number; expanded: boolean; onToggle: () => void } | null;
   onArchive?: (button: HTMLButtonElement) => void;
@@ -129,6 +132,7 @@ function ChildRow({
   const { i18n } = useChat();
   const { t } = i18n;
   const { thread } = node;
+  const elapsed = desktop && activityDuration({thread,status:liveStatus(thread)},now);
   const [renaming, setRenaming] = useState(false);
   const [review, setReview] = useState(false);
   const handle = useRef<HTMLButtonElement>(null);
@@ -236,7 +240,7 @@ function ChildRow({
           {main && <span className="sp-main-label">{t("main.label")}</span>}
           {thread.isUnread ? <span className="chat-unread size-1.5 shrink-0 rounded-full" aria-hidden="true" /> : null}
           {!earlier(thread) && <span className="sp-child-time shrink-0 tabular-nums text-muted-foreground">
-            {formatChatTime(Math.max(thread.updatedAt, thread.latestAttentionAt), now, i18n)}
+            {elapsed || formatChatTime(Math.max(thread.updatedAt, thread.latestAttentionAt), now, i18n)}
           </span>}
         </a>
       </ThreadActionsContextMenu>
@@ -254,6 +258,7 @@ function ChildRow({
 
 /** The opened children, under their chat: a guide line on the left, one small row each. */
 export function SubThreadRows({
+  desktop = false,
   followUps,
   row,
   nested = false,
@@ -268,6 +273,7 @@ export function SubThreadRows({
   onOpen,
 }: {
   row: Chat;
+  desktop?: boolean;
   nested?: boolean;
   followUps?: ReadonlyMap<string, FollowUp>;
   folded: ReadonlySet<string>;
@@ -319,6 +325,7 @@ export function SubThreadRows({
       >
         {shown.map((node) => (
           <ChildRow
+            desktop={desktop}
             followUp={followUps?.get(node.thread.id)}
             key={node.thread.id}
             node={nested ? { ...node, depth: node.depth + 1 } : node}

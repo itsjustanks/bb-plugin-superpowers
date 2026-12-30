@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.0
+
+- Above the composer, see the current step or a thread name. Expand the row to see providers, elapsed time, and background work. On narrow screens a tap reveals more of the step.
+- In the desktop sidebar, see the selected chat’s current step, activity in a folded child, and how long a thread has been running. The sidebar reuses the visible step and BB’s existing activity data.
+- **Work so far** keeps earlier updates available and hides the empty waiting card during the first task.
+
 ## 0.35.0
 
 - Open **Threads** above the composer to see related work, including children in another project. Switch to **All working** to find active threads across BB. Select a thread to open it.

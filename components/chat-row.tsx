@@ -27,6 +27,7 @@ import { defaultProfile, shortcutIds, type AssistantProfile } from "@/lib/assist
 import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
 import { laneOf, statusMessage } from "@/lib/status";
+import { SidebarRun, sidebarWorker } from "./sidebar-run";
 import { BotTray } from "./bot-home";
 import { Grip } from "./sidebar-order";
 import { reasonFor, type FollowUp } from "@/lib/chat-activity";
@@ -255,6 +256,7 @@ function useMutedIcon(thread: Chat["thread"]): string | null {
 
 export function ChatRow({
   row,
+  desktop,
   active,
   now,
   provider,
@@ -277,6 +279,7 @@ export function ChatRow({
   onOpen,
 }: {
   row: Chat;
+  desktop?: { activeThreadId:string | null };
   active: boolean;
   now: number;
   provider: ProviderSummary | null;
@@ -342,7 +345,12 @@ export function ChatRow({
   const accent = agent || assistant || thread.isPinned ? swatch(avatarProfile?.color
     ? colorById(avatarProfile.color) : colors.threadColorOf(thread, row.project?.id ?? null)) : undefined;
   const compact = details === "minimal" || (!assistant && settings.density === "compact");
+  // Keep search matches, handoff counts, bot preferences and placement visible.
   const sessions = sessionOf(thread);
+  const worker = desktop && !compact && !assistant && !sessions && !filed && !waiting &&
+    !followUp && display.lane === "working" && thread.status !== "error"
+    ? sidebarWorker(subThreads?.expanded ? [thread] : [thread, ...row.children], desktop.activeThreadId)
+    : undefined;
   const providerName = provider?.displayName ?? thread.providerId;
   const mutedIcon = useMutedIcon(thread);
   const muted = mutedIcon !== null ? (
@@ -484,21 +492,24 @@ export function ChatRow({
                       <Icon name="Pin" aria-label={t(onResetPin ? "order.placed" : "row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
                     ) : null}
                   </span>
-                  {focused && !shortcut && (subThreads || thread.isPinned) ?
+                  {!shortcut && (worker || (focused && (subThreads || thread.isPinned))) ?
                     <span className="sr-only">{stamp}</span> : stamp}
                 </span>
                 <span className="sp-location flex items-center">
-                  <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
-                  {agent && (!details || details === "provider") && !parentTitle && !snippet &&
-                    <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
-                  {filed ?? (details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
-                    <span className="sp-provider-caption" data-role-detail={agent && !details && !sessions || undefined} title={providerName}>
-                      <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
-                      <span className="truncate">{providerName}</span>
-                      {sessions && !earlier(thread) && <span className="sp-previous-count">+{sessions.ids.length - 1} earlier</span>}
-                    </span> :
-                    <WhereLine row={row} provider={provider} showProject={showProject || details === "workspace"}
-                      showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />)}
+                  {worker ? <SidebarRun thread={worker} selected={worker.id===desktop?.activeThreadId}
+                    named={worker.id!==thread.id} now={now}/> : <>
+                    <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
+                    {agent && (!details || details === "provider") && !parentTitle && !snippet &&
+                      <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
+                    {filed ?? (details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
+                      <span className="sp-provider-caption" data-role-detail={agent && !details && !sessions || undefined} title={providerName}>
+                        <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3 shrink-0" />
+                        <span className="truncate">{providerName}</span>
+                        {sessions && !earlier(thread) && <span className="sp-previous-count">+{sessions.ids.length - 1} earlier</span>}
+                      </span> :
+                      <WhereLine row={row} provider={provider} showProject={showProject || details === "workspace"}
+                        showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />)}
+                  </>}
                   {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
                 </span>
                 {snippet !== undefined ? <Snippet match={snippet} /> : null}

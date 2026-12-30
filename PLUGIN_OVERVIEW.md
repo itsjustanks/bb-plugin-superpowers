@@ -1,6 +1,6 @@
 ## Pick up a chat without reading it all again
 
-Open **Threads** above the composer. **Related** includes children in other projects. **All working** shows active threads across BB. Jump to one and your draft stays behind.
+See the current step above the composer or in the desktop sidebar. Expand for elapsed times. **Related** includes children in other projects. **All working** shows active threads across BB. Jump to one and your draft stays behind.
 
 Open **Needs you** for decisions. Drafts and suggested replies appear under **Optional follow-ups**.
 
@@ -30,11 +30,11 @@ Choose **+ → Agent swarm** in a parent chat. **Plan only** proposes a split. *
 
 Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. One bot stays above the list on desktop. The tray opens the other bots and their inboxes.
 
-Drag chats onto a folder and choose which receive its brief next session.
+Drag chats into folders to share a brief.
 
 Drag a pin while the rest stay alphabetical. Drag an avatar right over a parent to nest a chat or choose **Move to top level** for a child. On phones, hold the avatar first.
 
-Moving a chat keeps its workspace and children. BB can notify the new parent and start a turn. Check both chat names before choosing **Move chat**.
+Check both names before moving a chat. BB can notify the new parent and start a turn.
 
 ## Keep the work you need
 

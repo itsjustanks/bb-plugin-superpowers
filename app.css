@@ -1785,3 +1785,27 @@
   .sp-child-bar:has(.sp-family-lead) .sp-children-unit,
   .sp-child-bar:has(.sp-family-lead) .sp-browse-children > svg:last-child { display:none; }
 }
+
+/* Desktop activity fits the existing metadata line, including pinned rows. */
+.superpowers .sp-desktop-run {
+  display:flex; flex:1; align-items:center; gap:.375rem; min-width:0;
+  font-size:var(--sp-copy); font-weight:480; line-height:1.35; letter-spacing:-.005em;
+  color:color-mix(in srgb,var(--sidebar-foreground) 79%,var(--sidebar-background,var(--background)));
+}
+.superpowers .sp-desktop-run > [aria-hidden] {
+  flex:none; width:.6875rem; height:.6875rem; border-radius:50%;
+}
+.superpowers .sp-desktop-run > .chat-spinner {
+  border:2px solid var(--chat-lane);
+  border-inline-start-color:color-mix(in srgb,var(--chat-lane) 25%,transparent);
+  animation-duration:1.35s;
+}
+.superpowers .sp-desktop-run > .chat-lane-dot { width:.4375rem; height:.4375rem; }
+.superpowers .sp-desktop-run .sp-elapsed {
+  margin-inline-start:auto; flex:none; font-variant-numeric:tabular-nums;
+  color:var(--muted-foreground); font-size:var(--sp-stamp); font-weight:430;
+}
+.superpowers .sp-roomy:has(.sp-desktop-run) .sp-title { font-weight:550; letter-spacing:-.012em; }
+@media (prefers-reduced-motion:reduce) {
+  .superpowers .sp-desktop-run > .chat-spinner { animation:none; }
+}
