@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.37.1
+
+- “Working on” matches the native Queue label’s size, weight and line height, including changes to BB UI Scale.
+- When activity is the only context control, the whole row is tappable and sits flush against Queue or the composer. Opening both lists on short screens leaves more room for the activity toggle.
+
 ## 0.37.0
 
 - Busy project rows name the working thread. Choose the thread count for a grouped list, or use the chevron to expand the tree. Hover, focus or hold a subtitle for a preview.
