@@ -76,9 +76,13 @@ The check runs locally on eligible English drafts. It makes no model calls. Pref
 
 [![Needs you puts a decision first and separates an unsent draft and a suggested reply. Activity shows working and queued chats.](screenshots/showcase/focus.png)](docs/guide.md#find-work)
 
-The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Waiting for input** first, followed by **Errors**. Each row opens the exact chat, including a child waiting for your answer. **Optional follow-ups** starts open with unsent drafts and suggested replies. A neutral count appears when only optional items remain. On mobile, use the **All chats** menu to switch views or tap the count beside it to open **Needs you** directly.
+The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Decisions** first, followed by **Failed work**. Each row opens the exact chat, including a child waiting for your answer. **Optional follow-ups** starts open with unsent drafts and suggested replies. A neutral count appears when only optional items remain. On mobile, use the **All chats** menu to switch views or tap the count beside it to open **Needs you** directly.
 
-**Activity** shows working, queued and unread chats. **All** takes you back to the tree.
+Open **Live activity** from **Activity** or **Needs you** to find work across projects. Filter by status or search by project, provider or thread. Expand a result for the current step, saved recap and **Thread health** when available. Choose **All chats** to check an idle thread.
+
+In the sidebar, select a project’s thread count for a grouped list. The chevron expands the tree in place. Hover or keyboard-focus a row for a preview. On touchscreens, hold its subtitle or timestamp.
+
+In your project orchestrator, expand **Threads → Related → Orchestrator inbox** to review decisions, failures and ready suggestions. Open a thread to respond or choose **Add to draft** to ask the orchestrator for advice. You control what gets sent. [Activity limits and privacy](docs/guide.md#thread-activity)
 
 Open **Since your last visit** to see recent replies, supporting files and a saved recap where available. The summary loads on demand. You can also reopen **Chat tools → Tools → Recent activity**.
 

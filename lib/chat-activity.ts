@@ -20,7 +20,8 @@ export function attentionTime(thread: Thread) {
 export function reasonFor(t: Thread): Reason | null {
   if (t.hasPendingInteraction || t.indicator === "waiting-for-input") return "reply";
   const lane = laneOf(t);
-  if (lane === "attention" || t.status === "error") return "failed";
+  if (lane === "attention" || t.status === "error" || t.runtimeStatus === "error") return "failed";
+  if (t.runtimeStatus==="waiting-for-host") return "queued";
   if ((t.indicator === "queued-waiting" || t.queuedWork === "waiting") &&
       t.status !== "active" && t.runtimeStatus !== "active") return "queued";
   if (lane === "working") return "working";
@@ -32,7 +33,7 @@ export function reasonFor(t: Thread): Reason | null {
 // evidence that work is still running. Keep reasonFor() for actual work.
 export function maySuggest(thread: Thread) {
   const state = reasonFor(thread);
-  return !thread.isHidden && !thread.isArchived && thread.status === "idle" &&
+  return !thread.isHidden && !thread.isArchived && thread.archivedAt==null && thread.status === "idle" &&
     (state === null || state === "unread");
 }
 
@@ -43,6 +44,7 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
     rows.set(thread.id, thread);
     for (const child of children) rows.set(child.id, child);
   }
+  const included=new Map<string,Thread>();
   const needs: Destination[] = [];
   const followUps = new Map<string, FollowUp>();
   const activity: Destination[] = [];
@@ -52,7 +54,8 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
   for (const root of chats) {
     if (muted.has(root.thread.id)) continue;
     for (const thread of [root.thread, ...root.children]) {
-      if (thread.isHidden || thread.isArchived || muted.has(thread.id)) continue;
+      if (thread.isHidden || thread.isArchived || thread.archivedAt!=null || muted.has(thread.id) || included.has(thread.id)) continue;
+      included.set(thread.id,thread);
       const state = reasonFor(thread);
       let reason: Destination["reason"] | null = state;
       if (state === null || state === "unread") {
@@ -86,7 +89,7 @@ export function chatActivity(chats: readonly Chat[], muted: ReadonlySet<string>,
       ? attentionTime(b.thread) - attentionTime(a.thread) || a.thread.id.localeCompare(b.thread.id)
       : Math.max(b.thread.updatedAt, b.thread.latestAttentionAt) - Math.max(a.thread.updatedAt, a.thread.latestAttentionAt));
   for (const group of previews.values()) group.sort(order);
-  return { needs: needs.sort(order), activity: activity.sort(order), totals, previews, followUps,
+  return { threads:[...included.values()], needs: needs.sort(order), activity: activity.sort(order), totals, previews, followUps,
     counts, required: counts.reply + counts.failed };
 }
 export type ChatActivity = ReturnType<typeof chatActivity>;

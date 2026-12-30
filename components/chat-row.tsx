@@ -423,6 +423,7 @@ export function ChatRow({
             data-chat-parent={assistant?.parent}
             data-chat-depth={assistant?.parent ? 1 : undefined}
             data-sidebar-thread-id={thread.id}
+            data-sp-peek={worker?.id ?? thread.id}
             data-chat-anchor=""
             aria-current={active ? "page" : undefined}
             aria-keyshortcuts={shortcut?.ariaKeyshortcuts}

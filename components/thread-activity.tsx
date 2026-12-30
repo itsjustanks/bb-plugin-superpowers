@@ -13,6 +13,7 @@ import { beforeOpen } from "@/lib/visits";
 import { useDeviceToggle } from "./device-settings";
 import { useDisplayedStep } from "./sidebar-run";
 import { useTaskPlan } from "./chat-tasks";
+import { OrchestratorReview } from "./orchestrator-review";
 import { Icon } from "./ui/icon";
 import "./thread-activity.css";
 
@@ -28,7 +29,7 @@ function useActivity({projectId,threadId}:Input) {
     const snapshot = projectActivity(projectId, threads, new Set(projectNames.keys()));
     const current = snapshot.rows.find(row => row.thread.id === threadId);
     if (current?.thread.projectId !== projectId) return null;
-    return { ...snapshot, current, projectNames };
+    return { ...snapshot, current, projectNames, threads, projects };
   }, [enabled,status,threads,projects,projectId,threadId]);
 }
 
@@ -55,8 +56,8 @@ function Preview({row}: {row: ActivityRow}) {
   return <ActivityLabel kind={row.kind} label={label} text={row.thread.displayTitle}/>;
 }
 
-// At most one live plan, scoped to the open chat. Never ask other threads
-// for their steps. The observer also pauses reads in hidden panes.
+// This composer only watches the open chat’s plan. The observer pauses
+// reads in hidden panes. Sidebar previews have separate one-off reads.
 function CurrentStep({row, fallback}: {row: ActivityRow; fallback: ActivityRow}) {
   const {root, plan, visible} = useTaskPlan<HTMLSpanElement>({
     threadId:row.thread.id, projectId:row.thread.projectId,
@@ -179,12 +180,14 @@ function Expanded(props:Props) {
     return labels;
   }, [all,data,props.projectId]);
   if (!data) return null;
-  const open = ({thread}:ActivityRow)=>{
+  const jump = (thread:ActivityRow["thread"])=>{
     props.onToggle();
     if (thread.id===props.threadId) return;
     beforeOpen(thread);
     nav.toThread(thread.id);
   };
+  const results=<Results key={all?"all":"related"} rows={all ? data.runningRows : data.rows}
+    projectNames={projectNames} threadId={props.threadId} open={({thread})=>jump(thread)}/>;
   return <section className="sp-thread-activity" aria-label="Thread activity" onKeyDown={e=>{
     if (e.key==="Escape" && !e.nativeEvent.isComposing) {
       e.stopPropagation();
@@ -198,8 +201,8 @@ function Expanded(props:Props) {
       <button type="button" aria-pressed={all} onClick={()=>setAll(true)} title="Working threads across all projects">All working <span>{data.runningRows.length}</span></button>
       <button type="button" data-collapse aria-label="Close thread activity" ref={props.collapseRef} onClick={props.onToggle}><Icon name="X"/></button>
     </header>
-    <Results key={all?"all":"related"} rows={all ? data.runningRows : data.rows}
-      projectNames={projectNames} threadId={props.threadId} open={open}/>
+    {all ? results : <OrchestratorReview current={data.current.thread} threads={data.threads}
+      projects={data.projects} open={jump}>{results}</OrchestratorReview>}
   </section>;
 }
 

@@ -1,3 +1,4 @@
+import { SidebarPeek } from "./thread-peek";
 import { beforeOpen } from "@/lib/visits";
 import { useTouchLayout } from "@/hooks/use-touch-layout";
 import { useNow } from "@/hooks/use-now";
@@ -668,6 +669,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
               aria-label={t("list.label")}
               className="px-1.5 pb-2"
             >
+              {status==="ready" && !archiveMode && !drag.dragging && <SidebarPeek list={listRef} threads={threads}/>}
               {showHome && status === "ready" && <FolderHome key={currentFolder.id} folder={currentFolder}
                 rows={chats} projects={projects} activity={activity} />}
               <DndContext {...drag.dnd}>
@@ -685,7 +687,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
                     note(emptyText)
                   ) : page ? (
                     page.groups.map((group, index) => channels ? (
-                      <ProjectChannel desktopNow={touch ? undefined : now} add={startLead} key={group.key} group={groups[index]!}
+                      <ProjectChannel followUps={activity.followUps} desktopNow={touch ? undefined : now} add={startLead} key={group.key} group={groups[index]!}
                         followUp={focused && group.main ? activity.followUps.get(group.main.thread.id) : undefined}
                         collapsed={channel.closed.has(group.key)}
                         sticky={settings.stickyHeadings} activeThreadId={activeThreadId} onOpen={open}

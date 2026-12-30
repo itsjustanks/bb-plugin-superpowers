@@ -88,7 +88,7 @@ export function SidebarRun({thread,selected,now,named}:Run) {
   };
   const detail = label();
   const name = named ? thread.displayTitle : providerLabel(thread.providerId);
-  const summary = step ? (step.blocked ? detail+" · "+step.text : detail)
+  const summary = step ? (named ? name+" · " : "")+(step.blocked ? detail+" · "+step.text : detail)
     : named && detail === t("status.working") ? name : detail+" · "+name;
   const full = [...new Set([thread.displayTitle,detail,step?.text,providerLabel(thread.providerId),elapsed])]
     .filter(Boolean).join(" · ");

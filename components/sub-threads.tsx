@@ -195,6 +195,7 @@ function ChildRow({
           href={thread.href}
           data-chat-anchor=""
           data-chat-id={thread.id}
+          data-sp-peek={thread.id}
           data-chat-parent={parentId}
           data-chat-depth={node.depth}
           aria-current={active ? "page" : undefined}

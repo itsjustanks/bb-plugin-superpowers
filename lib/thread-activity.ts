@@ -19,13 +19,14 @@ export function liveStatus(thread: Thread): Status {
     case "active": return "Working";
     case "starting": return "Starting";
   }
+  if (indicator==="runtime" || indicator==="working-draft") return "Working";
   if (activity.backgroundAgents || indicator === "background-agent") return "Background agent";
   if (activity.backgroundCommands || indicator === "background-command") return "Background command";
   if (activity.workflows || indicator === "workflow") return "Workflow running";
   if (activity.planMode || indicator === "plan-mode") return "Planning";
   if (queuedWork === "waiting" || indicator === "queued-waiting") return "Queued";
   if (status === "pending" || runtimeStatus === "pending") return "Not started";
-  if (indicator === "draft" || indicator === "working-draft") return "Draft";
+  if (indicator === "draft") return "Draft";
   if (thread.isUnread || indicator === "unread-success") return "Unread";
   return "Idle";
 }

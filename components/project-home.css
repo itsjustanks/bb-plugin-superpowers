@@ -405,24 +405,10 @@
   .sp-check-in > button:hover,.sp-check-picks label:hover { background:var(--pr-surface); }
 }
 
-/* The drawer has a separate disclosure target. Group its count and chevron
-   to leave room for titles without sacrificing the new-thread action. */
-.sp-channel-badge { display:none; }
 .superpowers[data-phone] .sp-list-head[data-scrolled] {
   box-shadow:0 8px 12px -10px color-mix(in srgb,var(--sidebar-foreground) 30%,transparent);
 }
 .superpowers[data-phone] [data-sp-channel] > .sp-channel-row { min-height:max(50px,3.125rem); }
-.superpowers[data-phone] .sp-channel-row:has(.sp-channel-toggle) .sp-channel-count { display:none; }
-.superpowers[data-phone] .sp-channel-row .sp-channel-toggle {
-  flex:none; width:auto; min-width:44px; gap:.15rem; padding-inline:.1875rem;
-}
-.superpowers[data-phone] .sp-channel-badge {
-  display:inline-grid; place-items:center; min-width:1.25rem; min-height:1.25rem;
-  padding-inline:.2rem; border-radius:.375rem; font-size:.75rem; font-variant-numeric:tabular-nums;
-}
-.superpowers[data-phone] .sp-channel-badge[data-unread] {
-  background:color-mix(in srgb,var(--sp-channel-accent) 18%,transparent); color:var(--sidebar-foreground);
-}
 .superpowers[data-phone] .sp-channel-rows {
   padding-inline-start:clamp(18px,1.375rem,26px); margin-block:.1875rem .5rem;
 }

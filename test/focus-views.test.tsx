@@ -79,7 +79,7 @@ describe("Focused sidebar", () => {
     await setup(false,true);
     fireEvent.click(button("Needs you 3"));
     const tab = within(screen.getByRole("region", {name:"Needs you"}));
-    expect(tab.getAllByRole("heading").map(el=>el.textContent)).toEqual(["Waiting for input 1","Errors 2"]);
+    expect(tab.getAllByRole("heading").map(el=>el.textContent)).toEqual(["Decisions 1","Failed work 2"]);
     expect(tab.getByRole("link",{name:/Ship/}).textContent).toContain("Message failed to send · Studio");
     expect(tab.getByRole("link",{name:/Build/}).textContent).toContain("Stopped with an error");
   });

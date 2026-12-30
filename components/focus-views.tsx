@@ -3,6 +3,9 @@ import { type PluginSidebarProject, experimental_useSidebarNavigation, experimen
 import { activityGroups, attentionTime, type ChatActivity, type Destination, type FocusView } from "@/lib/chat-activity";
 import { shortChatTime } from "@/lib/time";
 import { useChat, useT } from "./chat-context";
+import { DecisionLabel } from "./decision-label";
+import { ActivitySheet } from "./activity-sheet";
+import { activityDuration, liveStatus } from "@/lib/thread-activity";
 import { Avatar } from "./chat-row";
 import { Icon } from "./ui/icon";
 
@@ -82,7 +85,7 @@ function Target({ item, open, active, children, preview = false }: {
 }) {
   const { thread, root, reason } = item;
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
-  return <a href={thread.href} data-sidebar-thread-id={thread.id} data-chat-anchor="" data-reason={reason}
+  return <a href={thread.href} data-sp-peek={thread.id} data-sidebar-thread-id={thread.id} data-chat-anchor="" data-reason={reason}
     aria-current={active === thread.id ? "page" : undefined} draggable={false}
     data-chat-parent={preview ? root.thread.id : undefined} data-chat-depth={preview ? 1 : undefined}
     onPointerDown={splitProps.onPointerDown} onClick={e => {
@@ -139,7 +142,7 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
     counts.suggestion && t("focus.suggestionCount", { count: counts.suggestion }),
   ].filter(Boolean).join(" · ");
 
-  function row(item: Destination) {
+  function row(item: Destination,index:number) {
     const { thread, reason, root } = item;
     const parent = item.parent ?? (thread.id !== root.thread.id ? root.thread : null);
     const project = names.get(thread.projectId) || t("folder.personal");
@@ -159,7 +162,8 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
       <strong title={thread.displayTitle}>{thread.displayTitle}</strong>
       <time title={new Date(time).toLocaleString()}>{shortChatTime(time, now, i18n)}</time>
       <div title={label + " · " + context}>
-        {reason === "reply" ? <span className="sr-only">{label} </span> : <>{label} · </>}
+        {reason === "reply" && index<6
+          ? <DecisionLabel key={thread.id+"-"+time} thread={thread}/> : label} · {""}
         {project}
         {parent && <> <SubthreadArrow /> <span>{parent.displayTitle}</span></>}
       </div>
@@ -168,9 +172,9 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
 
   return <section className="sp-focus-list sp-needs-list" aria-label={t("status.waiting")}>
     {!required && !optional && <p role="status"><Icon name="Check" className="size-4" />{t("focus.clear")}</p>}
-    {counts.reply > 0 && <h3>{t("focus.waiting")} <span>{counts.reply}</span></h3>}
+    {counts.reply > 0 && <h3>{t("pulse.decisions")} <span>{counts.reply}</span></h3>}
     {needs.slice(0, Math.min(counts.reply, limit)).map(row)}
-    {counts.failed > 0 && limit > counts.reply && <h3>{t("focus.errors")} <span>{counts.failed}</span></h3>}
+    {counts.failed > 0 && limit > counts.reply && <h3>{t("pulse.failed")} <span>{counts.failed}</span></h3>}
     {needs.slice(counts.reply, Math.min(required, limit)).map(row)}
     {optional > 0 && limit >= required && <>
       <button type="button" className="sp-follow-toggle" aria-controls={disclosure}
@@ -178,7 +182,12 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
         <span><strong>{t("focus.followUps")}</strong><small>{detail}</small></span>
         <Icon name={followUpsOpen ? "ChevronDown" : "ChevronRight"} className="size-4 shrink-0" />
       </button>
-      <div id={disclosure} hidden={!followUpsOpen}>{followUpsOpen && needs.slice(required, limit).map(row)}</div>
+      <div id={disclosure} hidden={!followUpsOpen}>{followUpsOpen && <>
+        {counts.draft>0 && <h3>{t("row.draft")} <span>{counts.draft}</span></h3>}
+        {needs.slice(required,Math.min(required+counts.draft,limit)).map(row)}
+        {counts.suggestion>0 && required+counts.draft<limit && <h3>{t("focus.suggestion")} <span>{counts.suggestion}</span></h3>}
+        {needs.slice(required+counts.draft,limit).map(row)}
+      </>}</div>
     </>}
     {summary && limit >= (followUpsOpen ? needs.length : required) &&
       <button type="button" onClick={more} className="sp-other-activity">
@@ -190,6 +199,20 @@ function NeedsList({ snapshot, active, open, more, limit, now, projects, followU
 }
 
 export function FocusList(props: FocusProps) {
+  const {snapshot,projects,open}=props;
+  const t=useT();
+  const names=useMemo(()=>new Map(projects.map(p=>[p.id,p.name])),[projects]);
+  return <>
+    <ActivitySheet title={t("pulse.label")} subtitle={t("pulse.subtitle")}
+      centre threads={snapshot.threads} onOpen={open} projects={names} followUps={snapshot.followUps}>
+      <Icon name="Layers"/><span>{t("pulse.label")}</span>
+      <small>{snapshot.totals.working} {t("status.working").toLocaleLowerCase()}</small><Icon name="ChevronRight"/>
+    </ActivitySheet>
+    <Feed {...props}/>
+  </>;
+}
+
+function Feed(props: FocusProps) {
   const { i18n } = useChat();
   if (props.view === "needs") return <NeedsList {...props} />;
   const { snapshot, active, open, limit, now } = props;
@@ -201,15 +224,18 @@ export function FocusList(props: FocusProps) {
       const { thread, reason, root } = item;
       if (reason !== "working" && reason !== "queued" && reason !== "unread") return null;
       const parent = item.parent ?? (thread.id !== root.thread.id ? root.thread : null);
+      const status=liveStatus(thread);
+      const duration=activityDuration({thread,status},now);
       return <Fragment key={thread.id}>
         {entries[i - 1]?.reason !== reason && <h3>{t(labels[reason])} · {snapshot.totals[reason]}</h3>}
         <Target item={item} active={active} open={open}>
           <Avatar size="md" row={{ ...root, thread, lane: null }} />
           <strong title={thread.displayTitle}>{thread.displayTitle}</strong>
-          <time title={new Date(thread.updatedAt).toLocaleString()}>{shortChatTime(thread.updatedAt, now, i18n)}</time>
+          <time title={new Date(thread.updatedAt).toLocaleString()}>{duration || shortChatTime(thread.updatedAt, now, i18n)}</time>
           <div>
             {reason === "working" && <span className="chat-lane-text" data-lane="working">
-              <i aria-hidden className="chat-spinner" />{t("status.working")} · </span>}
+              <i aria-hidden className="chat-spinner" />{status==="Working"?t("status.working"):status} · </span>}
+            {reason==="queued" && <span>{status==="Waiting for host"?t("status.waitingForHost"):t("focus.queued")} · </span>}
             {reason === "unread" && thread.indicator === "unread-success" &&
               <span data-lane="done" className="chat-lane-text">{t("status.done")} · </span>}
             {parent?.displayTitle ?? (root.project?.name || t("folder.personal"))}</div>

@@ -47,7 +47,7 @@ it.each([false,true])("keeps pins in their projects, opens the active branch and
   expect(root.dataset.chatId).toBe("thr_pin");
   expect(root.title).toContain("Project orchestrator (Rollout) · 2 threads");
   expect(root.querySelector(".sp-channel-meta")?.textContent).toContain("Rollout");
-  expect(root.querySelector(".sp-channel-count")?.textContent).toBe("2");
+  expect(button("Launch · 2 threads").textContent).toContain("2");
   expect(ids(groups[0]!)).toEqual(["thr_new"]);
   expect(groups[0]!.querySelector('[data-chat-id="thr_leaf"]')).toBeTruthy();
   expect(groups[0]!.querySelectorAll('[data-chat-id="thr_pin"]')).toHaveLength(1);
@@ -167,4 +167,20 @@ it("keeps sibling parents and their own branches separate after a project orches
   expect(group.querySelector('[data-chat-id="thr_leaf"]')).toBeNull();
   fireEvent.click(group.querySelector<HTMLButtonElement>("[data-chat-row] .sp-disclosure")!);
   expect(group.querySelector('[data-chat-id="thr_leaf"]')?.getAttribute("data-chat-parent")).toBe("thr_pin");
+});
+
+it("keeps the activity count separate from the disclosure and jumps to the exact child",async()=>{
+  const {view}=await setup();
+  fireEvent.click(button("Collapse Launch"));
+  fireEvent.click(button("Launch · 2 threads"));
+  const sheet=within(screen.getByRole("dialog"));
+  expect(sheet.getByText("Test build")).toBeTruthy();
+  expect(sheet.getByText("Planning")).toBeTruthy();
+  expect(sheet.queryByText("Prototype")).toBeNull();
+  expect(sheet.queryByText("Rollout")).toBeNull();
+  fireEvent.change(sheet.getByRole("searchbox"),{target:{value:"build"}});
+  expect(sheet.queryByText("Planning")).toBeNull();
+  expect(view.inspection.navigateCalls).toHaveLength(0);
+  fireEvent.click(sheet.getByText("Test build"));
+  expect(view.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"thr_leaf"}]);
 });

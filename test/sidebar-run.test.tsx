@@ -58,3 +58,12 @@ it("doesn't treat a blocked step as spinning work",()=>{
   expect(screen.getByText("Blocked · Need sandbox access")).toBeTruthy();
   expect(pane.container.querySelector(".chat-spinner")).toBeNull();
 });
+
+it("keeps the worker name beside the current step on a parent",()=>{
+  function Row(){
+    useDisplayedStep(current,"Confirm refunds",false);
+    return <ChatProvider><SidebarRun {...input} named/></ChatProvider>;
+  }
+  renderSlot({component:Row},{});
+  expect(screen.getByText("Checkout · Confirm refunds")).toBeTruthy();
+});

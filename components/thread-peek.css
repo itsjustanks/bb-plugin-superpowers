@@ -1,0 +1,13 @@
+.sp-thread-peek {
+  position:fixed; z-index:70; box-sizing:border-box; padding:.8rem .9rem;
+  overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-radius:.8125rem;
+  background:var(--popover); color:var(--popover-foreground); box-shadow:0 6px 24px #0002;
+  font-size:.875rem; line-height:1.45; overflow-wrap:anywhere;
+}
+.sp-thread-peek strong { font-weight:580; }
+.sp-peek-info { font-size:.8125rem; line-height:1.5; overflow-wrap:anywhere; }
+.sp-peek-info small { display:block; margin-top:.28rem; color:var(--muted-foreground); font-size:.75rem; }
+.sp-peek-info p { margin:.25rem 0 0; }
+.sp-peek-info b { font-weight:550; margin-inline-end:.25rem; }
+.sp-peek-info p + small { margin-top:.65rem; }
+.superpowers [data-sp-peek] :is(.sp-location,.sp-channel-meta,.sp-child-time,.sp-chat-time) { -webkit-touch-callout:none; }

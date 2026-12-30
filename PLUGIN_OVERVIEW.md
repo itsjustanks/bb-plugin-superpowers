@@ -1,8 +1,8 @@
 ## Pick up a chat without reading it all again
 
-See the current step above the composer or in the desktop sidebar. Expand for elapsed times. **Related** includes children in other projects. **All working** shows active threads across BB. Jump to one and your draft stays behind.
+See the current step above the composer. Select a project’s thread count in the sidebar or open **Activity → Live activity** across projects. Expand a thread to check context usage.
 
-Open **Needs you** for decisions. Drafts and suggested replies appear under **Optional follow-ups**.
+**Needs you** separates decisions, failures and optional follow-ups. The **Orchestrator inbox** under **Related** lets you add a thread to a review draft.
 
 ## Start in BB
 

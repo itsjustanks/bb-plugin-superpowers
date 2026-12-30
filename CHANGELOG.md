@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.0
+
+- Busy project rows name the working thread. Choose the thread count for a grouped list, or use the chevron to expand the tree. Hover, focus or hold a subtitle for a preview.
+- Open **Live activity** from **Activity** or **Needs you** to search across projects and check recent completions. Expand a result for a saved recap, current step and **Thread health**.
+- **Needs you** separates decisions and failures. Drafts and suggested replies stay optional. In a project orchestrator, **Related** includes an inbox with links to the original threads and an **Add to draft** action.
+- These views use BB activity and existing summaries. They never submit a reply, grant permission or start a model call.
+
 ## 0.36.0
 
 - Above the composer, see the current step or a thread name. Expand the row to see providers, elapsed time, and background work. On narrow screens a tap reveals more of the step.
