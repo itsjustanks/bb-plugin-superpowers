@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.1
+
+- The primary assistant fits in one sidebar row when idle. Select its name to chat, its avatar for settings or the phone to call.
+- **Team** lists assistants by name and role, with a checklist, inbox and settings for each. For one assistant, use **Tools**. Turn on **Show team shortcuts** to keep up to two additional assistants visible on this device.
+- The **Tasks** row appears when work needs attention, is running or is queued. Select a child’s title to jump directly to that chat.
+- The menu makes room for larger text on narrow phones. Closing it restores keyboard focus to the button that opened it.
+
 ## 0.38.0
 
 - Pin multiple assistants and open **Team** to see project orchestrators and independent bots together. Give each bot a role, purpose and optional briefing sources.
