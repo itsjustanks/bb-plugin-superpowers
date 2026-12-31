@@ -1,21 +1,15 @@
-.sp-team-pins,.sp-team-pins button,.sp-team-switch,.sp-team-node,.sp-team-node > div,
+.sp-team-pins button,.sp-team-switch,.sp-team-node,.sp-team-node > div,
 .sp-team-chart button,.sp-team-group h3,.sp-team-filter {
   display:flex; align-items:center; min-width:0; gap:.375rem;
 }
-.sp-team-pins,.sp-team-chart { font-size:var(--text-sm,.8125rem); line-height:1.4; }
-.sp-team-pins { padding:.125rem .375rem; gap:.125rem; }
+.sp-team-chart { font-size:var(--text-sm,.8125rem); line-height:1.4; }
 .sp-team-pins button,.sp-team-chart button,.sp-team-switch button {
   cursor:pointer; border-radius:.5rem; color:var(--muted-foreground);
   padding:.375rem .5rem; min-height:2rem; text-align:start; touch-action:manipulation;
 }
-.sp-team-pins button { font-size:var(--text-xs,.75rem); justify-content:center; }
-.sp-team-pins button:not(:last-child,:first-child) { flex:1; background:var(--sidebar-accent); color:var(--sidebar-foreground); }
-.sp-team-pins button:first-child { flex:none; width:2rem; }
-.sp-team-pins button:last-child { flex:none; margin-inline-start:auto; }
-.sp-team-pins button > span:last-child,.sp-team-lead bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.sp-team-pins button > span:first-child:not(:last-child),.sp-team-group button > span:first-child { flex:none; }
+.sp-team-lead bdi { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sp-team-group button > span:first-child { flex:none; }
 .sp-team-pins svg,.sp-team-group svg { width:.9375rem; height:.9375rem; flex:none; }
-.sp-team-pins button[aria-current] { box-shadow:inset 0 0 0 1px var(--ring); }
 .sp-team-switch { flex-wrap:wrap; padding:0 .875rem .5rem; gap:.125rem; font-size:var(--text-sm,.8125rem); }
 .sp-team-switch button[aria-pressed=true] { background:var(--muted); color:var(--foreground); font-weight:500; }
 .sp-bot-home .sp-team-switch .sp-order-start { min-height:2rem; margin:0 0 0 auto; background:none; padding-inline:.5rem; }
@@ -57,5 +51,82 @@
 }
 @media (pointer:coarse) {
   .sp-team-pins button,.sp-team-chart button,.sp-bot-home .sp-team-switch button { min-height:44px; min-width:44px; }
-  .sp-team-pins button { padding-inline:.25rem; }
+}
+
+/* Keep the visible label on phones. At the limits of split layouts use the
+   disclosure glyph or the pending count, retaining the full accessible name. */
+.superpowers .sp-assistant .sp-bot-tray {
+  width: auto; min-width: var(--sp-hit, 36px); min-height: var(--sp-hit, 36px);
+  display: flex; align-items: center; justify-content: center;
+  gap: .25rem; padding-inline: .5rem; margin-inline-end: 2px;
+  color: var(--sidebar-foreground); font-size: var(--sp-copy);
+  font-weight: 520; border-radius: .5rem;
+}
+.sp-bot-tray > svg { color: var(--muted-foreground); width: .875rem; height: .875rem; }
+.sp-bot-tray b { color: var(--sp-amber, var(--sidebar-foreground)); }
+@container sp-list (width < 15rem) or (width < 232px) {
+  .sp-bot-tray > span { display: none; }
+  .superpowers .sp-assistant .sp-bot-tray { padding-inline: 0; }
+  .sp-bot-tray > svg { width: 1rem; height: 1rem; }
+}
+@container sp-list (width < 220px) {
+  .sp-assistant > [data-chat-row]:has(.sp-disclosure) { flex-wrap: wrap; }
+  .superpowers .sp-assistant [data-chat-row]:has(.sp-disclosure) > [data-chat-anchor] { flex-basis: calc(100% - 96px); }
+  .sp-assistant .sp-disclosure ~ .sp-call-open { margin-inline-start: auto; }
+}
+.sp-team-pins { margin-block-start: .125rem; }
+.sp-team-pins button {
+  width: 100%; gap: var(--sp-avatar-gap); padding-inline: 0 .625rem;
+  color: var(--sidebar-foreground); font-size: var(--sp-title);
+}
+.sp-team-pins button[aria-current] { background: var(--sidebar-accent); }
+.sp-team-pins button > :first-child { width: 44px; flex: none; display: grid; place-items: center; color: var(--muted-foreground); }
+.sp-team-pins button > span:nth-child(2), .sp-team-pins small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-team-pins small { margin-inline-start: auto; color: var(--muted-foreground); font-size: var(--sp-copy); max-width: 42%; }
+.superpowers[data-phone] .sp-team-pins button { min-height: 44px; }
+
+/* Only the roster scrolls. Each action has a distinct hit area, even when
+   the drawer is too narrow for three separate labels beside a name. */
+.sp-bot-home { container: sp-bots / inline-size; }
+.sp-bot-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.sp-bot-home ul { padding: .25rem .625rem; margin: 0; border-block: 1px solid var(--border); }
+.sp-bot-home li { display: flex; align-items: center; gap: .125rem; padding-block: .25rem; }
+.sp-bot-home li + li { border-top: 1px solid var(--border); }
+.sp-bot-home li button {
+  display: flex; flex: none; align-items: center; justify-content: center;
+  position: relative; width: 44px; min-height: 44px; padding: .25rem;
+  cursor: pointer; border-radius: .5rem; color: var(--muted-foreground);
+  font-size: var(--text-sm,.8125rem); line-height: 1.4;
+}
+.sp-bot-home li button:first-child {
+  flex: 1; min-width: 0; gap: .625rem; padding: .375rem;
+  justify-content: flex-start; text-align: start;
+}
+.sp-bot-home li button:first-child > span:first-child {
+  display: grid; place-items: center; width: 1.875rem; height: 1.875rem;
+  border-radius: .625rem; color: white; flex: none;
+}
+.sp-bot-home li :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.sp-bot-home strong { color: var(--foreground); font-weight: 550; }
+.sp-bot-home small { font-size: var(--text-xs,.75rem); }
+.sp-bot-home li button b {
+  position: absolute; top: 0; inset-inline-end: 0; padding-inline: .25rem;
+  border-radius: .5rem; font-size: .6875rem;
+  background: var(--primary); color: var(--primary-foreground);
+}
+.sp-team-pref {
+  display: flex; align-items: center; gap: .625rem; min-height: 44px;
+  padding: .75rem 1rem; font-size: var(--text-xs,.75rem); color: var(--muted-foreground); line-height: 1.4;
+}
+label.sp-team-pref { display: flex; justify-content: space-between; color: var(--foreground); font-size: var(--text-sm,.8125rem); }
+@container sp-bots (width < 23rem) {
+  .sp-bot-home ul { padding-inline: .375rem; }
+  .sp-bot-home li { gap: 0; }
+  .sp-bot-home li button:first-child { gap: .5rem; }
+  .sp-bot-home .sp-team-switch { padding-inline: .5rem; gap: 0; }
+}
+@container sp-bots (width < 18rem) {
+  .sp-bot-home .sp-team-switch { padding-inline: .25rem; }
+  .sp-bot-home .sp-team-switch button, .sp-bot-home .sp-team-switch .sp-order-start { padding-inline: .25rem; }
+  .sp-bot-home li button:first-child > span:first-child { display: none; }
 }

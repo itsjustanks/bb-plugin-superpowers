@@ -28,7 +28,7 @@ import { roles, type Role } from "@/lib/assistant-rules";
 import { avatarLetter, type Chat } from "@/lib/model";
 import { laneOf, statusMessage } from "@/lib/status";
 import { SidebarRun, sidebarWorker } from "./sidebar-run";
-import { BotTray } from "./bot-home";
+import { BotTray, type BotTrayProps } from "./bot-home";
 import { Grip } from "./sidebar-order";
 import { reasonFor, type FollowUp } from "@/lib/chat-activity";
 import { formatChatTime, shortChatTime } from "@/lib/time";
@@ -298,7 +298,7 @@ export function ChatRow({
   focused?: boolean;
   waiting?: boolean;
   followUp?: FollowUp;
-  assistant?: { tray?: { count: number; open: (button: HTMLButtonElement) => void }; profile: AssistantProfile; touch: boolean; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
+  assistant?: { tray: BotTrayProps; profile: AssistantProfile; route: string | null; parent?: string; count?: number; edit: (trigger: HTMLButtonElement) => void };
   role?: Role;
   onRules?: (trigger: HTMLElement) => void;
   onResetPin?: () => void;
@@ -316,6 +316,9 @@ export function ChatRow({
   const ownLane = thread.status === "error" ? "attention" : laneOf(thread);
   const display = focused ? { ...row, busyChildren: 0,
     lane: ownLane ?? (!waiting && !subThreads?.expanded && row.lane === "working" ? "working" : null) } : row;
+  // An unread mark already indicates a finished reply. Leave the bot's
+  // secondary line for its role, a draft or work that still needs attention.
+  const statusRow = assistant && display.lane === "done" ? { ...display, lane: null } : display;
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const shortcut = useSidebarThreadShortcut(thread.id);
   const stamp = shortcut !== null ? (
@@ -369,12 +372,7 @@ export function ChatRow({
       <SubThreadToggle mixed={!!sessions} {...subThreads} />
     );
 
-  const picture = <Avatar row={display} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />;
-  const portrait = assistant?.count && !assistant.tray ? <span className="sp-inbox-avatar">
-    {picture}
-    <span className="sp-inbox-badge" aria-hidden="true" title="Pending inbox events">{assistant.count}</span>
-  </span> : picture;
-
+  const portrait = <Avatar row={display} size={compact && !assistant ? "sm" : "md"} profile={avatarProfile} />;
   const title = (
     <span className={cn("sp-title min-w-0 flex-1 truncate", row.unread ? "font-semibold text-foreground" : "font-medium")}>
       {assistant?.profile.name || aliasMatch?.name || <ThreadTitle threadId={thread.id} />}
@@ -394,7 +392,7 @@ export function ChatRow({
       data-sp-agent={agent?.title ?? (assistant ? "Shortcut" : undefined)}
       className={cn("group/row relative list-none", sortable?.isDragging && "rounded-lg bg-sidebar shadow-lg")}
     >
-      {!renaming && assistant?.touch && <button type="button" className="sp-bot-portrait sp-strip-button"
+      {!renaming && assistant && <button type="button" className="sp-bot-portrait sp-strip-button"
         aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
         title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
         onClick={e => assistant.edit(e.currentTarget)}>
@@ -449,7 +447,7 @@ export function ChatRow({
                 onMouseDown={sortable.handleProps.onMouseDown} onTouchStart={sortable.handleProps.onTouchStart}>
                 {portrait}<Grip />
               </span>
-            ) : !assistant?.touch && portrait}
+            ) : !assistant && portrait}
             {assistant?.count ? <span className="sr-only">
               {assistant.count} pending inbox {assistant.count === 1 ? "event" : "events"}
             </span> : null}
@@ -474,7 +472,7 @@ export function ChatRow({
                   {sessions && <span title={providerName} className="sp-provider">
                     <ProviderIcon providerKind="agent" provider={provider ?? { id: thread.providerId }} className="size-3" />
                   </span>}
-                  <StatusBadge followUp={followUp} row={display} active={active} short />
+                  <StatusBadge followUp={followUp} row={statusRow} active={active} short />
                   {muted}
                   {thread.isPinned ? (
                     <Icon name="Pin" aria-label={t(onResetPin ? "order.placed" : "row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
@@ -484,10 +482,11 @@ export function ChatRow({
                 </span>
               </>
             ) : (
-              <span className="min-w-0 flex-1" data-stack-time={shortcut === null && !snippet || undefined}>
+              <span className="min-w-0 flex-1" data-stack-time={!assistant && shortcut === null && !snippet || undefined}>
                 <span className="sp-title-line flex items-center gap-1.5">
                   <span className="sp-identity contents">
                     {title}
+                    {assistant && row.unread && <UnreadDot muted={mutedIcon !== null} />}
                     {muted}
                     {thread.isPinned ? (
                       <Icon name="Pin" aria-label={t(onResetPin ? "order.placed" : "row.pinned")} className="sp-pin size-3 shrink-0 text-muted-foreground" />
@@ -499,8 +498,8 @@ export function ChatRow({
                 <span className="sp-location flex items-center">
                   {worker ? <SidebarRun thread={worker} selected={worker.id===desktop?.activeThreadId}
                     named={worker.id!==thread.id} now={now}/> : <>
-                    <StatusBadge followUp={followUp} row={display} active={active} short={focused} />
-                    {agent && (!details || details === "provider") && !parentTitle && !snippet &&
+                    <StatusBadge followUp={followUp} row={statusRow} active={active} short={focused} />
+                    {agent && (!assistant || role !== "assistant") && (!details || details === "provider") && !parentTitle && !snippet &&
                       <span className="sp-agent-role" aria-hidden="true">{agent.title}</span>}
                     {filed ?? (details === "provider" || (sessions && !parentTitle && details !== "workspace") || (agent && !parentTitle && !snippet && !details) ?
                       <span className="sp-provider-caption" data-role-detail={agent && !details && !sessions || undefined} title={providerName}>
@@ -511,7 +510,7 @@ export function ChatRow({
                       <WhereLine row={row} provider={provider} showProject={showProject || details === "workspace"}
                         showHost={showHost} parentTitle={parentTitle} simple={focused && !parentTitle && !snippet && !assistant} />)}
                   </>}
-                  {row.unread ? <UnreadDot muted={mutedIcon !== null} /> : null}
+                  {!assistant && row.unread && <UnreadDot muted={mutedIcon !== null} />}
                 </span>
                 {snippet !== undefined ? <Snippet match={snippet} /> : null}
               </span>
@@ -520,19 +519,13 @@ export function ChatRow({
         </ChatMenu>
       )}
       {!renaming && toggle}
-      {!renaming && assistant?.tray && <BotTray {...assistant.tray} />}
       {!renaming && assistant && <BotCall
         working={thread.status === "active"}
         key={JSON.stringify([thread.id, thread.providerId, thread.projectId, thread.environment?.id, assistant.route])}
         target={{ id: thread.id, providerId: thread.providerId, projectId: thread.projectId, environmentId: thread.environment?.id ?? null }}
         name={assistant.profile.name || thread.displayTitle} provider={providerName}
         openChat={() => onOpen(thread.id, false)} icon={assistant.profile.icon} accent={accent ?? "var(--primary)"} />}
-      {!renaming && assistant && !assistant.touch && <button type="button" className="sp-profile-open sp-strip-button"
-        aria-haspopup="dialog" aria-label="Bot settings" aria-description={assistant.profile.name || thread.displayTitle}
-        title={"Bot settings · " + (assistant.profile.name || thread.displayTitle)}
-        onClick={e => assistant.edit(e.currentTarget)}>
-        <Icon name="Settings" className="size-4" />
-      </button>}
+      {!renaming && assistant && <BotTray {...assistant.tray} />}
       {nestTarget !== undefined && <span className="sp-nest-tag" data-compact={compact || undefined} role="status">
         <span className="sr-only">{t("nest.drop")}</span>
         <bdi>{thread.displayTitle}</bdi>

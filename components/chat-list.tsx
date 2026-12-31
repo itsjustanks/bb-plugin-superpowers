@@ -231,17 +231,20 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const inboxCounts = useInboxCounts(shortcuts);
   const roster = useAssistantRoster();
   const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement; inbox?: boolean; startTab?: "Rules" | "Briefing" } | null>(null);
-  const [tray, setTray] = useState<{ trigger: HTMLButtonElement; chart: boolean } | null>(null);
+  const [tray, setTray] = useState<HTMLButtonElement | null>(null);
   const [workView, setWorkView] = useState<{
     id: string; shortcut: string; trigger: HTMLButtonElement; section: WorkSection;
   } | null>(null);
-  const restoreAssistantFocus = () => {
-    if (editor?.trigger.isConnected) editor.trigger.focus({ preventScroll: true });
+  const restoreBotFocus = (trigger: HTMLElement) => {
+    const target = trigger.isConnected ? trigger : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
+    if (target && !target.closest('[inert],[aria-hidden="true"]')) target.focus({ preventScroll: true });
   };
-  const closeAssistant = () => {
-    setEditor(null);
-    window.requestAnimationFrame?.(() => {
-      if (document.activeElement === document.body) restoreAssistantFocus();
+  const dismissBotDialog = (trigger: HTMLElement, close: () => void) => {
+    close();
+    // The compact drawer unmounts before the overlay's normal focus callback.
+    const doc = trigger.ownerDocument;
+    doc.defaultView?.requestAnimationFrame?.(() => {
+      if (doc.activeElement === doc.body) restoreBotFocus(trigger);
     });
   };
   const baseChats = useMemo(
@@ -502,9 +505,9 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       snippet: search?.byId.get(id)?.showMessage ? messageSearch.matches.get(id) : undefined,
       parentTitle: search?.byId.get(id)?.parent,
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
-      assistant: isAssistant ? { profile, edit, touch: touch || focused, route: activeThreadId,
+      assistant: isAssistant ? { profile, edit, route: activeThreadId,
         count: inboxCounts.get(id),
-        tray: focused || otherBots.length ? { count: pending, open: (trigger: HTMLButtonElement)=>setTray({trigger,chart:false}) } : undefined } : undefined,
+        tray: { count: pending, team: otherBots.length > 0, open: setTray } } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
@@ -628,11 +631,11 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
               } as CSSProperties : undefined}>
               {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
                 {renderRow(leadBot.chat)}
+                {!subView && otherBots.length > 0 && <TeamPins
+                  bots={otherBots.filter(bot => bot.profile.everywhere || currentFolder?.kind === "all")}
+                  active={activeThreadId} roster={roster}
+                  select={({chat, profile}) => open(chat.thread.id, profile.split && !isCompactViewport)} />}
               </ul>}
-              {leadBot && !subView && otherBots.length>0 && <TeamPins
-                bots={otherBots.filter(bot=>bot.profile.everywhere || currentFolder?.kind==="all")}
-                active={activeThreadId} roster={roster} chart={trigger=>setTray({trigger,chart:true})}
-                select={({chat,profile})=>open(chat.thread.id,profile.split && !isCompactViewport)}/>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
                 {focused && <FocusTabs view={showSearch ? "all" : view} recent={activity.activity.length} count={activity.required} optional={activity.followUps.size} choose={selectView}
                   search={searchButton} create={!showSearch && newChat} top={toTop}
@@ -766,34 +769,31 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
         </div>
         <FolderEditor rows={chats} projects={projectsInUse} sections={sections} now={now} />
         {workView && work && workBot && <BotWorkDialog key={workView.id} work={work} profile={workBot.profile}
-          initial={workView.section} connected={workView.shortcut === work.bot.id} close={() => setWorkView(null)}
-          open={open} onNavigate={onNavigate} restore={() => {
-            if (workView.trigger.isConnected && !workView.trigger.closest('[inert],[aria-hidden="true"]'))
-              workView.trigger.focus({ preventScroll: true });
-          }} />}
+          initial={workView.section} connected={workView.shortcut === work.bot.id}
+          close={() => dismissBotDialog(workView.trigger, () => setWorkView(null))}
+          open={open} onNavigate={onNavigate} restore={() => restoreBotFocus(workView.trigger)} />}
         {tray && leadBot && <BotHome bots={[leadBot, ...otherBots]} shortcuts={shortcuts} active={activeThreadId} counts={inboxCounts}
-          chart={tray.chart} threads={threads} roster={roster} leads={projectDirectory.error ? null : projectDirectory.leads}
+          threads={threads} roster={roster} leads={projectDirectory.error ? null : projectDirectory.leads}
           navigate={id=>{setTray(null);open(id,false);}}
           tasks={({ chat, shortcut }) => {
             setTray(null);
-            setWorkView({ id: chat.thread.id, shortcut, trigger: tray.trigger, section: "Tasks" });
+            setWorkView({ id: chat.thread.id, shortcut, trigger: tray, section: "Tasks" });
           }}
-          restore={() => {
-            const trigger = tray.trigger.isConnected ? tray.trigger : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
-            if (trigger && !trigger.closest('[inert],[aria-hidden="true"]')) trigger.focus({ preventScroll: true });
-          }} close={() => setTray(null)} select={({ chat, profile }) => {
+          restore={() => restoreBotFocus(tray)} close={() => dismissBotDialog(tray, () => setTray(null))}
+          select={({ chat, profile }) => {
             setTray(null);
             open(chat.thread.id, profile.split && !isCompactViewport);
           }}
           edit={({ chat, shortcut }, inbox, startTab) => {
-            setEditor({ id: chat.thread.id, shortcut, trigger: tray.trigger, inbox, startTab });
+            setEditor({ id: chat.thread.id, shortcut, trigger: tray, inbox, startTab });
             setTray(null);
           }} />}
         {editor && editing &&
           <AssistantSettings key={editor.id} inbox={editor.inbox} startTab={editor.startTab} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
             provider={providerById.get(editing.thread.providerId)?.displayName ?? editing.thread.providerId}
             project={editing.project?.name || editing.thread.environment?.name || "Personal"}
-            close={closeAssistant} restoreFocus={restoreAssistantFocus} />}
+            close={() => dismissBotDialog(editor.trigger, () => setEditor(null))}
+            restoreFocus={() => restoreBotFocus(editor.trigger)} />}
         {archive && <SidebarArchiveReview threadId={archive.parent.id} projectId={archive.parent.projectId}
           childId={archive.childId}
           restoreFocus={() => focusAfterReview(archive)}

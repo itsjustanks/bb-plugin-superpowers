@@ -50,7 +50,7 @@ export const botComposer = deviceToggle("bot-composer", true);
 export const phoneChatTools = deviceToggle("phone-chat-tools", true);
 export const composerActivity = deviceToggle("composer-activity", true);
 export const workSoFar = deviceToggle("work-so-far", true);
-export const teamPins = deviceToggle("team-pins", true);
+export const teamPins = deviceToggle("team-pins", false);
 export const returnBrief = deviceToggle("return-brief", true);
 
 export type DeviceToggle = ReturnType<typeof deviceToggle>;

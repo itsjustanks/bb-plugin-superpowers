@@ -26,31 +26,32 @@ export type TeamChartProps = Team & {
 };
 const nameOf = (bot: Bot) => bot.profile.name || bot.chat.thread.displayTitle;
 
-// These are shortcuts, never additional BB rows or shortcut-key targets.
-// Only use the current thread's role, even when the pin predates a handoff.
-export function TeamPins({bots, active, roster, select, chart}: Team & {
-  chart: (trigger: HTMLButtonElement) => void;
-}) {
+export function botStatus(thread: Chat["thread"], showProvider = true) {
+  const state = reasonFor(thread);
+  return state === "reply" ? "Needs you" : state === "failed" ? "Check error" :
+    state === "working" ? "Working" : state === "queued" ? "Queued" :
+    showProvider ? providerLabel(thread.providerId) : null;
+}
+
+// Optional shortcuts don't register extra sidebar rows or keyboard targets.
+export function TeamPins({ bots, active, roster, select }: Team) {
   const expanded = useDeviceToggle(teamPins);
-  if (!bots.length) return null;
-  return <div className="sp-team-pins" role="group" aria-label="Pinned assistants">
-    <button type="button" aria-expanded={expanded} aria-label="Show team shortcuts"
-      onClick={()=>teamPins.set(!expanded)}>
-      <Icon name={expanded ? "ChevronDown" : "ChevronRight"}/>
-    </button>
-    {expanded && bots.slice(0,2).map(bot=>{
-      const {id}=bot.chat.thread;
-      const role=roster.get(id);
-      const label=nameOf(bot);
-      const title=role ? label+" · "+roles[role].title : label;
-      return <button type="button" key={id} aria-current={id===active?"page":undefined}
-        aria-label={"Open assistant "+title} title={title} onClick={()=>select(bot)}>
-        <Icon name={role ? roles[role].icon : bot.profile.icon}/><span>{label}</span>
-      </button>;
-    })}
-    <button type="button" title="Org chart" aria-label="Open team org chart" aria-haspopup="dialog"
-      onClick={e=>chart(e.currentTarget)}>Team <span>{bots.length+1}</span></button>
-  </div>;
+  if (!expanded || !bots.length) return null;
+  return <li className="sp-team-pins">
+    <div role="group" aria-label="Pinned assistants">
+      {bots.slice(0, 2).map(bot => {
+        const { thread } = bot.chat;
+        const role = roster.get(thread.id);
+        const label = nameOf(bot);
+        const title = role ? label + " · " + roles[role].title : label;
+        return <button type="button" key={thread.id} aria-current={thread.id === active ? "page" : undefined}
+          aria-label={"Open assistant " + title} title={title} onClick={() => select(bot)}>
+          <span><Icon name={role && bot.profile.icon === "Bot" ? roles[role].icon : bot.profile.icon} /></span>
+          <span>{label}</span><small>{botStatus(thread)}</small>
+        </button>;
+      })}
+    </div>
+  </li>;
 }
 
 // One bounded read on opening the chart. Changes to the active roster
@@ -105,9 +106,7 @@ export function TeamChart({bots, roster, threads, leads, active, select, navigat
           const {thread}=bot.chat;
           const name=nameOf(bot);
           const role=roster.get(thread.id);
-          const state=reasonFor(thread);
-          const status=state==="reply"?"Needs you":state==="failed"?"Check error":
-            state==="working"?"Working":state==="queued"?"Queued":providerLabel(thread.providerId);
+          const status = botStatus(thread);
           const sources=links?.get(thread.id)?.flatMap(id=>visible.get(id) ?? []);
           return <div className="sp-team-member" key={thread.id}>
             <div className="sp-team-node">

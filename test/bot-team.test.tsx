@@ -14,7 +14,7 @@ beforeEach(()=>vi.stubGlobal("IntersectionObserver", class {
 }));
 afterEach(()=>{cleanup(); localStorage.clear(); vi.unstubAllGlobals();});
 
-async function mount(leadId="boss"){
+async function mount(leadId="boss", pins?: string[]){
   const loaded=await loadPluginApp(app);
   const ids=["desk","ops","growth","private","old","child"];
   const save=vi.fn((item:RuleState)=>({...item,revision:item.revision+1}));
@@ -24,7 +24,7 @@ async function mount(leadId="boss"){
     activeThreadId:null,activeProjectId:null,isCompactViewport:true,onNavigate:navigate,
     experimental_scrollElement:document.createElement("div"),
   },{
-    settings:{language:"English",assistantThreadId:ids.join(",")},
+    settings:{language:"English",assistantThreadId:(pins ?? ids).join(",")},
     sidebarThreads:{status:"ready",threads:[
       thread("desk",{projectId:"proj_personal",title:"My desk"}),
       thread("boss",{title:"Release owner"}),thread("ops",{title:"Operations"}),
@@ -39,21 +39,70 @@ async function mount(leadId="boss"){
       project_leads_get:()=>({revision:1,replacements:[],picks:[{projectId:"proj_a",threadId:leadId}]}),
     } as never,
   });
-  await screen.findByRole("button",{name:"Open assistant Operations · Ops Manager"});
-  const chart=()=>fireEvent.click(screen.getByRole("button",{name:"Open team org chart"}));
-  return {view,save,load,navigate,chart};
+  const toggle = await screen.findByRole("button", {name:/Bots and inbox/});
+  const menu = () => fireEvent.click(toggle);
+  const chart = () => {
+    menu();
+    fireEvent.click(screen.getByRole("button", {name:"Org chart"}));
+  };
+  return {view, save, load, navigate, menu, chart, toggle};
 }
 
-it("opens a specialist through a compact shortcut and preserves native navigation",async()=>{
-  const h=await mount();
-  const toggle=screen.getByRole("button",{name:"Show team shortcuts"});
-  fireEvent.click(toggle);
-  expect(screen.queryByRole("button",{name:/Open assistant/})).toBeNull();
-  fireEvent.click(toggle);
-  fireEvent.click(screen.getByRole("button",{name:"Open assistant Growth"}));
+it("keeps a single idle bot's tasks, inbox and settings available through Tools", async () => {
+  const h = await mount("boss", ["desk"]);
+  expect(h.toggle.textContent).toBe("Tools");
+  h.menu();
+  const menu = within(screen.getByRole("dialog"));
+  expect(menu.getByRole("button", {name:"Tasks for BB Bot"})).toBeTruthy();
+  expect(menu.getByRole("button", {name:/Inbox for BB Bot/})).toBeTruthy();
+  expect(menu.getByRole("button", {name:"Settings for BB Bot"})).toBeTruthy();
+  expect(menu.queryByRole("button", {name:"Reorder bots"})).toBeNull();
+  expect(menu.queryByRole("switch")).toBeNull();
+});
+
+it("keeps idle bots to one row and opens a specialist from Team without loading rules", async () => {
+  const h = await mount();
+  expect(h.toggle.textContent).toBe("Team");
+  const primary = screen.getByRole("list", { name:"Bot shortcuts" });
+  expect(primary.children).toHaveLength(1);
+  expect(screen.queryByText("Upcoming")).toBeNull();
+  expect(screen.queryByRole("group", {name:"Pinned assistants"})).toBeNull();
+  h.menu();
+  const menu = within(screen.getByRole("dialog"));
+  expect(menu.getByText(/Ops Manager/)).toBeTruthy();
+  expect(menu.queryByText(/private|old|child/)).toBeNull();
+  fireEvent.click(menu.getByRole("button", {name:/^Operations/}));
+  expect(h.view.inspection.navigateCalls).toMatchObject([{threadId:"ops"}]);
+  expect(h.navigate).toHaveBeenCalledOnce();
+  expect(h.load).not.toHaveBeenCalled();
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it("lets this device keep direct shortcuts without registering duplicate BB rows", async () => {
+  const h = await mount();
+  h.menu();
+  fireEvent.click(screen.getByRole("switch", {name:/shortcuts/}));
+  expect(localStorage.getItem("superpowers/team-pins")).toBe("on");
+  fireEvent.keyDown(screen.getByRole("dialog"), {key:"Escape"});
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const list = within(screen.getByRole("group", {name:"Pinned assistants"}));
+  expect(list.getByRole("button", {name:"Open assistant Operations · Ops Manager"})).toBeTruthy();
+  expect(document.querySelectorAll('[data-chat-row="growth"]')).toHaveLength(1);
+  fireEvent.click(list.getByRole("button", {name:"Open assistant Growth"}));
   expect(h.view.inspection.navigateCalls).toMatchObject([{threadId:"growth"}]);
   expect(h.navigate).toHaveBeenCalledOnce();
   expect(h.save).not.toHaveBeenCalled();
+});
+
+it("respects an existing per-device choice and lets the owner hide extra shortcuts", async () => {
+  localStorage.setItem("superpowers/team-pins", "on");
+  const h = await mount();
+  expect(await screen.findByRole("button", {name:"Open assistant Growth"})).toBeTruthy();
+  h.menu();
+  fireEvent.click(screen.getByRole("switch", {name:/shortcuts/}));
+  expect(document.querySelector(".sp-team-pins")).toBeNull();
+  expect(localStorage.getItem("superpowers/team-pins")).toBe("off");
+  expect(h.navigate).not.toHaveBeenCalled();
 });
 
 it("groups real projects separately from Personal without reading private rules",async()=>{

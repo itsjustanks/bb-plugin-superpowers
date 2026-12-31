@@ -475,7 +475,7 @@ describe("Bot tray", () => {
     const h = await setup({ assistantThreadId: previous.id + ",mail" }, [thread("mail")]);
     h.list(true);
     await waitFor(() => expect(roots()).toEqual([current.id,"mail"]));
-    const button = await screen.findByRole("button", { name: "Bots and inbox · 2 pending" });
+    const button = await screen.findByRole("button", { name: "Team · Bots and inbox · 2 pending" });
     fireEvent.click(button);
     const tray = within(await screen.findByRole("dialog"));
     expect(tray.queryByRole("button", { name: /Inbox for Planning desk/ })).toBeNull();
@@ -489,7 +489,7 @@ describe("Bot tray", () => {
   it("opens a second bot while keeping just one shortcut", async () => {
     const h = await setup({ assistantThreadId: "mail,sales" }, [thread("mail"),thread("sales")]);
     const view = h.list(true);
-    const button = await screen.findByRole("button", { name: "Bots and inbox · 2 pending" });
+    const button = await screen.findByRole("button", { name: "Team · Bots and inbox · 2 pending" });
     fireEvent.click(button);
     expect(document.querySelectorAll(".sp-assistant [data-chat-row]")).toHaveLength(1);
     expect(document.querySelector('[data-chat-row="sales"]')?.closest(".sp-assistant")).toBeNull();

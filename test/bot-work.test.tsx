@@ -121,7 +121,7 @@ describe("Bot activity", () => {
   });
   it("scopes a secondary bot's tasks to its own chat", async () => {
     const h = await mount();
-    fireEvent.click(await screen.findByRole("button", {name:"Bots and inbox"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Team · Bots and inbox"}));
     fireEvent.click(screen.getByRole("button", {name:"Tasks for Desk"}));
     expect(await screen.findByText("Running other")).toBeTruthy();
     expect(h.linked.mock.calls).toEqual([[{threadId:"other",projectId:"proj_a"}]]);
@@ -129,12 +129,12 @@ describe("Bot activity", () => {
   });
   it("doesn't save an order until confirmed or change the native chat pins", async () => {
     const h = await mount();
-    fireEvent.click(await screen.findByRole("button",{name:"Bots and inbox"}));
-    fireEvent.click(screen.getByText("Reorder bots"));
+    fireEvent.click(await screen.findByRole("button",{name:"Team · Bots and inbox"}));
+    fireEvent.click(screen.getByRole("button",{name:"Reorder bots"}));
     fireEvent.click(screen.getByRole("button",{name:"Move Desk up"}));
     fireEvent.click(screen.getByText("Cancel"));
     expect(h.reorder).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("Reorder bots"));
+    fireEvent.click(screen.getByRole("button",{name:"Reorder bots"}));
     fireEvent.click(screen.getByRole("button",{name:"Move BB Bot down"}));
     fireEvent.click(screen.getByText("Save order"));
     await waitFor(() => expect(h.reorder).toHaveBeenCalledOnce());

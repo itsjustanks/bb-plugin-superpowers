@@ -14,7 +14,7 @@ const groupLabels = { needs: "Needs you", running: "In progress", queued: "Queue
 const labels = { reply: "Needs you", failed: "Check error", working: "Working", queued: "Queued", unread: "Unread" };
 export type WorkSection = "Activity" | "Tasks" | "Upcoming";
 
-function TaskGlyph() {
+export function TaskGlyph() {
   return <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none"
     stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     <path d="m2.25 5.75 1.6 1.6 3.3-3.6M10.25 5.75h7.25M2.25 14l1.6 1.6L7.15 12M10.25 14h7.25" />
@@ -27,14 +27,16 @@ export function BotWorkStrip({ work, name, show, open }: {
   open: (id: string, split: boolean) => void;
 }) {
   const count = openCount(work);
+  // The team menu keeps plans and schedules available while the bot is idle.
+  if (!count) return null;
   const first = work.needs[0] ?? work.running.find(r => r.thread.id !== work.bot.id) ?? work.queued[0];
   const target = first && first.thread.id !== work.bot.id ? first.thread : null;
   const summary = activitySummary(work);
   const label = "Tasks for " + name + (summary ? " · " + summary : "");
-  return <li className="sp-work-strip" data-state={first?.reason ?? (count ? "working" : "idle")}>
+  return <li className="sp-work-strip" data-state={first?.reason ?? "working"}>
     <button type="button" title={label} aria-haspopup="dialog" aria-label={label}
-      onClick={event => show(event.currentTarget, count ? "Activity" : "Tasks")}>
-      <TaskGlyph />Tasks{count > 0 && <span>{count}</span>}
+      onClick={event => show(event.currentTarget, "Activity")}>
+      <TaskGlyph />Tasks<span>{count}</span>
     </button>
     {target && first?.reason ?
       <a href={target.href} title={target.displayTitle} onClick={event => {
@@ -47,8 +49,8 @@ export function BotWorkStrip({ work, name, show, open }: {
         <Icon name="ChevronRight" className="size-3" />
       </a> :
       <button type="button" aria-haspopup="dialog"
-        onClick={event => show(event.currentTarget, count ? "Tasks" : "Upcoming")}>
-        <span className="sp-work-subject">{count ? "View plan" : "Upcoming"}</span>
+        onClick={event => show(event.currentTarget, "Tasks")}>
+        <span className="sp-work-subject">View plan</span>
         <Icon name="ChevronRight" className="size-3" />
       </button>}
   </li>;

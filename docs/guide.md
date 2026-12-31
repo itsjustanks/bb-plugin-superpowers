@@ -336,11 +336,11 @@ Bots have a [separate order](#bots). Unpinned chats keep their usual sort order.
 
 In a pinned bot’s chat, open **Tasks** to see its work. Use **Brief** to choose an editable request or the phone button to open the call controls. The label reflects active work, a pending callback or new voicemail. These controls leave your draft intact. Other chats and child threads keep the normal composer. To hide this bar on one device, turn off **Call and brief shortcuts in bot chats** under **Superpowers → This device**.
 
-Choose **Pin as bot** on a top-level chat. One primary shortcut, **BB Bot** by default, sits above the list. A custom nickname takes precedence. Select the name to open its chat. On touch screens the gear on the avatar opens bot settings. Use the arrow and count to reveal subthreads. The tray opens **Bots and inbox** for all your bots, their settings, inboxes and calls.
+Choose **Pin as bot** on a top-level chat. One primary shortcut, **BB Bot** by default, sits above the list. A custom nickname takes precedence. Select the name to open its chat. Select the avatar for settings or the phone to call. Use the arrow and count to reveal subthreads. **Tools** opens tasks, inbox and settings. With several bots the button reads **Team** and lists each assistant by name.
 
 In the composer, select the bot’s name. **What needs me?** drafts a check-in. **MCP Apps** shows the connections this chat can see and can draft a setup request. **Agent swarm** prepares a plan or delegation request. **Model and provider** uses BB’s picker. Changing model within the same provider stays in the chat. A provider change prepares a handoff to a new chat. The original bot retains its inbox, rules, callbacks and connections.
 
-Open **Bots and inbox → Reorder bots**. Drag with the grips or use the arrows, then choose **Save order**. The first visible bot becomes primary. Shortcuts outside the current view keep their saved positions.
+Open **Team → Reorder**. Drag with the grips or use the arrows, then choose **Save order**. The first visible bot becomes primary. Shortcuts outside the current view keep their saved positions.
 
 Superpowers keeps up to 36 bot shortcuts in the menu. Secondary bots remain available in their own projects. BB keeps each chat’s parent, history, rules, inbox and regular pin order. Changing the primary shortcut preserves the others. Any pinned top-level chat can have its own rules.
 
@@ -348,8 +348,8 @@ Give the chat a nickname, icon, color and second line. **Automatic** follows the
 
 ### Build a team
 
-1. Open a top-level chat’s menu and choose **Pin as bot**. Repeat for each assistant. The first visible bot stays primary. With several pins, two more shortcuts sit beside **Team**. Collapse those shortcuts with the chevron on this device.
-2. Open **Team** or **Bots and inbox → Org chart**. The chart groups assistants by their home project. **Personal** assistants work independently. Select an orchestrator to open its actual chat. A bot can also be its project’s orchestrator.
+1. Open a top-level chat’s menu and choose **Pin as bot**. Repeat for each assistant. The first visible bot stays primary. For quick access to up to two more assistants on this device, turn on **Team → Show team shortcuts**.
+2. Open **Team → Org chart**. With a single assistant, use **Tools → Org chart**. The chart groups assistants by their home project. **Personal** assistants work independently. Select an orchestrator to open its actual chat. A bot can also be its project’s orchestrator.
 3. Choose **Role**. Try **Ops Manager** for deadlines and dependencies or **Marketing Manager** for campaigns and drafts. Edit the purpose and turn on **Use bot rules**, then save. The role applies when BB next starts that chat’s provider session. A saved role with rules off remains a draft.
 4. Choose **Briefing** to link up to four chats. Filter by **Project orchestrators only** to connect a Personal bot to a project, for example. Review the selection and save with chat checks enabled. A link stays with that exact chat when an orchestrator changes.
 
@@ -357,7 +357,7 @@ The owner sees enabled **Recap link** entries in the chart. Opening the chart re
 
 ### Check a bot’s work
 
-Select **Tasks** under the first bot, beside any bot in **Bots and inbox**, or in its composer. The sidebar count is the number of chats waiting for you, running or queued. A highlighted name goes straight to that chat. Minimal bot rows omit the extra strip.
+Select the checklist beside an assistant in **Tools** or **Team**, or open **Tasks** in its composer. The sidebar shows a **Tasks** row under the primary bot only when chats are waiting for you, running or queued. The count includes all three groups. A highlighted name goes straight to that chat. Minimal bot rows omit the extra strip.
 
 - **Activity** groups this bot and its real subthreads in the same project. Select a title to open that chat or the checklist beside it to see its own plan. Up to three visible running rows preview their current step every 15 seconds. Closing the panel stops those checks.
 - **Tasks** shows the selected chat’s plan and linked BB Tasks tickets. Switch chats using the selector. Saving a step still requires review.
@@ -473,7 +473,7 @@ Email never wakes the bot. When you ask the bot to check, previews can enter its
 
 Use an inbox when another system can tell you about a new record. Ask your bot to review pending references when you want it to work. If you need a regular check at a particular hour, use a separate BB automation. Superpowers neither sets a schedule nor starts a turn on delivery.
 
-1. Pin a top-level chat as a bot. Enable its rules and save. In a secure browser, open the gear again and select **Inbox → Create webhook**. The URL and key belong to this exact BB thread. A provider handoff does not transfer them to a new thread.
+1. Pin a top-level chat as a bot. Enable its rules and save. In a secure browser, select the bot’s avatar and choose **Inbox → Create webhook**. The URL and key belong to this exact BB thread. A provider handoff does not transfer them to a new thread.
 2. Copy the URL and the signing key into your trusted sender. The key is available only until you leave the tab. If you lose it, **Rotate key** replaces both the key and URL and keeps the pending references. Store the key outside chats, screenshots and source control.
 3. Send a test event. A badge shows the pending count. The event remains in **Inbox** until you clear it. **Clear inbox** dismisses all references you reviewed, leaving the original records alone. **Disconnect** removes the inbox and its pending references. Inbox controls take effect immediately.
 4. When BB next starts this chat’s provider session, the bot gets a read-only tool named `superpowers_assistant_events`. Try “Check the inbox, look up each ticket in the connected support app and draft replies for review.” Reading events leaves them pending. Access to ticket details depends on your existing app permissions.

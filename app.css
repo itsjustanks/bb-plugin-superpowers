@@ -354,7 +354,7 @@
 }
 
 /* Use independent controls. A drag or tap on a disclosure is never a link. */
-.superpowers [data-chat-row]:has(> .sp-disclosure, > .sp-profile-open, > .sp-bot-portrait) {
+.superpowers [data-chat-row]:has(> .sp-disclosure, > .sp-bot-portrait) {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -425,22 +425,43 @@
   z-index: 2;
   background-color: var(--sidebar);
 }
-/* Mask scrolling siblings behind the rounded corners of the primary bot. */
-.superpowers:not([data-phone]) .sp-assistant:has(> li:nth-child(2)) > [data-chat-row]:first-child {
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--sp-agent) 18%, transparent),
-    0 -.5625rem 0 .75rem var(--sidebar);
-}
 .sp-assistant {
+  container: sp-list / inline-size;
   margin: 0 .375rem;
-  padding: .1875rem 0;
-  border-bottom: 1px solid var(--sidebar-border);
+  padding-block: .25rem;
+  list-style: none;
 }
-.sp-assistant [data-chat-row] {
-  background: linear-gradient(105deg, color-mix(in srgb, var(--sp-agent) 10%, var(--sidebar)), var(--sidebar));
-  border-radius: .75rem;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-agent) 18%, transparent);
+.sp-assistant > [data-chat-row] {
+  min-height: max(48px, 3.125rem);
+  border-radius: .625rem;
+  background-color: var(--sidebar);
+  background-image: linear-gradient(var(--sp-bot-wash), var(--sp-bot-wash));
+  --sp-bot-wash: color-mix(in srgb, var(--sidebar-foreground) 4.5%, transparent);
 }
+.superpowers .sp-assistant > [data-chat-row]:has(> [aria-current="page"]) {
+  background: var(--sidebar-accent);
+  box-shadow: inset 0 0 0 1px var(--sidebar-border);
+}
+.sp-assistant [data-chat-anchor] .sp-title { flex: 0 1 auto; }
+.sp-assistant .sp-title-line { min-width: 0; }
+.sp-assistant .sp-title-line kbd { margin-inline-start: auto; }
+.sp-assistant :is(.sp-chat-time, .sp-pin, .sp-avatar-gear, .sp-compact-time, .sp-provider-caption > svg) { display: none; }
+.sp-assistant .sp-location .sp-agent-role {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+.sp-assistant .sp-location :is(.sp-agent-role, .sp-status, .chat-tone-text, .text-destructive) + .sp-provider-caption::before {
+  content: "·";
+}
+@container sp-chat (width < 11rem) {
+  .sp-assistant .sp-location:has(.sp-agent-role, .sp-status, .chat-tone-text, .text-destructive) .sp-provider-caption { display: none; }
+}
+
 .superpowers [data-sp-agent] [data-sp-avatar] {
   box-shadow: 0 0 0 1px var(--sidebar), 0 0 0 3px color-mix(in srgb, var(--sp-agent) 26%, transparent);
 }
@@ -453,7 +474,7 @@
   color: var(--sidebar-foreground); background: color-mix(in srgb, var(--sp-agent) 13%, transparent);
 }
 .sp-location:has(.sp-status, .chat-tone-text, .text-destructive) .sp-agent-role { display: none; }
-@container sp-chat (width < 12rem) { .sp-agent-role { display: none; } }
+@container sp-chat (width < 12rem) { .sp-location:not(.sp-assistant *) .sp-agent-role { display: none; } }
 @container (width < 4.25rem) {
   .sp-agent-role + .sp-provider-caption .truncate {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
@@ -471,12 +492,6 @@
 .sp-assistant .sp-disclosure[data-bot-activity]::after {
   content: ""; position: absolute; inset-block-start: .125rem; inset-inline-end: .125rem;
   width: .375rem; height: .375rem; border-radius: 50%; background: currentColor;
-}
-.sp-inbox-avatar { position: relative; display: inline-flex; flex: none; }
-.sp-inbox-badge {
-  position: absolute; inset-inline-start: -.3125rem; inset-block-start: -.3125rem; border-radius: 1rem;
-  min-width: 1rem; padding-inline: .1875rem; font: 600 .625rem/1rem system-ui; text-align: center;
-  color: var(--primary-foreground); background-color: var(--primary); box-shadow: 0 0 0 1.5px var(--sidebar);
 }
 .sp-child-bar > button { white-space: nowrap; flex: none; cursor: pointer; min-width: 0; }
 .sp-child-bar > .sp-return-parent { flex: 0 1 auto; justify-content: flex-start; }
@@ -743,7 +758,6 @@
 @container (max-width: 8.25rem) { .sp-previous-count { display: none; } }
 .sp-previous-count { flex: none; padding-inline-start: .25rem; border-left: 1px solid var(--sidebar-border); }
 .sp-earlier { flex: none; font-size: .6875rem; line-height: 1.4; color: var(--muted-foreground); }
-.sp-profile-open { margin-inline-end: .125rem; }
 .sp-assistant-dialog {
   container: sp-profile / inline-size;
   width: min(29rem, calc(100vw - 24px)); font-size: .875rem;
@@ -1517,10 +1531,13 @@
 
 /* Keep voice controls with the bot. BB still owns the editor and keyboard. */
 .sp-assistant .sp-bot-portrait {
-  flex: none; position: relative; margin-inline-start: .125rem;
+  flex: none; position: relative; width: 44px; min-height: 44px;
 }
-.sp-assistant .sp-bot-portrait + [data-chat-anchor] { padding-inline-start: .25rem; min-height: 44px; }
-.sp-bot-portrait .sp-avatar-gear {
+.superpowers .sp-assistant .sp-bot-portrait [data-sp-avatar] {
+  width: max(var(--sp-avatar), 30px); height: max(var(--sp-avatar),30px);
+  box-shadow: none; border-radius: .625rem;
+}
+.sp-bot-portrait:is(:hover,:focus-visible) .sp-avatar-gear {
   position: absolute; display: grid; place-items: center;
   inset-inline-end: 0; inset-block-end: .0625rem;
   border-radius: 50%; width: 1.125rem; height: 1.125rem;
@@ -1528,11 +1545,15 @@
   box-shadow: inset 0 0 0 1px var(--sidebar-border);
 }
 .sp-bot-portrait [data-sp-avatar] > [data-lane] { inset: 0 -.1875rem auto auto; }
-.sp-assistant .sp-call-open {
-  color: color-mix(in srgb, var(--sp-agent) 38%, var(--sidebar-foreground));
+.superpowers .sp-assistant .sp-bot-portrait + [data-chat-anchor] {
+  min-height: 44px;
+  padding-inline: max(2px, var(--sp-avatar-gap) - (44px - var(--sp-avatar)) / 2) .125rem;
 }
-.sp-assistant .sp-profile-open,
-.sp-assistant .sp-call-open { flex: none; }
+.sp-assistant .sp-call-open {
+  color: var(--muted-foreground);
+  flex: none;
+  min-width: var(--sp-hit, 36px); min-height: var(--sp-hit, 36px);
+}
 .sp-assistant .sp-compact { container: sp-chat / inline-size; }
 @container sp-chat (width < 12rem) {
   .sp-assistant :is(.sp-chat-time, .sp-pin, .sp-compact-time, .sp-provider, .sp-agent-role) {

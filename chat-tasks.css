@@ -194,7 +194,7 @@
 
 /* One line for a bot's tasks. When a child needs attention its title stays a
    direct link, in the same space as the regular sidebar's attention preview. */
-.sp-assistant > [data-chat-row]:has(+ .sp-work-strip) { border-radius: .75rem .75rem 0 0; }
+.sp-assistant > [data-chat-row]:has(+ .sp-work-strip) { border-radius: .625rem .625rem 0 0; }
 .sp-work-strip {
   display: flex; align-items: stretch; gap: .25rem; min-width: 0; list-style: none;
   margin-block-end: .18rem; padding-inline: .25rem; font-size: var(--sp-copy);
@@ -234,13 +234,6 @@
 @container sp-bot-composer (width < 24rem) {
   .sp-bot-bar .sp-bot-tasks span { display: none; }
 }
-@container sp-bots (width < 21rem) {
-  .sp-bot-home li { display: grid; grid-template-columns: auto minmax(0,1fr) auto; padding-block: .25rem; }
-  .sp-bot-home li button:first-child { grid-column: 1 / -1; }
-  .sp-bot-home li button:last-child { grid-column: 3; }
-  .sp-bot-home li button:not(:first-child) { justify-self: start; }
-}
-
 /* The overview uses BB's own theme, task links and phone drawer. */
 .sp-children-dialog.sp-work-panel {
   --ink: color-mix(in srgb,var(--work-accent,var(--primary)) 58%,var(--foreground));
