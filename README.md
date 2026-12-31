@@ -46,6 +46,8 @@ Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread l
 
 **In one chat**, choose **+ → Artifacts**. A tab opens beside the conversation. Pick a page to use it, a pinned file to preview it, or a saved reply to jump to the original message.
 
+**Seeing source code when you tap an HTML report?** Open Superpowers settings, search for **HTML**, then choose **Make HTML preview the default**. Close the old file tab and tap the link again. Large reports open in a sandboxed preview with a **Source** switch. [HTML preview and limits](docs/guide.md#html-reports)
+
 **Across chats**, open **Artifacts** in BB’s main menu. Choose tiles or a list, search by name, filter by project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
 
 **Before you archive**, check **Storage** for the latest sizes BB recorded. Review a chat’s filenames and pin a final file by reference. Pins depend on the original, so save important work somewhere durable. In a chat’s Artifacts tab, **Handoff** prepares a short summary with links to the source messages. [Storage and handoffs](docs/guide.md#storage-and-handoffs)

@@ -53,7 +53,7 @@ const keywords = {
   device:"sidebar threads projects compact scale size density spacing work so far composer since visit history shortcuts topic brief browser mentions",
   bots:"phone mobile device notifications alerts messages voicemail callbacks",
   tools:"providers host user servers mcp gateway connections",
-  setup:"appearance sidebar navigation extensions plugins skills gen ui setup install",
+  setup:"appearance sidebar navigation extensions plugins skills gen ui setup install files html preview browser default opener",
 };
 
 export function settingsPanel(group: keyof typeof keywords, Panel: ComponentType) {

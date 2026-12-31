@@ -50,6 +50,25 @@ it("uses the BB side panel first, then an embedded preview with focus restoratio
   expect(fetch).toHaveBeenCalledTimes(3);
 });
 
+it("previews a large checkout report inside Files when the panel declines it",async()=>{
+  preview.mockReturnValue(false);
+  const path="report.html";
+  const fetch=vi.fn(async (_url:string,options:RequestInit)=>{
+    if (options.method==="HEAD") return new Response(null,{headers:{
+      "content-length":"5648266","content-type":"text/html","content-security-policy":"sandbox allow-scripts",
+    }});
+    const body=JSON.parse(String(options.body));
+    return Response.json({...body,rows:[{path,name:path,kind:"file"}],truncated:false});
+  });
+  vi.stubGlobal("fetch",fetch);
+  render(<ProjectContext {...props} tab="files"/>);
+  fireEvent.click(await screen.findByRole("button",{name:path}));
+  const frame=await screen.findByTitle("Preview of report.html");
+  expect(frame.getAttribute("src")).toBe("/api/v1/hosts/host_one/files/workspace/example/report.html");
+  fireEvent.click(screen.getByRole("button",{name:"Source"}));
+  expect(await screen.findByText("Embedded /workspace/example/report.html")).toBeTruthy();
+});
+
 it("cancels a pending preview and stops browsing when leaving Files",async()=>{
   let release!:()=>void;
   const {fetch,view}=setup(new Promise<void>(done=>{release=done;}));

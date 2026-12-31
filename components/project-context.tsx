@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  experimental_FilePreview as FilePreview, useBbNavigate, useSdk, type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
+  useBbNavigate, useSdk, type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import {
@@ -10,6 +10,7 @@ import {
 import { folderResult, previewTarget, requestGuide } from "@/lib/project-guides";
 import { documents, isRootGuide, rootGuides } from "@/lib/project-documents";
 import { ProjectGuide } from "./project-guide";
+import { EmbeddedFile } from "./html-preview";
 import { ProjectNotes } from "./project-notes";
 import { ProjectRename } from "./project-rename";
 import { ProjectKnowledge } from "./project-knowledge";
@@ -284,7 +285,7 @@ function Folder({source:s,open}:{source:Checkout;open:Open}) {
   if(preview)return <section className="sp-pr-block sp-guide-preview">
     <button type="button" className="sp-pr-link" onClick={()=>show(undefined)}><Icon name="ChevronLeft"/>Files</button>
     <h3 ref={top} tabIndex={-1}>{preview}</h3>
-    <div><FilePreview target={previewTarget(s,preview)} renderPreview={({content})=><pre>{content}</pre>}/></div>
+    <div><EmbeddedFile target={previewTarget(s,preview)}/></div>
   </section>;
   const parts=folder?folder.split("/"):[];
   return <section className="sp-pr-block sp-pr-folder">

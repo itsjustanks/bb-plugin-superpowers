@@ -31,7 +31,7 @@ export function formatSize(bytes: number) {
 
 const privateNames = /(?:^|[./ _-])(?:secrets?|private|credentials?|passwords?|tokens?|cookies?|keychain|sessions?|auth|env|id_rsa|id_ed25519)(?:$|[./ _-])|\.(?:pem|p12|pfx|key|kdbx|jks|db|sqlite\d*|crt|der)$/i;
 const work = /(?:^|[./ _-])(?:temp|tmp|cache|build|dist|node_modules|captures?|screenshots?|logs?|proof|tests?|playwright|coverage|debug|scratch|drafts?|fixtures?|traces?|thumbnails?|previews?|frames?|renders?|attachments|uploads|vendor)(?:$|[./ _-])/i;
-const deliverable = /\.(?:pdf|docx?|pptx?|xlsx?|csv|odt|rtf|keynote|pages|numbers|mp4|m4v|mov|webm|m4a|wav|mp3|webp|jpe?g|png|gif|svg|md|txt)$/i;
+const deliverable = /\.(?:html?|pdf|docx?|pptx?|xlsx?|csv|odt|rtf|keynote|pages|numbers|mp4|m4v|mov|webm|m4a|wav|mp3|webp|jpe?g|png|gif|svg|md|txt)$/i;
 
 // Hints for sorting, never evidence of disposability. Opening a review doesn't
 // read a file. BB owns every preview, including any access restrictions.

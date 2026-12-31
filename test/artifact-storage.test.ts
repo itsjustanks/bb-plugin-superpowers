@@ -61,9 +61,9 @@ describe("Artifact storage review",()=>{
     expect((await ok.json()).sizes).toHaveLength(1);
   });
   it("separates suggested outputs from scratch work and skips hidden and sensitive names",()=>{
-    for(const name of ["report.pdf","exports/Time sheet.xlsx","delivery/new-cut.mp4","report.docx"])
+    for(const name of ["report.pdf","exports/Time sheet.xlsx","delivery/new-cut.mp4","report.docx","board/example/simulator.html","report.HTM"])
       expect(classifyWorkingFile(name)).toBe("output");
-    for(const name of ["tmp/test.pdf","build/logs.pdf","captures/home.png","node_modules/index.js","artifacts/preview.json","check.log"])
+    for(const name of ["tmp/test.pdf","build/logs.pdf","captures/home.png","node_modules/index.js","artifacts/preview.json","check.log","coverage/index.html"])
       expect(classifyWorkingFile(name)).toBe("work");
     for(const name of ["../bad",".hidden/key.txt","artifacts/weekly.html","credentials.json","secrets/export.pdf",
       "test.env","id_rsa","/run/file","key.p12","bad\\file","index.html","foo/\u202ereal.pdf"])

@@ -145,3 +145,33 @@ it("checks only known companion badges and keeps installation and activation in 
   expect(set).not.toHaveBeenCalled();
   expect(reset).not.toHaveBeenCalled();
 });
+
+it("sets just HTML defaults on request, guarded by the read revision", async () => {
+  const key="fileOpener.byExtension";
+  const value={html:"other/editor",htm:"__builtin__",png:"file-manager/preview",ts:"another/editor"};
+  const list=vi.fn(async()=>({...saved("superpowers/chats","superpowers/adaptive"),
+    preferences:{...saved("superpowers/chats","superpowers/adaptive").preferences,[key]:{revision:4,value}}}));
+  const {set,reset}=await setup(list);
+  const next={...value, html:"superpowers/html-preview",htm:"superpowers/html-preview"};
+  const button=await screen.findByRole("button",{name:"Make HTML preview the default"});
+  expect(set).not.toHaveBeenCalled();
+  expect(document.body.textContent).not.toContain("other/editor");
+  set.mockResolvedValue({key,revision:5,value:next});
+  fireEvent.click(button);
+  expect(await screen.findByText(/Close existing HTML tabs/)).toBeTruthy();
+  expect(set).toHaveBeenCalledOnce();
+  expect(set).toHaveBeenCalledWith({key,expectedRevision:4,value:next});
+  expect(reset).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button",{name:"Make HTML preview the default"})).toBeNull();
+});
+
+it("refreshes after a conflicting opener choice without retrying the write", async () => {
+  const list=vi.fn(async()=>({preferences:{"fileOpener.byExtension":{revision:2,value:{}}}}));
+  const {set}=await setup(list);
+  set.mockRejectedValue(new Error("stale and private"));
+  fireEvent.click(await screen.findByRole("button",{name:"Make HTML preview the default"}));
+  expect(await screen.findByText(/Couldn’t confirm the change/)).toBeTruthy();
+  expect(document.body.textContent).not.toContain("stale and private");
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(set).toHaveBeenCalledOnce();
+});

@@ -1,11 +1,14 @@
 import { useBbNavigate, useSdk, useSettings } from "@get-bb/plugin-sdk/app";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { htmlPick } from "@/lib/html-preview";
 import { parseSettings } from "@/lib/settings";
 import { GenUiCompanion } from "./gen-ui-companion";
 import { VisualShortcuts } from "./visual-shortcuts";
 
 type Pick = { label: string; selected: boolean };
 type Choices = { list: Pick; navigation: Pick };
+const openerKey = "fileOpener.byExtension";
+type FileChoices = {revision:number; value:Record<string,string>};
 
 // Automatic is a preference, not a guarantee about the resolved plugin.
 // Keep just the two labels. Never retain settings for unrelated surfaces.
@@ -28,6 +31,10 @@ export function SidebarSetup() {
   const { values } = useSettings();
   const { foldChildren, expandChildren } = parseSettings(values);
   const [choices, setChoices] = useState<Choices | null>(null);
+  const [openers, setOpeners] = useState<FileChoices>();
+  const [saving, setSaving] = useState(false);
+  const [notice, notify] = useState("");
+  const savingRef = useRef(false);
   const [busy, setBusy] = useState(true);
   const [refresh, setRefresh] = useState(0);
 
@@ -38,12 +45,13 @@ export function SidebarSetup() {
       setBusy(true);
       try {
         const { preferences } = await sdk.system.uiPreferences.list({ signal });
+        if (!signal.aborted) setOpeners(preferences[openerKey]);
         if (!signal.aborted) setChoices({
           list: choice(preferences["sidebar.threadListProvider"]?.value, "superpowers/chats"),
           navigation: choice(preferences["sidebar.navigationProvider"]?.value, "superpowers/adaptive"),
         });
       } catch {
-        if (!signal.aborted) setChoices(null);
+        if (!signal.aborted) { setChoices(null); setOpeners(undefined); }
       } finally {
         if (!signal.aborted) setBusy(false);
       }
@@ -52,6 +60,28 @@ export function SidebarSetup() {
     return () => controller.abort();
   }, [sdk, refresh]);
 
+  async function selectHtmlPreview() {
+    if (!openers || busy || savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    notify("");
+    try {
+      const result = await sdk.system.uiPreferences.set({
+        key:openerKey, expectedRevision:openers.revision,
+        value:{...openers.value, html:htmlPick, htm:htmlPick},
+      });
+      if (result.value.html !== htmlPick || result.value.htm !== htmlPick) throw Error();
+      setOpeners(result);
+      notify("Saved. Close existing HTML tabs and reopen the links.");
+    } catch {
+      notify("Couldn’t confirm the change. Refresh settings and check BB’s file openers.");
+      setRefresh(n => n + 1);
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+  const htmlSelected = openers?.value.html === htmlPick && openers.value.htm === htmlPick;
   const complete = choices?.list.selected && choices.navigation.selected;
   return <div className="sp-setup">
     <div aria-live="polite" aria-busy={busy}>
@@ -77,9 +107,21 @@ export function SidebarSetup() {
       <button type="button" onClick={() => navigate.experimental_toSettings({section: "appearance"})}>
         Open Appearance
       </button>
-      <button type="button" aria-label="Refresh sidebar settings" aria-disabled={busy}
-        onClick={() => { if (!busy) setRefresh(n => n + 1); }}>Refresh</button>
+      <button type="button" aria-label="Refresh sidebar settings" aria-disabled={busy || saving}
+        onClick={() => { if (!busy && !saving) { notify(""); setRefresh(n => n + 1); } }}>Refresh</button>
     </div>
+    {openers && <section className="sp-companion" aria-label="HTML preview">
+      <strong>HTML preview</strong>
+      <p>{htmlSelected ? "Superpowers opens .html and .htm files. Change this in Settings → Files."
+        : "Preview .html and .htm reports, including files over 5 MiB. This changes both file openers across devices."}
+        {" "}File name rules take priority.</p>
+      {!htmlSelected && <div className="sp-setup-actions">
+        <button type="button" disabled={busy || saving} onClick={selectHtmlPreview}>
+          {saving ? "Saving…" : "Make HTML preview the default"}
+        </button>
+      </div>}
+    </section>}
+    {notice && <p role="status">{notice}</p>}
     <details className="sp-setup-guide">
       <summary>Get started in three steps</summary>
       <ol>

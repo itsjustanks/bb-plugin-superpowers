@@ -3,7 +3,7 @@
 - **Project navigation** · [Project channels](#project-channels) · [Folder homes and briefs](#folder-homes) · [Pin placement](#folders-and-pins) · [Work so far](#work-so-far)
 - **Set up** · [Install](../README.md#install) · [First run](#first-run) · [Layouts](#screen-layouts) · [Privacy](#data-and-switching-back)
 - **Follow work** · [Thread activity](#thread-activity) · [Find work](#find-work) · [Child chats](#child-chats) · [Tasks](#parent-tasks) · [Bots](#bots) · [Callbacks](#callbacks-and-voicemail)
-- **Review results** · [Browser](#choose-a-browser) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
+- **Review results** · [Browser](#choose-a-browser) · [HTML reports](#html-reports) · [Media review](#media-review) · [Pinned outputs](#pinned-outputs) · [Inline briefs](#inline-briefs) · [MCP apps](mcp-apps.md)
 - **Manage chats** · [Chat context](#chat-context) · [Mentions](#thread-mentions) · [Sessions](#provider-switches) · [History](#message-history) · [Archive](#archive-review)
 - **Connect chats** · [Thread suggestions](#thread-suggestions) · [Find BB threads](#find-bb-threads) · [Bot email](#bot-email)
 
@@ -557,6 +557,14 @@ In BB Desktop, open a trusted HTTPS page or local loopback test page in a chat�
 3. Start from the same page and choose **Show target**. Verify the highlighted control before choosing **Click once**. A preview expires after 30 seconds. **Pause** clears the highlight. **Take over** returns control to you.
 
 Each click requires a fresh confirmation and uses no model tokens. A matching button label cannot guarantee what an application will do. Check the actual page after each step, especially after a timeout. Superpowers never retries a click with an uncertain result.
+
+## HTML reports
+
+In Superpowers settings, choose **Setup → Make HTML preview the default**. You can also search for **HTML**. This changes the synced choices for `.html` and `.htm` across devices. Other extensions keep their current openers. File name rules take priority. To switch back, use **Settings → Files → File openers**.
+
+Close any existing report tab and tap its link again. On desktop use the link’s **Open with → HTML preview** action for a single open. BB keeps its own controls for files up to 5 MiB. Larger reports stream from BB in a separate sandboxed frame. Use **Source** for BB’s file menu and code view, **Preview** to return to the page and the refresh icon to reload it. Above 32 MiB, tap **Load preview** first.
+
+The frame uses BB’s authenticated file address so relative images can load alongside the report. Scripts can run in the sandbox and the page can request external resources. Open reports you trust. Superpowers creates no public link. Source-line links, historical Git files and files whose size or HTML response cannot be verified stay with BB.
 
 ## Media review
 

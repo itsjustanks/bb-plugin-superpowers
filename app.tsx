@@ -27,6 +27,8 @@ import { reviewId } from "./lib/browser-review";
 import "./components/review-studio.css";
 import { BrowserTools } from "./components/browser-tools";
 import { MediaInPanel, MediaOpener } from "./components/media-opener";
+import { HtmlOpener } from "./components/html-preview";
+import { htmlOpener } from "./lib/html-preview";
 import { imageReview } from "./components/message-images";
 import { ContextSection, LessonDirective, rememberSelection, ReviewSelection } from "./components/context-entry";
 import { OutputSection, pinOutput } from "./components/pinned-outputs";
@@ -76,6 +78,9 @@ export default definePluginApp((app) => {
   });
   app.slots.fileOpener?.({
     id: "media-review", title: "Media review", extensions: reviewExtensions, component: MediaOpener,
+  });
+  app.slots.fileOpener?.({
+    id: htmlOpener, title: "HTML preview", extensions: ["html", "htm"], component: HtmlOpener,
   });
   app.slots.messageAction?.(interactiveReply);
   app.slots.messageAction?.(imageReview);
