@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.38.0
+
+- Pin multiple assistants and open **Team** to see project orchestrators and independent bots together. Give each bot a role, purpose and optional briefing sources.
+- Choose **Make HTML preview the default** in Superpowers settings to open HTML and HTM reports as rendered pages across devices. Large reports include **Source** and **Refresh**. Close and reopen existing file tabs to use the new default.
+- **Work so far** and thread activity sit closer to the composer and use BB’s Queue typography. Compact project headers leave more room for messages on narrow screens.
+
 ## 0.37.1
 
 - “Working on” matches the native Queue label’s size, weight and line height, including changes to BB UI Scale.
