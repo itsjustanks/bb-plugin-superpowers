@@ -3,6 +3,9 @@ import {
   experimental_ProviderIcon as ProviderIcon,
   type PluginSidebarProject as Project, type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
+import { counts, workSummary, type WorkCounts } from "@/lib/agent-runs";
+import { activityKind, liveStatus } from "@/lib/thread-activity";
+import { WorkMix } from "./agent-run";
 import { attentionTime, reasonFor } from "@/lib/chat-activity";
 import { childTree, type Chat, type ChildNode } from "@/lib/model";
 import { earlier, providerLabel } from "@/lib/provider-sessions";
@@ -15,7 +18,7 @@ import { readProgress } from "./project-progress";
 import { Icon } from "./ui/icon";
 import "./project-thread-list.css";
 
-type Branch = ChildNode & { count:number };
+type Branch = ChildNode & { count:number; queue?:WorkCounts };
 
 // Keep the sidebar's order, including earlier provider sessions. A collapsed
 // branch skips just its descendants, so siblings retain their own state.
@@ -36,8 +39,17 @@ export function projectBranches(tree:Chat[], collapsed:ReadonlySet<string>) {
     for (let i=0;i<nodes.length;i++) {
       const node=nodes[i]!;
       const count=spans[i]!;
-      visible.push({...node,count});
-      if (collapsed.has(node.thread.id)) i+=count;
+      if (count && collapsed.has(node.thread.id)) {
+        // Collapsed spans never overlap. Earlier sessions are history, not workers.
+        const queue=counts();
+        for(let j=i+1;j<=i+count;j++) {
+          const {thread}=nodes[j]!;
+          if(!earlier(thread) && !thread.isHidden && !thread.isArchived && thread.archivedAt==null &&
+            thread.originKind!=="fork" && !thread.sourceThreadId) queue[activityKind(liveStatus(thread))]++;
+        }
+        visible.push({...node,count,queue});
+        i+=count;
+      } else visible.push({...node,count});
     }
   }
   return visible;
@@ -73,7 +85,7 @@ type RowProps=Branch & {
   preview:boolean; showPreview:(value:boolean)=>void; now:number; children?:ReactNode;
 };
 
-export function ProjectThreadRow({thread,project,parent,depth,count,lead,current,choosing,
+export function ProjectThreadRow({thread,project,parent,depth,count,queue,lead,current,choosing,
   expanded,toggle,open,preview,showPreview,now,children}:RowProps) {
   const {i18n}=useChat();
   const region=useId();
@@ -88,6 +100,7 @@ export function ProjectThreadRow({thread,project,parent,depth,count,lead,current
   const at=thread.archivedAt??attentionTime(thread);
   const label=lead ? (current?"Return to ":"Open ")+projectOrchestratorLabel(title) :
     [title,earlier(thread) && "Earlier session",provider,parent?.displayTitle,state].filter(Boolean).join(" · ");
+  const summary=!expanded && !archive && queue ? workSummary(queue) : "";
   const canPreview=!archive && !choosing;
   const opened=canPreview && preview;
   return <li data-lead={lead||undefined} data-nested={!!depth||undefined}
@@ -130,10 +143,14 @@ export function ProjectThreadRow({thread,project,parent,depth,count,lead,current
         </svg>
       </button>}
       {count>0 && <button type="button" className="sp-pr-children" aria-expanded={expanded}
-        aria-label={(expanded?"Collapse ":"Expand ")+title+" subthreads"} onClick={toggle}>
+        aria-description={summary || undefined} aria-label={(expanded?"Collapse ":"Expand ")+title+" subthreads"} onClick={toggle}>
         {count}<Icon name={expanded?"ChevronDown":"ChevronRight"}/>
       </button>}
     </div>
+    {summary && queue && <button className="sp-thread-queue" type="button" aria-expanded={false}
+      aria-label={"Show subthreads of "+title+" · "+summary} onClick={toggle}>
+      <Icon name="GitBranch"/><span>{summary}</span><WorkMix work={queue}/>
+    </button>}
     {opened && <section id={region} aria-label={title+" preview"} className="sp-thread-preview">
       <header><strong dir="auto">{title}</strong>
         <time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</time>

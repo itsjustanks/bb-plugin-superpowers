@@ -44,6 +44,12 @@ The row above the composer names a running thread and counts additional work. Wh
 
 Open the row on a phone or desktop. **Related** shows your project’s threads and their children, even when a child runs in a different project. **All working** shows live work across your visible projects. Pick a row to open that thread. Escape returns to the composer area.
 
+Choose **Run** when a chat has visible workers. The tree includes nested subthreads and highlights branches that need review. The bar shows how many descendants are waiting for review, working, waiting to start or quiet. Idle chats can contain unfinished work. A thread can span many turns, so this view keeps its children together even if they started at different times.
+
+Under **Tasks → Delegated work**, switch between parent chats to inspect their workers in this project. **Review provider agents** separately checks the recent activity BB recorded for the named chat. Under **Threads**, collapse a branch to see a summary of active work and outstanding decisions. Select that summary to expand the branch again.
+
+**Team → Org chart** shows workers under the bot that delegated them. Open a worker to continue in its own chat. Saved recap links stay separate from assignments.
+
 Each working thread counts once, even with several background agents. BB reports waiting, unstarted, idle and attention states separately. A duration next to **Working** measures time since BB marked that thread active. Long lists support search by thread title, parent title or provider.
 
 The collapsed composer reads only the open chat’s live checklist. A visible row refreshes it when Superpowers receives a plan report and every 30 seconds while the chat is active. Other threads use BB’s sidebar metadata. No prompts, model calls or history scans are involved. Discussing a topic in a chat does not create a separate thread.
@@ -51,6 +57,8 @@ The collapsed composer reads only the open chat’s live checklist. A visible ro
 In the sidebar, a busy project names its active thread. A separate icon can mark an orchestrator draft or suggestion. Choose the count to open a grouped list of the threads under that project. The chevron expands the tree in place. Hover or keyboard-focus a row, or hold a subtitle or timestamp on touch, to read the provider, current step and saved recap where available. Escape or scrolling the list closes the preview.
 
 **Live activity** in **Activity** and **Needs you** brings together visible, unmuted threads. Search by project, provider or title. The overview shows attention, working, waiting and recently completed threads. For recent completions, Superpowers checks the latest 12 eligible idle threads from the past 24 hours, reading up to 16 start and completion events per thread. Only a matching successful top-level turn counts. Interrupted work and unverified completions stay out of **Done**. The separate project list can show BB’s unread success marker without the time limit.
+
+Use **Inbox** to review requests and open their parent chat from the preview. Switch to **Lanes** to compare active time in the last 30 minutes. A dot shows the current state. A bar extends back to the start of a confirmed active period, capped at the left edge. The elapsed label gives the full duration. Switching views keeps the search and filters.
 
 Choose a result to open the chat, or expand its chevron for **Thread health**. BB supplies context usage on request. Unavailable readings stay unknown. At 80% usage you’ll see a handoff suggestion. After 30 minutes of continuous activity, a reminder invites you to check progress. **Review handoff** opens a separate editor and leaves the original chat intact.
 

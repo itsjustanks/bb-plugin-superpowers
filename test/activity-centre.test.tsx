@@ -123,3 +123,28 @@ it("reuses completed results across reads and drops them on a status change",asy
   expect(screen.queryByText("test")).toBeNull();
   expect(list).toHaveBeenCalledTimes(1);
 });
+
+it("shows measured active lanes, preserves filters and links back only to visible parents",()=>{
+  vi.spyOn(Date,"now").mockReturnValue(NOW);
+  const lead=thread("lead",{title:"Release review",runtimeStatus:"active"});
+  const worker=thread("worker",{title:"Check receipts",status:"active",parentThreadId:"lead",experimental_statusChangedAt:NOW-900000});
+  const denied=thread("hidden",{title:"Restricted title",isHidden:true});
+  const wait=thread("wait",{title:"Send reminder",hasPendingInteraction:true,parentThreadId:"hidden"});
+  const onOpen=vi.fn();
+  renderSlot({component:()=> <ChatProvider><ActivityRows centre threads={[lead,worker,denied,wait]} onOpen={onOpen}/></ChatProvider>},{},{
+    sdk:{threads:{context:async()=>({usage:null})}} as never,rpc:{visit_recap:()=>null,chat_plan:()=>null}});
+  expect(screen.getByText("Review")).toBeTruthy();
+  expect(screen.queryByText(/Restricted title/)).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Lanes"}));
+  expect(document.querySelectorAll(".sp-lane-track")).toHaveLength(3);
+  const bars=document.querySelectorAll<HTMLElement>(".sp-lane-track > span");
+  expect(bars).toHaveLength(1);
+  expect(bars[0]!.style.width).toBe("50%");
+  fireEvent.change(screen.getByRole("searchbox"),{target:{value:"Release"}});
+  fireEvent.click(screen.getByRole("button",{name:"Inbox"}));
+  expect(screen.queryByText("Send reminder")).toBeNull();
+  expect(screen.getByText("Check receipts")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Preview Check receipts"}));
+  fireEvent.click(screen.getByRole("button",{name:"Parent Release review"}),{ctrlKey:true});
+  expect(onOpen).toHaveBeenCalledWith("lead",true);
+});

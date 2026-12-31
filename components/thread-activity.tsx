@@ -13,6 +13,8 @@ import { beforeOpen } from "@/lib/visits";
 import { useDeviceToggle } from "./device-settings";
 import { useDisplayedStep } from "./sidebar-run";
 import { useTaskPlan } from "./chat-tasks";
+import { AgentRun } from "./agent-run";
+import { runIndex, size } from "@/lib/agent-runs";
 import { OrchestratorReview } from "./orchestrator-review";
 import { Icon } from "./ui/icon";
 import "./thread-activity.css";
@@ -171,7 +173,8 @@ function names(projects:readonly Project[]) {
 }
 
 function Expanded(props:Props) {
-  const [all,setAll] = useState(false);
+  const [view,setView] = useState<"related"|"all"|"run">("related");
+  const all=view==="all";
   const data = useActivity(props);
   const nav = useBbNavigate();
   const projectNames = useMemo(() => {
@@ -179,6 +182,16 @@ function Expanded(props:Props) {
     if (!all) labels.delete(props.projectId);
     return labels;
   }, [all,data,props.projectId]);
+  const root=useMemo(()=>{
+    if(!data) return;
+    const {nodes}=runIndex(data.rows);
+    let branch=nodes.get(props.threadId);
+    // projectActivity only returns rooted chains. Stop at the boundary
+    // of the current project view even when the parent exists elsewhere.
+    while(branch?.parent && nodes.has(branch.parent.id)) branch=nodes.get(branch.parent.id);
+    return branch?.children.length ? branch : undefined;
+  },[data,props.threadId]);
+  const run=view==="run" && root;
   if (!data) return null;
   const jump = (thread:ActivityRow["thread"])=>{
     props.onToggle();
@@ -197,11 +210,15 @@ function Expanded(props:Props) {
     }
   }}>
     <header>
-      <button type="button" aria-pressed={!all} onClick={()=>setAll(false)} title="Project threads and their children">Related <span>{data.rows.length}</span></button>
-      <button type="button" aria-pressed={all} onClick={()=>setAll(true)} title="Working threads across all projects">All working <span>{data.runningRows.length}</span></button>
+      <button type="button" aria-pressed={!all && !run} onClick={()=>setView("related")} title="Project threads and their children">Related <span>{data.rows.length}</span></button>
+      {root && <button type="button" aria-pressed={!!run} onClick={()=>setView("run")}
+        title="Follow this thread and its workers">Run <span>{size(root.below)}</span></button>}
+      <button type="button" aria-pressed={all} onClick={()=>setView("all")} title="Working threads across all projects">All working <span>{data.runningRows.length}</span></button>
       <button type="button" data-collapse aria-label="Close thread activity" ref={props.collapseRef} onClick={props.onToggle}><Icon name="X"/></button>
     </header>
-    {all ? results : <OrchestratorReview current={data.current.thread} threads={data.threads}
+    {run ? <div className="sp-run-window" key={run.thread.id}>
+      <AgentRun root={run} current={props.threadId} names={projectNames} open={jump}/>
+    </div> : all ? results : <OrchestratorReview current={data.current.thread} threads={data.threads}
       projects={data.projects} open={jump}>{results}</OrchestratorReview>}
   </section>;
 }

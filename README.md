@@ -60,7 +60,7 @@ The dashboard stays in the chat’s storage. A future edit can update the same p
 
 ## Pick up where you left off
 
-Look above the composer for the open chat’s current step under **Now**, or the name of a thread in progress under **Working on**. The desktop sidebar can show the same step and a running child’s name. Open the row to see **Related** threads, including children working in another project. **All working** shows active threads across BB. Select one to jump there. Your draft stays in the original chat.
+Look above the composer for the open chat’s current step under **Now**, or the name of a thread in progress under **Working on**. The desktop sidebar can show the same step and a running child’s name. Open the row to see **Related** threads, including children working in another project. Choose **Run** to follow the visible parent and its nested workers. **All working** shows active threads across BB. Select one to jump there. Your draft stays in the original chat.
 
 [![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 
@@ -80,7 +80,7 @@ The check runs locally on eligible English drafts. It makes no model calls. Pref
 
 The **Needs you** badge counts questions, approvals and errors. Open the tab to see **Decisions** first, followed by **Failed work**. Each row opens the exact chat, including a child waiting for your answer. **Optional follow-ups** starts open with unsent drafts and suggested replies. A neutral count appears when only optional items remain. On mobile, use the **All chats** menu to switch views or tap the count beside it to open **Needs you** directly.
 
-Open **Live activity** from **Activity** or **Needs you** to find work across projects. Filter by status or search by project, provider or thread. Expand a result for the current step, saved recap and **Thread health** when available. Choose **All chats** to check an idle thread.
+Open **Live activity** from **Activity** or **Needs you** to find work across projects. Use **Inbox** to review requests or **Lanes** to compare active times. Search by parent, project, provider or thread. Expand a result for the current step, saved recap and **Thread health** when available. Choose **All chats** to check an idle thread.
 
 In the sidebar, select a project’s thread count for a grouped list. The chevron expands the tree in place. Hover or keyboard-focus a row for a preview. On touchscreens, hold its subtitle or timestamp.
 
@@ -146,7 +146,7 @@ If your agents use apps with hundreds of tools, review the optional [CLI Manager
 
 [![The Studio assistant has the Project lead role and a purpose you can edit.](screenshots/showcase/bots.png)](docs/guide.md#give-a-pinned-chat-a-job)
 
-Choose **Pin as bot** on a top-level chat. One primary shortcut stays above the tabs on desktop and scrolls with the list on phones. Its default label is **BB Bot**. Select its name to chat or its avatar for settings. Pin more chats to add specialists. **Team** lists them by name and role. Open **Org chart** to see each project’s orchestrator, its assistants and independent Personal bots.
+Choose **Pin as bot** on a top-level chat. One primary shortcut stays above the tabs on desktop and scrolls with the list on phones. Its default label is **BB Bot**. Select its name to chat or its avatar for settings. Pin more chats to add specialists. **Team** lists them by name and role. Open **Org chart** to see each project’s orchestrator, its assistants and independent Personal bots. Expand a bot’s subthreads to open work it delegated.
 
 Choose **Role** to set up an Ops Manager or Marketing Manager. Use **Briefing** to link specific chats for on-demand recaps. Each bot keeps its own rules and inbox. [Build a team](docs/guide.md#build-a-team)
 

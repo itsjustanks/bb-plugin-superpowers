@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
-import { activityDuration, activityKind, liveStatus } from "@/lib/thread-activity";
+import { activityDuration, activityKind, liveStatus, parentOf } from "@/lib/thread-activity";
 import { providerLabel } from "@/lib/provider-sessions";
 import type { FollowUp } from "@/lib/chat-activity";
 import { useFinishedThreads } from "@/hooks/use-finished-threads";
@@ -24,6 +24,7 @@ const labels={
   attention:"status.waiting", running:"status.working", waiting:"pulse.wait", finished:"pulse.done",
   optional:"focus.followUps", quiet:"pulse.other",
 } as const;
+const laneWindow=30 * 60_000;
 const filters=["live","attention","running","waiting","finished","all"] as const;
 type Filter=typeof filters[number];
 const visible=(t:Thread)=>!t.isHidden && !t.isArchived && t.archivedAt==null;
@@ -33,12 +34,15 @@ export function ActivityRows({threads,followUps,onOpen,projects,centre=false}:So
   const t=useT();
   const now=useNow(30_000);
   const {done,checking}=useFinishedThreads(centre?threads:empty,now);
+  const [lanes,setLanes]=useState(false);
+  const timing=centre && lanes;
   const [filter,select]=useState<Filter>("live");
   const [query,search]=useState("");
   const [limit,show]=useState(30);
   const [expanded,toggle]=useState<string|null>(null);
   const matches=useMemo(()=>{
     const terms=query.trim().toLocaleLowerCase().split(/\s+/);
+    const byId=centre ? new Map(threads.filter(visible).map(thread=>[thread.id,thread])) : null;
     const seen=new Set<string>();
     return threads.flatMap(thread=>{
       if(!visible(thread) || seen.has(thread.id))return [];
@@ -53,12 +57,13 @@ export function ActivityRows({threads,followUps,onOpen,projects,centre=false}:So
       const group:typeof sections[number]=kind!=="quiet" ? kind : complete ? "finished" : follow ? "optional" : "quiet";
       const project=projects?.get(thread.projectId);
       const provider=providerLabel(thread.providerId);
-      const haystack=[project,thread.displayTitle,provider,detail].join(" ").toLocaleLowerCase();
+      const parent=byId?.get(parentOf(thread)??"");
+      const haystack=[project,thread.displayTitle,provider,detail,parent?.displayTitle].join(" ").toLocaleLowerCase();
       if(!terms.every(term=>haystack.includes(term)))return [];
-      return [{thread,status,detail,group,provider,project}];
+      return [{thread,status,detail,group,provider,project,parent}];
     }).sort((a,b)=>sections.indexOf(a.group)-sections.indexOf(b.group) ||
       b.thread.experimental_statusChangedAt-a.thread.experimental_statusChangedAt || a.thread.id.localeCompare(b.thread.id));
-  },[threads,query,followUps,projects,t,done]);
+  },[threads,query,followUps,projects,t,done,centre]);
   const rows=!centre || filter==="all" ? matches : matches.filter(row=>filter==="live" ?
     row.group!=="quiet" && row.group!=="optional" : row.group===filter);
   const choose=(tab:Filter)=>{select(tab);show(30);toggle(null);};
@@ -67,10 +72,16 @@ export function ActivityRows({threads,followUps,onOpen,projects,centre=false}:So
     count:value==="live" || value==="all" ? null : matches.filter(r=>r.group===value).length,
   }));
   return <div className="sp-pulse">
-    <label className="sp-pulse-search"><Icon name="Search"/>
-      <input type="search" aria-label={t("pulse.search")} placeholder={t("pulse.search")} value={query}
-        onChange={e=>{search(e.target.value);show(30);toggle(null);}}/>
-    </label>
+    <div className="sp-pulse-toolbar">
+      <label className="sp-pulse-search"><Icon name="Search"/>
+        <input type="search" aria-label={t("pulse.search")} placeholder={t(centre?"pulse.find":"pulse.search")} value={query}
+          onChange={e=>{search(e.target.value);show(30);toggle(null);}}/>
+      </label>
+      {centre && <div className="sp-pulse-mode" role="group" aria-label={t("pulse.view")}>
+        <button type="button" aria-pressed={!timing} onClick={()=>setLanes(false)}>{t("pulse.inbox")}</button>
+        <button type="button" aria-pressed={timing} onClick={()=>setLanes(true)}>{t("pulse.lanes")}</button>
+      </div>}
+    </div>
     {centre && <div className="sp-pulse-filters" role="group" aria-label={t("pulse.filter")}>
       {options.map(({value,label,count})=>
         <button key={value} type="button" aria-pressed={filter===value} onClick={()=>choose(value)}>
@@ -89,25 +100,39 @@ export function ActivityRows({threads,followUps,onOpen,projects,centre=false}:So
       </label>
       <span className="sp-pulse-total">{t("project.threads",{count:rows.length})}</span>
     </div>}
-    <div className="sp-pulse-rows" key={filter+query}>
+    {timing && rows.length>0 && <div className="sp-lane-key">
+      <span>{t("pulse.elapsed")}</span><span>{t("pulse.now")}</span>
+    </div>}
+    <div className="sp-pulse-rows" data-timing={timing || undefined} key={filter+query}>
       {!rows.length && <p role="status">{checking?t("peek.loading"):t("pulse.none")}</p>}
-      {rows.slice(0,limit).map(({thread,status,group,detail,provider,project},i)=>{
+      {rows.slice(0,limit).map(({thread,status,group,detail,provider,project,parent},i)=>{
         const open=expanded===thread.id;
         const elapsed=activityDuration({thread,status},now);
+        // Only a confirmed active turn has an attributable start time.
+        // Unknown starts get a state marker, never a made-up duration.
+        const span=elapsed ? Math.min(100,(now-thread.experimental_statusChangedAt)/laneWindow*100) : 0;
         return <div key={thread.id} data-group={group}>
           {rows[i-1]?.group!==group && <h3>{t(!centre && group==="finished"?"status.done":labels[group])} <span>{rows.filter(row=>row.group===group).length}</span></h3>}
           <div className="sp-pulse-row" data-open={open || undefined}>
             <button type="button" onClick={e=>onOpen(thread.id,e.ctrlKey || e.metaKey)}>
               <i aria-hidden="true"/>
-              <span><strong dir="auto">{thread.displayTitle}</strong>
-                <small>{[longRun(thread,now)?t("pulse.long"):detail,project,provider].filter(Boolean).join(" · ")}</small>
+              <span className="sp-pulse-copy"><strong dir="auto">{thread.displayTitle}</strong>
+                <small>{[longRun(thread,now)?t("pulse.long"):detail,parent?.displayTitle,project,provider].filter(Boolean).join(" · ")}</small>
               </span>
-              {elapsed && <time>{elapsed}</time>}
+              {elapsed ? <time>{elapsed}</time> : centre && group==="attention" &&
+                <b className="sp-pulse-review">{t("pulse.review")}</b>}
+              {timing && <span className="sp-lane-track" aria-hidden="true">
+                {elapsed && <span style={{width:span+"%"}}/>}
+              </span>}
             </button>
             <button type="button" aria-label={t("peek.preview",{title:thread.displayTitle})} aria-expanded={open}
               onClick={()=>toggle(open?null:thread.id)}><Icon name={open?"ChevronDown":"ChevronRight"}/></button>
           </div>
           {open && <div className="sp-pulse-detail" key={previewKey(thread)}>
+            {parent && <button type="button" className="sp-pulse-parent"
+              onClick={e=>onOpen(parent.id,e.ctrlKey || e.metaKey)}>
+              <Icon name="GitBranch"/>{t("pulse.parent")} <bdi>{parent.displayTitle}</bdi>
+            </button>}
             <ThreadDetails thread={thread}/>
             <ThreadHealth thread={thread} now={now}/>
           </div>}

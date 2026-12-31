@@ -306,8 +306,8 @@ it("keeps resources reachable without nesting another row of project tabs",async
 
 it("collapses individual branches, retaining nested choices without requesting replies",async()=>{
   const calls=respond();
-  const nested=[...threads,thread("thr_grandchild",{title:"Devices",parentThreadId:"thr_leaf"}),
-    thread("thr_sibling",{title:"iOS",parentThreadId:"thr_rollout"}),
+  const nested=[...threads,thread("thr_grandchild",{title:"Devices",parentThreadId:"thr_leaf",hasPendingInteraction:true}),
+    thread("thr_sibling",{title:"iOS",parentThreadId:"thr_rollout",status:"active"}),
     thread("thr_peer",{title:"Desktop",parentThreadId:"thr_second"})];
   open("proj_a/chats",{sidebarThreads:{status:"ready",threads:nested,projects,sections:[]}});
   await screen.findByText("Devices");
@@ -318,7 +318,8 @@ it("collapses individual branches, retaining nested choices without requesting r
   fireEvent.click(button("Collapse Rollout subthreads"));
   expect(screen.queryByText("iOS")).toBeNull();
   expect(screen.getByText("Desktop")).toBeTruthy();
-  fireEvent.click(button("Expand Rollout subthreads"));
+  expect(button("Expand Rollout subthreads").getAttribute("aria-description")).toBe("2 to review · 1 working");
+  fireEvent.click(screen.getByRole("button",{name:/Show subthreads of Rollout.*1 working/}));
   expect(screen.queryByText("Devices")).toBeNull();
   fireEvent.click(button("Expand Review subthreads"));
   expect(screen.getByText("Devices")).toBeTruthy();

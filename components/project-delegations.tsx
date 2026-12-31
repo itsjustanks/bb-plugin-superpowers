@@ -1,4 +1,5 @@
-import { liveStatus, parentOf, projectTree, statusRank, type Status } from "@/lib/thread-activity";
+import { projectRuns, size, workSummary } from "@/lib/agent-runs";
+import { AgentRun, childCount, WorkMix } from "./agent-run";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBbNavigate, type PluginSidebarThread as Thread } from "@get-bb/plugin-sdk/app";
 import type { AgentPage } from "@/lib/project-info";
@@ -7,29 +8,6 @@ import { Icon } from "./ui/icon";
 import "./project-delegations.css";
 
 type Props = { projectId:string; threads:Thread[]; parent?:Thread; close?:()=>void };
-const batch = 6;
-type Group = { parent:Thread; children:{ thread:Thread; status:Status }[] };
-
-function liveGroups(projectId:string, threads:Thread[], initial?:Thread) {
-  const {visible, hasRoot} = projectTree(projectId, threads);
-  const groups = new Map<string, Group>();
-  for (const thread of visible.values()) {
-    const parentId = parentOf(thread);
-    if (!parentId || !hasRoot(thread.id)) continue;
-    const group = groups.get(parentId) ?? { parent: visible.get(parentId)!, children: [] };
-    group.children.push({ thread, status: liveStatus(thread) });
-    groups.set(parentId, group);
-  }
-  const selected = initial?.projectId === projectId && hasRoot(initial.id) ? visible.get(initial.id) : undefined;
-  const ordered = [...groups.values()].sort((a,b) =>
-    Number(b.parent.id === selected?.id) - Number(a.parent.id === selected?.id) ||
-    a.parent.displayTitle.localeCompare(b.parent.displayTitle) || a.parent.id.localeCompare(b.parent.id));
-  for (const { children } of ordered) children.sort((a,b) =>
-    statusRank.indexOf(a.status) - statusRank.indexOf(b.status) ||
-    b.thread.updatedAt - a.thread.updatedAt || a.thread.id.localeCompare(b.thread.id));
-  return { groups: ordered, selected: initial ? selected : ordered[0]?.parent };
-}
-
 export function ProjectDelegations(props:Props) {
   return <Delegations key={JSON.stringify([props.projectId, props.parent?.id])} {...props}/>;
 }
@@ -37,42 +15,41 @@ export function ProjectDelegations(props:Props) {
 function Delegations({ projectId, threads, parent, close }:Props) {
   const nav = useBbNavigate();
   const heading = useId();
-  const [shown, setShown] = useState(batch);
-  const { groups, selected } = useMemo(() => liveGroups(projectId, threads, parent), [projectId, threads, parent]);
-  const total = groups.reduce((count, group) => count + group.children.length, 0);
-  if (!total && !selected) return null;
-
-  let remaining = shown;
+  const [picked, pick] = useState<string>();
+  const {roots,nodes}=useMemo(()=>projectRuns(projectId,threads),[projectId,threads]);
+  const selected=parent?.projectId===projectId ? nodes.get(parent.id) : undefined;
+  const choice=roots.find(r=>r.thread.id===picked);
+  const lead=choice ?? roots.find(r=>r===selected) ?? roots[0];
+  const review=choice?.thread ?? selected?.thread ?? (!parent ? lead?.thread : undefined);
+  const [all,showAll]=useState(false);
+  const featured=roots.slice(0,3);
+  if(lead && !featured.includes(lead)) featured[2]=lead;
+  const total=roots.reduce((n,r)=>n+size(r.below),0);
+  if (!lead && !review) return null;
   return <section className="sp-pr-block sp-delegations" aria-labelledby={total ? heading : undefined}
     aria-label={total ? undefined : "Delegated work"}>
-    {!!total && <header className="sp-delegations-heading">
-      <h3 id={heading}>Delegated work</h3>
-      <span>{total} {total === 1 ? "child chat" : "child chats"}</span>
-    </header>}
-    {groups.map(({ parent: chat, children }) => {
-      const portion = children.slice(0, remaining);
-      remaining -= portion.length;
-      if (!portion.length) return null;
-      return <section key={chat.id} className="sp-delegations-group">
-        <h4 title={chat.displayTitle}>{chat.displayTitle}</h4>
-        <ul>
-          {portion.map(({ thread, status }) => <li key={thread.id}>
-            <button type="button" className="sp-delegations-chat" onClick={() => {
-              close?.();
-              nav.toThread(thread.id);
-            }}>
-              <span title={thread.displayTitle}>{thread.displayTitle}</span>{" "}
-              <small>{status}</small>
-            </button>
-          </li>)}
-        </ul>
-      </section>;
-    })}
-    {total > batch && <button type="button" className="sp-delegations-action"
-      onClick={() => setShown(shown < total ? shown + batch : batch)}>
-      {shown < total ? "Show more child chats" : "Show fewer child chats"}
-    </button>}
-    {selected && <ProviderReview key={selected.id} chat={selected}/>}
+    {lead && <>
+      <header className="sp-delegations-heading">
+        <h3 id={heading}>Delegated work</h3>
+        <span>{childCount(total)}</span>
+      </header>
+      {roots.length>1 && <div className="sp-fleet" role="group" aria-label="Parent threads">
+        {(all ? roots : featured).map(run=><button type="button" key={run.thread.id} aria-pressed={run===lead}
+          title={run.thread.displayTitle} onClick={()=>pick(run.thread.id)}>
+          <bdi>{run.thread.displayTitle}</bdi>{" "}
+          <small>{workSummary(run.below) || childCount(size(run.below))}</small>
+          <WorkMix work={run.below}/>
+        </button>)}
+      </div>}
+      {roots.length>3 && <button type="button" className="sp-delegations-action" aria-expanded={all}
+        onClick={()=>showAll(!all)}>{all?"Show fewer parents":"Show all "+roots.length+" parents"}</button>}
+      <AgentRun fleet={roots.length>1} key={lead.thread.id} root={lead} open={thread=>{
+        close?.();
+        nav.toThread(thread.id);
+      }}/>
+    </>}
+    {review && lead && lead.thread.id!==review.id && <small>Provider activity for {review.displayTitle}</small>}
+    {review && <ProviderReview key={review.id} chat={review}/>}
   </section>;
 }
 

@@ -42,10 +42,17 @@ it("groups visible child chats by their immediate parent, sorts by status and na
   ]);
   const section = within(screen.getByRole("region",{name:"Delegated work"}));
   expect(section.getByText("4 child chats")).toBeTruthy();
-  expect(section.getAllByRole("heading",{level:4}).map(el => el.textContent)).toEqual(["Planning chat","Delivery chat"]);
-  expect(section.getAllByRole("button").slice(0,4).map(el => el.textContent)).toEqual([
-    "Resolve choice Needs input","Build draft Working","Collect notes Idle","Follow-up research Background agent",
+  const parents=within(section.getByRole("group",{name:"Parent threads"}));
+  expect(parents.getByRole("button",{name:/Planning chat.*1 to review.*1 working/}).getAttribute("aria-pressed")).toBe("true");
+  const items=section.getAllByRole("listitem");
+  expect(items.map(el=>within(el).getByRole("button").getAttribute("aria-label"))).toEqual([
+    "Resolve choice Needs input","Build draft Working","Collect notes Idle",
   ]);
+  expect(section.queryByText("Follow-up research")).toBeNull();
+  fireEvent.click(parents.getByRole("button",{name:/Delivery chat/}));
+  expect(section.getByRole("button",{name:"Follow-up research Background agent"})).toBeTruthy();
+  expect(section.queryByText("Build draft")).toBeNull();
+  fireEvent.click(parents.getByRole("button",{name:/Planning chat/}));
   fireEvent.click(section.getByRole("button",{name:"Build draft Working"}));
   expect(slot.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:working.id}]);
   expect(close).toHaveBeenCalledTimes(1);
@@ -112,4 +119,24 @@ it("rejects a mismatched reply and allows a fresh explicit review", async () => 
   fireEvent.click(screen.getByRole("button",{name:"Retry provider review"}));
   await screen.findByText("No delegation activity in the recent timeline.");
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the chosen parent visible when the fleet is shortened and scopes agent reads to that choice",async()=>{
+  const fetch=vi.fn().mockResolvedValue({ok:true,json:async()=>({
+    threadId:"thr_parent4",projectId:parent.projectId,truncated:false,agents:[],
+  })});
+  vi.stubGlobal("fetch",fetch);
+  const chats=Array.from({length:5},(_,i)=>[
+    thread("thr_parent"+i),thread("worker"+i,{parentThreadId:"thr_parent"+i,updatedAt:10-i}),
+  ]).flat();
+  view(chats,chats[0]);
+  fireEvent.click(screen.getByText("Show all 5 parents"));
+  fireEvent.click(screen.getByRole("button",{name:/^thr_parent4 .*child chat/}));
+  fireEvent.click(screen.getByText("Show fewer parents"));
+  expect(screen.getByRole("button",{name:/^thr_parent4 .*child chat/}).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("worker4")).toBeTruthy();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Review provider agents"));
+  expect(JSON.parse(fetch.mock.calls[0]![1].body).threadId).toBe("thr_parent4");
+  await screen.findByText("No delegation activity in the recent timeline.");
 });

@@ -78,7 +78,7 @@
 .sp-activity-search input {
   min-width:0; width:100%; height:2rem; background:transparent; color:var(--foreground); font-size:inherit;
 }
-.sp-thread-results {
+.sp-run-window,.sp-thread-results {
   max-height:min(16rem,var(--sp-activity-results-limit,30dvh)); overflow:auto; overscroll-behavior:contain; scroll-padding-block:.25rem;
 }
 .sp-thread-results button { width:100%; padding:.5rem .625rem; gap:.625rem; }
@@ -131,4 +131,11 @@
 @container sp-thread-work (max-width:21rem) {
   .sp-review-inbox .sp-review-item { flex-wrap:wrap; }
   .sp-review-inbox .sp-review-item button:first-child { flex-basis:60%; }
+}
+
+.sp-thread-activity header { flex-wrap:wrap; }
+.sp-thread-activity header button { white-space:nowrap; }
+@container sp-thread-work (max-width:23rem) {
+  .sp-thread-activity header button span { display:none; }
+  .sp-thread-activity header button { padding-inline:.375rem; }
 }

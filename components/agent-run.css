@@ -1,0 +1,68 @@
+/* Host-relative type and insets work in a project panel, bot sheet or composer. */
+.sp-run {
+  min-width:0; container:sp-run / inline-size; font-size:var(--text-sm,.8125rem);
+  line-height:1.35; color:var(--foreground);
+}
+.sp-run-mix { display:flex; height:.1875rem; gap:2px; border-radius:1rem; overflow:hidden; background:var(--background); }
+:is(.sp-run,.sp-run-mix) [data-work=running] { --run-ink:color-mix(in srgb,#458aed 80%,var(--foreground)); }
+:is(.sp-run,.sp-run-mix) [data-work=attention] { --run-ink:color-mix(in srgb,#dc9028 78%,var(--foreground)); }
+:is(.sp-run,.sp-run-mix) [data-work=waiting] { --run-ink:var(--muted-foreground); }
+.sp-run-mix i,.sp-run-face i { background:var(--run-ink,var(--border)); min-width:3px; }
+.sp-run .sp-run-head { margin-bottom:.25rem; }
+.sp-run .sp-run-head .sp-run-mix { margin:.15rem .625rem 0; }
+.sp-run ul { margin:0; padding:0; list-style:none; }
+.sp-run li {
+  position:relative; display:flex; align-items:center; min-width:0;
+  padding-inline-start:calc(.625rem + var(--run-depth) * .875rem);
+}
+.sp-run li::before {
+  content:""; position:absolute; inset-inline-start:calc(var(--run-depth) * .875rem);
+  top:0; height:50%; width:.625rem; border-inline-start:1px solid var(--border);
+  border-block-end:1px solid var(--border); border-end-start-radius:.375rem; pointer-events:none;
+}
+.sp-run li:not([data-last])::after,.sp-run-line {
+  content:""; position:absolute; inset-inline-start:calc(var(--run-depth) * .875rem);
+  inset-block:calc(50% - .375rem) 0; border-inline-start:1px solid var(--border); pointer-events:none;
+}
+.sp-run-line { inset-block-start:0; }
+.sp-run button:is(.sp-run-chat,.sp-run-fold,.sp-run-more) {
+  display:flex; align-items:center; gap:.625rem; min-width:0; min-height:2.375rem; padding:.375rem .5rem;
+  border-radius:.5rem; cursor:pointer; text-align:start; color:var(--foreground); font-weight:400;
+}
+.sp-run .sp-run-chat { flex:1; width:100%; }
+.sp-run .sp-run-chat[aria-current] { background:color-mix(in srgb,var(--foreground) 5%,transparent); }
+.sp-run button:focus-visible { outline:2px solid var(--ring); outline-offset:-2px; }
+@media (hover:hover) { .sp-run button:hover { background:var(--muted); } }
+.sp-run-face { position:relative; display:grid; place-items:center; flex:none; color:var(--muted-foreground); }
+.sp-run .sp-run-face { background:color-mix(in srgb,var(--foreground) 5%,transparent); width:1.5rem; height:1.5rem; border-radius:.45rem; }
+.sp-run .sp-run-face svg { width:.9375rem; height:.9375rem; }
+.sp-run-face i {
+  position:absolute; bottom:-.0625rem; inset-inline-end:-.0625rem; width:.45rem; height:.45rem;
+  border-radius:50%; box-shadow:0 0 0 1.5px var(--background);
+}
+.sp-run .sp-run-title { flex:1; min-width:0; }
+.sp-run-title bdi { font-weight:510; }
+.sp-run-title bdi,.sp-run-title small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.sp-run .sp-run-state,.sp-run-title small,.sp-run button:is(.sp-run-fold,.sp-run-more) {
+  color:var(--muted-foreground); font-size:var(--text-xs,.75rem); font-variant-numeric:tabular-nums;
+}
+.sp-run .sp-run-state { text-align:end; max-width:37%; overflow-wrap:anywhere; }
+.sp-run .sp-run-state[data-work=attention] { color:var(--run-ink); }
+.sp-run-state time { display:block; }
+.sp-run button.sp-run-fold { flex:none; gap:.25rem; }
+.sp-run-fold svg { width:.875rem; height:.875rem; }
+.sp-run button.sp-run-more { width:100%; justify-content:center; }
+.sp-run-head .sp-run-title small { white-space:normal; overflow-wrap:anywhere; }
+.sp-run li .sp-run-state { font-variant-numeric:tabular-nums; }
+@container sp-run (max-width:19rem) {
+  .sp-run li { padding-inline-start:calc(.25rem + var(--run-depth) * .5rem); }
+  .sp-run li::before,.sp-run li:not([data-last])::after,.sp-run-line { inset-inline-start:calc(var(--run-depth) * .5rem); width:.375rem; }
+  .sp-run button.sp-run-chat { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.125rem .5rem; padding-inline:.375rem; }
+  .sp-run-face { grid-row:span 2; }
+  .sp-run .sp-run-state { grid-column:2; max-width:100%; text-align:start; }
+  .sp-run-state time { display:inline; margin-inline-start:.375rem; }
+  .sp-run-title small { white-space:normal; overflow-wrap:anywhere; }
+}
+@media (pointer:coarse) {
+  .sp-run button:is(.sp-run-chat,.sp-run-fold,.sp-run-more) { min-height:44px; min-width:44px; }
+}

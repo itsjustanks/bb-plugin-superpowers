@@ -281,3 +281,33 @@ it("uses counts when collapsed alongside BB's other controls, without a plan req
   expect(screen.queryByText("Checkout")).toBeNull();
   expect(read).not.toHaveBeenCalled();
 });
+
+it("opens a real delegation tree, preserves nested folds, and navigates without a turn",()=>{
+  const p=props();
+  const ext=thread("external",{projectId:"proj_b",title:"Dependency check",parentThreadId:"lead",queuedWork:"waiting"});
+  const fork=thread("fork",{title:"Earlier session",parentThreadId:"lead",sourceThreadId:"lead",originKind:"fork"});
+  const slot=renderSlot({component:threadActivity.details!},p,options([...rows,ext,fork]));
+  fireEvent.click(screen.getByRole("button",{name:"Run 4"}));
+  expect(screen.getByText("4 child chats · 1 working · 1 waiting")).toBeTruthy();
+  expect(screen.queryByText("Earlier session")).toBeNull();
+  expect(screen.queryByText("Decision")).toBeNull();
+  expect(screen.getByText("Dependency check")).toBeTruthy();
+  expect(screen.getByText("Studio")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Collapse UX and UI workers"}));
+  expect(screen.queryByText("Layout")).toBeNull();
+  expect(screen.getByText("1 working")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Expand UX and UI workers"}));
+  fireEvent.click(screen.getByText("Layout"));
+  expect(slot.inspection.navigateCalls).toMatchObject([{method:"toThread",threadId:"worker"}]);
+  expect(p.onToggle).toHaveBeenCalledOnce();
+});
+
+it("offers no run for unrelated peers and starts at the real parent from a nested chat",()=>{
+  const view=renderSlot({component:threadActivity.details!},{...props(),threadId:"worker"},options());
+  fireEvent.click(screen.getByText("Run"));
+  expect(screen.getByRole("group",{name:"Subthreads of Orchestrator"})).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Layout Background agent"}).getAttribute("aria-current")).toBe("page");
+  const Expanded=threadActivity.details!;
+  view.rerender(<Expanded {...props()} threadId="choice"/>);
+  expect(screen.queryByText("Run")).toBeNull();
+});

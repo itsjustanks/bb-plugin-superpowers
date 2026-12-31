@@ -161,3 +161,15 @@ it("filters by orchestrator and links only the selected native chat",async()=>{
   await waitFor(()=>expect(h.save).toHaveBeenCalledOnce());
   expect(h.save.mock.calls[0]![0]).toMatchObject({threadId:"growth",rules:{links:["boss"],directory:"selected",enabled:false}});
 });
+
+it("opens a bot’s actual workers separately from its recap links",async()=>{
+  const h=await mount();
+  h.chart();
+  const team=within(screen.getByRole("region",{name:"Studio"}));
+  expect(team.queryByRole("button",{name:"Delegated work for Operations"})).toBeNull();
+  fireEvent.click(team.getByRole("button",{name:"Delegated work for Growth"}));
+  fireEvent.click(team.getByRole("button",{name:"child Idle"}));
+  expect(h.view.inspection.navigateCalls).toMatchObject([{threadId:"child"}]);
+  expect(h.load).not.toHaveBeenCalled();
+  expect(h.save).not.toHaveBeenCalled();
+});

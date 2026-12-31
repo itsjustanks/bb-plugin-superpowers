@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { projectRuns, size, workSummary, type RunNode } from "@/lib/agent-runs";
+import { AgentRun, WorkMix } from "./agent-run";
 import { TEAM_LINKS, teamLinks } from "@/lib/assistant-contract";
 import type { AssistantProfile } from "@/lib/assistant";
 import { roles, type Role } from "@/lib/assistant-rules";
@@ -76,8 +78,30 @@ function useTeamLinks(roster: Team["roster"]) {
   return snapshot?.roster===roster ? snapshot.rows : undefined;
 }
 
+function Crew({root,name,navigate}:{root:RunNode;name:string;navigate:TeamChartProps["navigate"]}) {
+  const [expanded,set]=useState(false);
+  const n=size(root.below);
+  return <div className="sp-crew">
+    <button type="button" aria-label={"Delegated work for "+name} aria-expanded={expanded} onClick={()=>set(!expanded)}>
+      <Icon name={expanded?"ChevronDown":"ChevronRight"}/>
+      <span>{n} {n===1?"subthread":"subthreads"}<small>{workSummary(root.below)}</small></span>
+      <WorkMix work={root.below}/>
+    </button>
+    {expanded && <AgentRun root={root} hideRoot open={t=>navigate(t.id)}/>}
+  </div>;
+}
+
 export function TeamChart({bots, roster, threads, leads, active, select, navigate, edit}: TeamChartProps) {
   const links=useTeamLinks(roster);
+  const byProject=useMemo(()=>{
+    const map=new Map<string,Chat["thread"][]>();
+    for(const thread of threads) {
+      const list=map.get(thread.projectId) ?? [];
+      list.push(thread);
+      map.set(thread.projectId,list);
+    }
+    return map;
+  },[threads]);
   const visible=new Map(threads.filter(t=>!t.isHidden && !t.isArchived && t.archivedAt==null &&
     !t.lifecycleOwnerThreadId).map(t=>[t.id,t]));
   const teams=new Map<string,Bot[]>();
@@ -88,12 +112,13 @@ export function TeamChart({bots, roster, threads, leads, active, select, navigat
     teams.set(projectId,members);
   }
   return <section className="sp-team-chart" aria-label="Team org chart">
-    <p>Grouped by home project. Use Briefing to link specific chats for saved recaps. Roles don’t grant access or start work.</p>
+    <p>Grouped by home project. Expand subthreads to see delegated work. Briefing links are recap sources only.</p>
     {links===null && <small role="status">Recap links unavailable. Check each bot’s Briefing.</small>}
     {[...teams].map(([id,members])=>{
       const project=members[0]!.chat.project;
       const personal=project?.isPersonal || id==="proj_personal";
       const lead=!personal && project && leads?.get(id)?.thread;
+      const crew=projectRuns(id,byProject.get(id) ?? []).nodes;
       const pinnedLead=lead && members.find(bot=>bot.chat.thread.id===lead.id);
       const title=personal?"Independent · Personal":project?.name || "Project unavailable";
       return <section key={id} aria-label={title} className="sp-team-group">
@@ -104,6 +129,7 @@ export function TeamChart({bots, roster, threads, leads, active, select, navigat
         {!personal && project && !lead && <small>{leads?"No project orchestrator":"Orchestrator unavailable"}</small>}
         {(pinnedLead ? [pinnedLead,...members.filter(bot=>bot!==pinnedLead)] : members).map(bot=>{
           const {thread}=bot.chat;
+          const run=crew.get(thread.id);
           const name=nameOf(bot);
           const role=roster.get(thread.id);
           const status = botStatus(thread);
@@ -122,6 +148,7 @@ export function TeamChart({bots, roster, threads, leads, active, select, navigat
                 <button type="button" aria-label={"Briefing for "+name} onClick={()=>edit(bot,false,"Briefing")}>Briefing</button>
               </div>
             </div>
+            {!!run?.children.length && <Crew root={run} name={name} navigate={navigate}/>}
             {sources?.map(source=><button type="button" className="sp-team-source" key={source.id}
               title={source.displayTitle} onClick={()=>navigate(source.id)}>
               <Icon name="ArrowUpRight"/><span>Recap link</span><bdi>{source.displayTitle}</bdi>
