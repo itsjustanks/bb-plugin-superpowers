@@ -1,8 +1,7 @@
 /* Full pages, split panes and BB's phone drawer share one set of surfaces. */
 .sp-project.sp-directory { --pr-accent:var(--foreground); --pr-max:62rem; }
 .sp-directory .sp-pr-head { background:var(--background); }
-.sp-directory .sp-pr-head header { padding-bottom:var(--pr-pad); }
-.sp-directory .sp-pr-avatar { background:var(--pr-surface); box-shadow:inset 0 0 0 1px var(--pr-line); }
+.sp-directory .sp-pr-head header { padding-block:.375rem; }
 .sp-dir-filter,.sp-dir-filter [role=group],.sp-dir-filter button,.sp-dir-filter label,
 .sp-dir-open > span,.sp-dir-list li > div,.sp-dir-list .sp-pr-link,.sp-note-open,.sp-note-tools {
   display:flex; align-items:center; min-width:0;
@@ -109,8 +108,6 @@
   .sp-dir-filter button { font-size:.75rem; gap:.25rem; padding-inline:.25rem; }
   .sp-pr-head header { gap:.35rem; }
   .sp-pr-head header .sp-pr-actions { gap:0; }
-  .sp-pr-head header .sp-pr-name h2 { font-size:1rem; }
-  .sp-pr-head header .sp-pr-name > span { display:none; }
   .sp-dir-list .sp-pr-link:nth-child(n+2) svg { display:none; }
 }
 @media (pointer:coarse) {
@@ -143,7 +140,7 @@
 .sp-pr-tabbar nav.sp-project-strip { gap:0; justify-content:flex-start; }
 .sp-pr-tabbar nav button { font-weight:500; }
 .sp-pr-tabbar nav button[aria-current] { font-weight:600; }
-.sp-pr-avatar:is(button):hover { box-shadow:inset 0 0 0 1px var(--muted-foreground); }
+.sp-pr-avatar:is(button):hover { background:var(--pr-soft); }
 .sp-pr-jump > b { display:none; }
 @container sp-project (width > 22rem) {
   .sp-pr-tabbar .sp-pr-jump[data-resource] {
@@ -159,7 +156,6 @@
 @container sp-project (max-width:23rem) {
   .sp-project[data-side] .sp-pr-head header { gap:.35rem; }
   .sp-pr-tabbar .sp-pr-back-chat { margin-right:.25rem; padding-left:0; }
-  .sp-pr-tabbar nav button { font-size:.8125rem; }
 }
 .sp-pr-empty { display:grid; grid-template-columns:minmax(0,1fr); gap:1.125rem; }
 .sp-pr-empty header { padding-block:clamp(.5rem,4.5cqi,2.5rem); display:grid; gap:.6rem; overflow-wrap:anywhere; }
@@ -179,7 +175,7 @@
 /* The orchestrator is a single destination. Keep summaries and open work near it,
    with the complete conversation tree one tab away. */
 .sp-pr-today { display:grid; align-content:start; grid-template-columns:minmax(0,1fr); gap:1rem; min-width:0; }
-.sp-pr-today h3 { font-size:.9375rem; font-weight:605; letter-spacing:-.015em; }
+.sp-pr-overview .sp-pr-today h3 { font-size:var(--text-sm,.8125rem); font-weight:600; letter-spacing:normal; }
 .sp-pr-today :is(p,[role=status]) { font-size:.8125rem; color:var(--muted-foreground); }
 .sp-pr-home-chat { display:grid; grid-template-columns:minmax(0,1fr); gap:.275rem; }
 .sp-pr-home-chat .sp-pr-title,.sp-pr-activity .sp-pr-title { min-height:var(--pr-hit); }
@@ -194,7 +190,7 @@
   padding:.825rem .875rem; font-weight:545; font-size:.9375rem; letter-spacing:-.01em;
   background:var(--pr-surface); box-shadow:inset 0 0 0 1px var(--pr-line);
 }
-.sp-pr-activity li button { padding:.5rem .25rem; font-size:.84375rem; }
+.sp-pr-activity li button { padding:.5rem .25rem; font-size:var(--text-sm,.8125rem); }
 .sp-pr-activity li + li { border-top:1px solid var(--pr-line); }
 .sp-pr-activity li svg,.sp-pr-resume svg { color:var(--muted-foreground); }
 .sp-pr-resume > span,.sp-pr-activity li button > span:first-of-type,.sp-pr-in-chat {
@@ -210,7 +206,8 @@
   background:var(--background); font-size:.8125rem; font-weight:515; min-height:var(--pr-hit);
   gap:.475rem; padding:.475rem .7rem; justify-content:center; white-space:nowrap;
 }
-.sp-pr-branch { flex:1 1 max-content; width:auto; }
+.sp-pr-branch { flex:0 1 auto; width:auto; }
+.sp-pr-branch:has(~ .sp-check-in) { flex-grow:1; }
 .sp-pr-compose-actions .sp-check-in { flex:1 1 max-content; }
 .sp-pr-compose-actions .sp-check-in > button span { flex:none; }
 .sp-pr-compose-actions .sp-check-in:has([aria-expanded=true]),.sp-pr-in-chat + .sp-check-in { flex-basis:100%; }
@@ -230,10 +227,13 @@
   .sp-pr-compose-actions .sp-check-in > button,.sp-pr-branch { min-height:44px; }
   .sp-pr-resume { padding:.75rem .625rem; }
 }
+@container sp-project (max-width:32rem) {
+  .sp-pr-compose-actions .sp-check-long { display:none; }
+}
 @container sp-project (max-width:23rem) {
   .sp-pr-resume small { display:none; }
   .sp-pr-compose-actions .sp-check-in { flex-basis:100%; }
-  .sp-pr-activity li button { font-size:.8125rem; gap:.45rem; }
+  .sp-pr-activity li button { gap:.45rem; }
 }
 
 /* Fit whole labels, including when a split pane or BB's UI Scale changes.

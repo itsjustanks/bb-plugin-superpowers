@@ -2,18 +2,58 @@
    or the device uses a larger root font. BB owns the split and the drawer. */
 .sp-pr-mobile .sp-pr-full span,.sp-project[hidden],.sp-pr-jump > span,.sp-pr-back-chat svg { display:none; }
 .sp-pr-library { max-width:44rem; }
+/* BB gives a full project page its own toolbar. Share one line beneath
+   it when the actual pane has room for the title, views and actions. */
+@container sp-project (min-width:max(30rem,480px)) {
+  .sp-project[data-section] .sp-pr-head {
+    display:grid; align-items:center; column-gap:.5rem; min-height:3.25rem;
+    grid-template-columns:auto minmax(0,1fr) min(60cqi,38rem) auto;
+    padding-inline:max(var(--pr-pad), (100% - var(--pr-max)) / 2 + var(--pr-pad));
+  }
+  .sp-project[data-section] .sp-pr-head header { display:contents; }
+  .sp-project[data-section] .sp-pr-head header .sp-pr-actions { grid-area:1 / 4; }
+  .sp-pr-head .sp-pr-tabbar { grid-area:1 / 3; align-self:stretch; padding-inline:0; }
+  .sp-pr-head .sp-pr-tabbar nav { align-items:stretch; }
+}
+/* Keep the drawer and unfolded phone on one line, with the current view
+   and its neighbours in the same swipe strip as on the phone. */
+@container sp-project (min-width:max(30rem,480px)) and (width < 58rem) {
+  .sp-project[data-section] .sp-pr-head {
+    grid-template-columns:auto minmax(0,1fr) min(57cqi,31rem,100cqi - max(16rem,256px)) auto;
+    gap:.25rem; padding-inline:.5rem;
+  }
+  .sp-pr-head header .sp-pr-actions { gap:.125rem; }
+  .sp-pr-head .sp-pr-actions .sp-pr-primary span,.sp-pr-head .sp-pr-tabbar .sp-pr-jump b { display:none; }
+  .sp-pr-head .sp-pr-tabbar .sp-pr-jump { margin:0; padding-inline:.375rem; }
+  .sp-pr-head .sp-pr-tabbar .sp-pr-back-chat { margin:0; padding-inline:0; background:none; border:0; }
+  .sp-pr-head .sp-pr-tabbar .sp-pr-back-chat span { display:none; }
+  .sp-pr-head .sp-pr-tabbar .sp-pr-back-chat svg { display:block; }
+  @container sp-strip (min-width:9rem) and (width < 10rem) {
+    .sp-pr-head .sp-project-strip > button { --fit:2; }
+  }
+  .sp-pr-head .sp-pr-tabbar:has([data-resource]) nav { display:none; }
+  .sp-pr-head .sp-pr-tabbar .sp-pr-jump[data-resource] { flex:1; justify-content:space-between; }
+}
+@media (pointer:fine) {
+  .sp-pr-tabbar :is(.sp-pr-jump,.sp-pr-back-chat) { min-height:var(--pr-hit); }
+}
+@container sp-project (max-width:36rem) {
+  .sp-pr-head .sp-pr-actions .sp-pr-primary { padding-inline:.5rem; }
+  .sp-pr-head .sp-pr-actions .sp-pr-primary span { display:none; }
+}
 .sp-pr-orchestrator {
   display:flex; align-items:center; min-width:0; border-radius:.75rem;
   background:var(--pr-surface); box-shadow:inset 0 0 0 1px var(--pr-line);
 }
 .sp-pr-orchestrator h3 { flex:1; min-width:0; }
 .sp-pr-orchestrator .sp-pr-resume {
-  background:none; box-shadow:none; min-height:44px; font-size:.875rem; font-weight:600;
+  background:none; box-shadow:none; min-height:var(--pr-hit); font-size:var(--text-sm,.8125rem);
+  letter-spacing:normal; font-weight:600; padding:.5rem .75rem;
 }
 .sp-pr-orchestrator .sp-pr-resume > span { white-space:normal; overflow-wrap:anywhere; }
 .sp-pr-orchestrator .sp-pr-resume span span { color:var(--muted-foreground); font-weight:475; }
 .sp-pr-orchestrator .sp-pr-pick {
-  min-height:44px; min-width:44px; margin:0 .125rem 0 0; color:var(--foreground);
+  min-height:var(--pr-hit); min-width:var(--pr-hit); margin:0 .125rem 0 0; color:var(--foreground);
 }
 .sp-pr-orchestrator .sp-pr-pick::before {
   content:""; position:absolute; inset:24% auto 24% 0; border-inline-start:1px solid var(--pr-line);
@@ -45,10 +85,9 @@
   }
   .sp-project[data-section] .sp-pr-avatar svg { width:1.125rem; height:1.125rem; }
   .sp-pr-head .sp-pr-name { grid-area:name; }
-  .sp-pr-head .sp-pr-name > span { display:none; }
   .sp-pr-head .sp-pr-name h2 {
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;
-    white-space:normal; overflow-wrap:anywhere; font-size:1rem;
+    white-space:normal; overflow-wrap:anywhere;
   }
   .sp-pr-head .sp-pr-actions button { min-height:44px; min-width:44px; }
   .sp-pr-head .sp-pr-gear { grid-area:settings; }
@@ -94,14 +133,11 @@
     --sp-detail-gap:.125rem;
   }
   @container sp-project (max-width:32rem) {
-    .sp-project[data-section] .sp-pr-head .sp-pr-name h2 { font-size:1rem; }
     .sp-project .sp-pr-inner { padding-block-start:.625rem; gap:.625rem; }
     .sp-project .sp-pr-today { gap:.5rem; }
-    .sp-project .sp-pr-today h3,.sp-project .sp-pr-block h3 { font-size:.875rem; }
     .sp-project .sp-pr-orchestrator .sp-pr-resume {
-      padding-block:.5rem; font-size:.8125rem; line-height:1.35;
+      padding-block:.5rem; line-height:1.35;
     }
-    .sp-project .sp-pr-activity li button { font-size:.8125rem; }
     .sp-project .sp-pr-compose-actions { gap:.375rem; }
     .sp-project .sp-pr-tabbar .sp-pr-jump { font-size:.8125rem; }
     .sp-project .sp-pr-today .sp-pr-progress h3 button { padding-block:.25rem; }
@@ -109,7 +145,6 @@
   }
   @container sp-project (max-width:22rem) {
     .sp-project[data-section] .sp-pr-head .sp-pr-name h2 { font-size:.9375rem; }
-    .sp-project .sp-pr-compose-actions .sp-check-long { display:none; }
     .sp-project .sp-pr-orchestrator .sp-pr-resume { padding-inline:.5rem; }
   }
 }

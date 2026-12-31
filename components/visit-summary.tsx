@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
-  experimental_useSidebarThreads, useBbNavigate, useRpc, useSdk,
+  useBbNavigate, useRpc, useSdk,
   type PluginSidebarThread as Thread,
 } from "@get-bb/plugin-sdk/app";
 
@@ -13,21 +13,22 @@ import { useDeviceToggle } from "./device-settings";
 import { Icon } from "./ui/icon";
 import { WorkStep } from "./work-step";
 
-type Location = { threadId: string; projectId: string };
-const active = { experimental_lifecycles: ["active"] } as const;
 const title = "Since your last visit";
 
-export function VisitHeader(props: Location) {
-  return useDeviceToggle(returnBrief) ? <CurrentVisit key={props.projectId+"/"+props.threadId} {...props} /> : null;
+type Props = {
+  root: Thread;
+  threads: Thread[];
+  children?: (toggle: ReactNode) => ReactNode;
+};
+
+// Reuse the project row and its pane-local inventory. Children without a
+// project row keep their standalone catch-up control.
+export function VisitHeader(props: Props) {
+  return useDeviceToggle(returnBrief) ? <Visit {...props}/> : props.children?.(null) ?? null;
 }
 
-function CurrentVisit({ threadId, projectId }: Location) {
-  const { threads, status } = experimental_useSidebarThreads(active);
-  const current = threads.find(t => t.id === threadId && t.projectId === projectId && !t.isHidden && !t.isArchived);
-  return status === "ready" && current ? <Visit root={current} rows={family(current, threads)} /> : null;
-}
-
-function Visit({ root, rows }: { root: Thread; rows: Thread[] }) {
+function Visit({ root, threads, children }: Props) {
+  const rows = family(root, threads);
   const [since] = useState(() => previousVisit(root));
   // Freeze eligibility on entry. An update while reading should never add
   // a row above the conversation and move the viewport.
@@ -50,29 +51,38 @@ function Visit({ root, rows }: { root: Thread; rows: Thread[] }) {
       mark();
     };
   }, [root.id]);
-  if (!visible || !since) return null;
+  if (!visible || !since) return children?.(null) ?? null;
   const waiting = attention(rows).length;
   const waitingLabel = `${waiting} ${waiting === 1 ? "needs" : "need"} attention`;
   const collapse = () => { expand(false); button.current?.focus({ preventScroll: true }); };
-  return <section className="sp-visit" aria-label={title}
-    onKeyDown={e => {
-      if (expanded && e.key === "Escape") {
-        e.preventDefault(); e.stopPropagation(); collapse();
-      }
-    }}>
-    <div className="sp-visit-header">
-      <button ref={button} type="button" aria-label={title + (waiting ? ", " + waitingLabel : "")}
-        aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined} onClick={() => expand(!expanded)}>
-        <Icon name="Sparkles" className="size-4" /><span>{title}</span>
-        {!!waiting && <b aria-label={waitingLabel}>{waiting}</b>}
-        <Icon name="ChevronDown" className="size-3.5 sp-visit-chevron" />
-      </button>
-      <button type="button" aria-label="Dismiss visit summary" onClick={() => setVisible(false)}>
-        <Icon name="X" className="size-4" />
-      </button>
-    </div>
-    {expanded && <RecentWork id={detailsId} root={root} rows={rows} since={since} leave={collapse} />}
-  </section>;
+  const escape = (event: KeyboardEvent<HTMLElement>) => {
+    if (!expanded || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    collapse();
+  };
+  const trigger = <button ref={button} type="button" title={title}
+    className={children ? "sp-visit-toggle" : undefined}
+    aria-label={title + (waiting ? ", " + waitingLabel : "")}
+    aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined}
+    onKeyDown={escape} onClick={() => expand(!expanded)}>
+    <Icon name="Sparkles" className="size-4" /><span className="sp-visit-label">{children ? "Catch up" : title}</span>
+    {!!waiting && <b aria-label={waitingLabel}>{waiting}</b>}
+    {!children && <Icon name="ChevronDown" className="size-3.5 sp-visit-chevron" />}
+  </button>;
+  return <>
+    {children?.(trigger)}
+    {(!children || expanded) && <section className="sp-visit" aria-label={title}
+      onKeyDown={escape}>
+      <div className="sp-visit-header">
+        {children ? <span>{title}</span> : trigger}
+        <button type="button" aria-label="Dismiss visit summary" onClick={() => setVisible(false)}>
+          <Icon name="X" className="size-4" />
+        </button>
+      </div>
+      {expanded && <RecentWork id={detailsId} root={root} rows={rows} since={since} leave={collapse} />}
+    </section>}
+  </>;
 }
 
 type Activity = ReturnType<typeof recentActivity>;

@@ -70,6 +70,7 @@ import { focusTabs } from "@/lib/device-toggle";
 import { chatActivity, type FocusView } from "@/lib/chat-activity";
 import { FocusList, FocusTabs, WaitingChild } from "./focus-views";
 import { BotHome } from "./bot-home";
+import { TeamPins } from "./bot-team";
 import { BotWorkDialog, BotWorkStrip, type WorkSection } from "./bot-work";
 import { indexBotWork } from "@/lib/bot-work";
 import { PinOrder } from "./sidebar-order";
@@ -229,8 +230,8 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const { ids: shortcuts, profiles, controller } = useAssistants(settings.assistantThreadId);
   const inboxCounts = useInboxCounts(shortcuts);
   const roster = useAssistantRoster();
-  const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement; inbox?: boolean } | null>(null);
-  const [tray, setTray] = useState<HTMLButtonElement | null>(null);
+  const [editor, setEditor] = useState<{ id: string; shortcut: string; trigger: HTMLElement; inbox?: boolean; startTab?: "Rules" | "Briefing" } | null>(null);
+  const [tray, setTray] = useState<{ trigger: HTMLButtonElement; chart: boolean } | null>(null);
   const [workView, setWorkView] = useState<{
     id: string; shortcut: string; trigger: HTMLButtonElement; section: WorkSection;
   } | null>(null);
@@ -328,8 +329,8 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
     }
     return rows;
   }, [chats, shortcuts, profiles, status]);
-  // One home row across devices. Other profiles stay in the tray and
-  // their chats keep BB's native parent, project, pin and keyboard order.
+  // Keep one native row per chat. Team pins are shortcuts, so BB's
+  // parent, project, pin and keyboard order stay intact.
   const [primary, ...otherBots] = assistants.values();
   const leadBot = primary && (primary.profile.everywhere || currentFolder?.kind==="all") &&
     !archiveMode && !needle && !searchOpen ? primary : undefined;
@@ -357,14 +358,19 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
     if (editor && !editing) setEditor(null);
   }, [editor, editing]);
   const editorId = editor?.id;
+  const { grouping } = useSidebarView(settings.projects);
+  const channels = grouping === "channels";
+  const grouped = (channels || grouping === "headers") && !subView && !archiveMode && needle === "";
+  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels || !!tray || !!editorId,projects);
   const choices = useMemo(() => {
     if (!editorId) return [];
-    const names = new Map(projects.map(p => [p.id, p.name]));
+    const byId = new Map(projects.map(p => [p.id, p]));
     return threads.filter(t => t.id !== editorId && !t.isHidden && !t.isArchived && !t.lifecycleOwnerThreadId)
-      .map(t => ({ id:t.id, title:t.displayTitle, project:names.get(t.projectId) ?? "", pinned:t.isPinned, role:roster.get(t.id),
+      .map(t => ({ id:t.id, title:t.displayTitle, project:byId.get(t.projectId)?.name ?? "", pinned:t.isPinned, role:roster.get(t.id),
+        orchestrator:!projectDirectory.error && projectDirectory.leads?.get(t.projectId)?.thread.id===t.id && byId.has(t.projectId) && !byId.get(t.projectId)?.isPersonal,
         provider:providerLabel(t.providerId), lane:laneOf(t) }))
       .sort((a,b) => Number(!!b.role) - Number(!!a.role) || Number(b.pinned) - Number(a.pinned) || a.title.localeCompare(b.title));
-  }, [editorId, threads, projects, roster]);
+  }, [editorId, threads, projects, roster, projectDirectory.leads, projectDirectory.error]);
   const matched = search?.rows ?? (archiveMode ? archivedChats : ordered).filter(chat =>
     chat.thread.id !== leadId && (archiveMode || !currentFolder || currentFolder.matches(chat)),
   );
@@ -379,10 +385,6 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
   const shownIds = new Set(shown.map((chat) => chat.thread.id));
   const archivedHits = needle === "" ? [] : messageSearch.archived.filter((hit) => !shownIds.has(hit.id));
 
-  const { grouping } = useSidebarView(settings.projects);
-  const channels = grouping === "channels";
-  const grouped = (channels || grouping === "headers") && !subView && !archiveMode && needle === "";
-  const projectDirectory=useProjectLeads(threads,settings.assistantThreadId,channels,projects);
   const groups = !grouped ? [] : channels
     ? projectChannels(shown, projects, settings.pinsOutsideProjects, i18n.locale,
         leadBot && (!currentFolder || currentFolder.matches(leadBot.chat)) ? [leadBot.chat] : [],
@@ -502,7 +504,7 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
       aliasMatch: search?.byId.get(id)?.assistantMatch ? profile : undefined,
       assistant: isAssistant ? { profile, edit, touch: touch || focused, route: activeThreadId,
         count: inboxCounts.get(id),
-        tray: focused || otherBots.length ? { count: pending, open: setTray } : undefined } : undefined,
+        tray: focused || otherBots.length ? { count: pending, open: (trigger: HTMLButtonElement)=>setTray({trigger,chart:false}) } : undefined } : undefined,
       role,
       onRules: !chat.thread.sourceThreadId && !chat.thread.originKind &&
         (chat.thread.isPinned || role || shortcut) ? edit : undefined,
@@ -627,6 +629,10 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
               {leadBot && <ul className="sp-assistant" aria-label={otherBots.length ? "Bot shortcuts" : "Bot shortcut"}>
                 {renderRow(leadBot.chat)}
               </ul>}
+              {leadBot && !subView && otherBots.length>0 && <TeamPins
+                bots={otherBots.filter(bot=>bot.profile.everywhere || currentFolder?.kind==="all")}
+                active={activeThreadId} roster={roster} chart={trigger=>setTray({trigger,chart:true})}
+                select={({chat,profile})=>open(chat.thread.id,profile.split && !isCompactViewport)}/>}
               <div ref={topRef} className="sp-list-head bg-sidebar pt-1.5">
                 {focused && <FocusTabs view={showSearch ? "all" : view} recent={activity.activity.length} count={activity.required} optional={activity.followUps.size} choose={selectView}
                   search={searchButton} create={!showSearch && newChat} top={toTop}
@@ -766,23 +772,25 @@ function ChatListView({ activeThreadId, activeProjectId, isCompactViewport, onNa
               workView.trigger.focus({ preventScroll: true });
           }} />}
         {tray && leadBot && <BotHome bots={[leadBot, ...otherBots]} shortcuts={shortcuts} active={activeThreadId} counts={inboxCounts}
+          chart={tray.chart} threads={threads} roster={roster} leads={projectDirectory.error ? null : projectDirectory.leads}
+          navigate={id=>{setTray(null);open(id,false);}}
           tasks={({ chat, shortcut }) => {
             setTray(null);
-            setWorkView({ id: chat.thread.id, shortcut, trigger: tray, section: "Tasks" });
+            setWorkView({ id: chat.thread.id, shortcut, trigger: tray.trigger, section: "Tasks" });
           }}
           restore={() => {
-            const trigger = tray.isConnected ? tray : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
+            const trigger = tray.trigger.isConnected ? tray.trigger : treeRef.current?.querySelector<HTMLButtonElement>(".sp-bot-tray");
             if (trigger && !trigger.closest('[inert],[aria-hidden="true"]')) trigger.focus({ preventScroll: true });
           }} close={() => setTray(null)} select={({ chat, profile }) => {
             setTray(null);
             open(chat.thread.id, profile.split && !isCompactViewport);
           }}
-          edit={({ chat, shortcut }, inbox) => {
-            setEditor({ id: chat.thread.id, shortcut, trigger: tray, inbox });
+          edit={({ chat, shortcut }, inbox, startTab) => {
+            setEditor({ id: chat.thread.id, shortcut, trigger: tray.trigger, inbox, startTab });
             setTray(null);
           }} />}
         {editor && editing &&
-          <AssistantSettings key={editor.id} inbox={editor.inbox} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
+          <AssistantSettings key={editor.id} inbox={editor.inbox} startTab={editor.startTab} assistant={editor.shortcut ? controller(editor.shortcut) : undefined} row={editing} choices={choices}
             provider={providerById.get(editing.thread.providerId)?.displayName ?? editing.thread.providerId}
             project={editing.project?.name || editing.thread.environment?.name || "Personal"}
             close={closeAssistant} restoreFocus={restoreAssistantFocus} />}

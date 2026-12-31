@@ -51,7 +51,6 @@ import { ProjectDraftFocus } from "./components/project-check-in";
 import { TopicGuide } from "./components/topic-guide";
 import { BotComposer } from "./components/bot-composer";
 import { mountComposerGlow } from "./components/composer-glow";
-import { VisitHeader } from "./components/visit-summary";
 import { ChildArchiveBar } from "./components/child-archive";
 import { ChildContextSection } from "./components/child-context";
 import { ChatTasksSection } from "./components/chat-tasks";
@@ -114,11 +113,12 @@ export default definePluginApp((app) => {
     experimental_popups: [briefPopup, swarmPopup],
     banners: [
       { id: "quick-access", chrome: "bare", component: DuoTools },
-      { id: "work-so-far", chrome: "bare", component: WorkSoFar },
       { id: "provider-handoff", chrome: "bare", component: ProviderHandoff },
       { id: "pinned-bot", chrome: "bare", component: BotComposer },
       { id: "topic-guide", chrome: "bare", component: TopicGuide },
       { id: "project-draft", chrome: "bare", component: ProjectDraftFocus },
+      // Keep the recap adjacent to BB's context, Queue or editor.
+      { id: "work-so-far", chrome: "bare", component: WorkSoFar },
     ],
   });
   app.composer.experimental_registerCommand(briefCommand);
@@ -172,11 +172,6 @@ export default definePluginApp((app) => {
     id: "pinned-outputs", title: "Pinned outputs",
     group: sectionGroups.related, order: 30,
     card: { section: OutputSection },
-  });
-  app.slots.experimental_threadHeaderRow({
-    id: "since-visit",
-    order: 50,
-    component: VisitHeader,
   });
   app.slots.experimental_threadHeaderRow({
     id: "media-review", order: 60, component: MediaInPanel,

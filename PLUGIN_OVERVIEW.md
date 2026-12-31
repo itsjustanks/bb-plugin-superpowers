@@ -28,7 +28,7 @@ Use **New thread** for an independent conversation or **New subthread** for a wo
 
 Choose **+ → Agent swarm** in a parent chat. **Plan only** proposes a split. **Plan and delegate** asks the parent to assign workers and reserve a slot for independent review. Edit the request before sending.
 
-Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. One bot stays above the list on desktop. The tray opens the other bots and their inboxes.
+Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. Pin multiple bots and open **Team** to see project orchestrators, independent assistants and their recap links. Choose **Role** to give each bot its own job.
 
 Drag chats into folders to share a brief.
 

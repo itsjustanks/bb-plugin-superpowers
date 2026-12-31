@@ -106,12 +106,12 @@ export function ProjectThreadRow({thread,project,parent,depth,count,lead,current
           <span><strong dir="auto">{title}</strong>
             {thread.isPinned && <Icon name="Pin"/>}
           </span>
-          <small>
+          <small title={[state,lead && "Orchestrator",provider].filter(Boolean).join(" · ")}>
             {!archive && (!lane && (reason==="failed" || reason==="queued") ?
               <span data-status={reason}>{state}</span> :
               <StatusBadge row={{thread,lane,busyChildren:0}} active={current} short/>)}
-            {lead && <span>Orchestrator</span>}
-            {earlier(thread) && <span>Earlier session</span>}
+            {lead && <span data-position="">Orchestrator</span>}
+            {earlier(thread) && <span data-position="">Earlier session</span>}
             <ProviderIcon providerKind="agent" provider={{id:thread.providerId}}/>
             <bdi>{provider}{parent && " · "+parent.displayTitle}</bdi>
           </small>
@@ -121,7 +121,7 @@ export function ProjectThreadRow({thread,project,parent,depth,count,lead,current
           {unread && <i/>}
         </span>
       </button>
-      {canPreview && <button type="button" ref={trigger} className="sp-thread-peek" aria-expanded={opened}
+      {canPreview && <button type="button" ref={trigger} className="sp-thread-preview-toggle" aria-expanded={opened}
         aria-controls={opened?region:undefined} aria-label={(opened?"Close preview of ":"Preview ")+title}
         title={opened?"Close preview":"Preview thread"} onClick={()=>showPreview(!opened)}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" aria-hidden="true">

@@ -183,7 +183,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
       <header>
         <button type="button" className="sp-pr-avatar" aria-label="All projects" title="All projects"
           onClick={()=>nav.toPluginPanel("project")}><Icon name="Folder"/></button>
-        <div className="sp-pr-name"><span>Project</span><h2 title={name}>{name}</h2></div>
+        <div className="sp-pr-name"><h2 title={name}>{name}</h2></div>
         <div className="sp-pr-actions">
           {side && !side.fullscreen && <button type="button" className="sp-pr-gear sp-pr-expand" title="Open full project" aria-label="Open full project"
             onClick={()=>expand(requested)}><Icon name="ArrowUpRight"/></button>}

@@ -416,3 +416,12 @@ it.each(["claude-code","acp-claude-acp"])("offers the guide once to %s workspace
   expect((await configure()).instructions).not.toContain("AGENTS.md");
   expect((await configure(other)).instructions).toBeNull();
 });
+
+it.each(["operations","marketing"] as const)("keeps %s instructions scoped to the configured chat", async role=>{
+  const h=await host(entry({role,purpose:""}));
+  const configuration=await h.config();
+  expect(configuration.instructions).toContain(role==="operations"?"Ops Manager":"Marketing Manager");
+  expect(configuration.tools).toEqual([]);
+  expect((await h.config(other)).instructions).toBeNull();
+  expect(await h.call("roster",null)).toEqual([{threadId:main,role}]);
+});

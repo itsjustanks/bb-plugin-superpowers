@@ -70,12 +70,14 @@
 }
 .sp-project-screen .sp-pr-back-chat svg { display:block; width:.875rem; height:.875rem; }
 @container sp-project (width > 22rem) {
-  .sp-project-screen .sp-pr-head .sp-pr-tabbar { gap:.375rem; align-items:center; padding-block:.25rem; }
+  .sp-project-screen .sp-pr-head .sp-pr-tabbar { gap:.25rem; align-items:center; }
   .sp-project-screen .sp-pr-tabbar .sp-pr-jump { margin:0; }
   .sp-project-screen .sp-pr-tabbar .sp-pr-back-chat { min-height:44px; }
 }
-@container sp-project (width <= 22rem) {
-  .sp-project-screen .sp-pr-head .sp-pr-back-chat { padding:0; }
+@container sp-project (width <= 30rem) {
+  .sp-project-screen .sp-pr-head .sp-pr-back-chat { padding:0; background:none; }
+  .sp-project-screen .sp-pr-back-chat span { display:none; }
+  .sp-project-screen .sp-pr-back-chat svg { width:1rem; height:1rem; }
 }
 @media (pointer:coarse) and (max-width:1100px) {
   .sp-pr-ribbon .sp-pr-mobile-bar { padding-inline:.375rem; }

@@ -79,6 +79,7 @@ const allTabs: Tab[] = ["Profile","Rules","Briefing","Apps","Memory","Schedules"
 type EditorProps = {
   assistant?: Controller;
   inbox?: boolean;
+  startTab?: "Rules" | "Briefing";
   row: Chat;
   choices: ChatOption[];
   provider: string;
@@ -87,14 +88,14 @@ type EditorProps = {
   restoreFocus: () => void;
 };
 
-function Form({ assistant, inbox, row, initial, automatic, choices, provider, project, close }: EditorProps & {
+function Form({ assistant, inbox, startTab, row, initial, automatic, choices, provider, project, close }: EditorProps & {
   initial?: AssistantState; automatic: ColorId;
 }) {
   const id = row.thread.id;
   const title = row.thread.displayTitle;
   const [draft, setDraft] = useState(initial?.profile ?? defaultProfile);
   const [base, setBase] = useState(initial?.revision);
-  const [tab, setTab] = useState<Tab>(inbox && initial?.threadId === id ? "Inbox" : initial ? "Profile" : "Rules");
+  const [tab, setTab] = useState<Tab>(startTab ?? (inbox && initial?.threadId === id ? "Inbox" : initial ? "Profile" : "Rules"));
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
   const [error, setError] = useState("");

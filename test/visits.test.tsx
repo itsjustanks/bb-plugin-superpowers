@@ -31,15 +31,35 @@ async function render(current = row, children = [child], timeline = vi.fn(async 
   const recap = vi.fn(() => saved);
   const plan = vi.fn(() => ({threadId:"home",projectId:"proj_a",live:true,completed:2,total:3,
     source:"provider",steps:[{status:"active",text:"Testing the phone layout"}]}));
-  const target = loaded.threadHeaderRows.find(s => s.id === "since-visit")!;
+  const target = loaded.threadHeaderRows.find(s => s.id === "project-context")!;
   const view = renderSlot(target,{threadId:current.id,projectId:current.projectId,environment:null},{
-    sdk:{threads:{timeline}} as never, rpc:{visit_recap:recap,chat_plan:plan},
+    sdk:{threads:{timeline}} as never, rpc:{visit_recap:recap,chat_plan:plan,project_leads_get:()=>({revision:1,picks:[],replacements:[]})},
     sidebarThreads:{status:"ready",threads:[current,...children],projects:[project("proj_a","Demo")],sections:[]},
   });
   return {view,timeline,recap,plan};
 }
 const toggle = () => screen.getByRole("button",{name:/Since your last visit/});
 describe("Return summary", () => {
+  it("shares the project row until opened, and retains the project actions after dismissal",async()=>{
+    const {timeline,recap}=await render();
+    expect(toggle().closest(".sp-pr-ribbon")).toBeTruthy();
+    expect(screen.queryByRole("region",{name:"Since your last visit"})).toBeNull();
+    expect(timeline).not.toHaveBeenCalled();
+    expect(recap).not.toHaveBeenCalled();
+    fireEvent.click(toggle());
+    const dismiss=screen.getByRole("button",{name:"Dismiss visit summary"});
+    fireEvent.keyDown(dismiss,{key:"Escape"});
+    expect(document.activeElement).toBe(toggle());
+    fireEvent.click(toggle());
+    fireEvent.click(screen.getByLabelText("Dismiss visit summary"));
+    expect(screen.queryByRole("button",{name:/Since your last visit/})).toBeNull();
+    expect(screen.getByRole("button",{name:"Open project tools"})).toBeTruthy();
+  });
+  it("keeps the standalone disclosure in a child without a project row",async()=>{
+    await render({...row,parentThreadId:"another"},[]);
+    expect(toggle().closest(".sp-pr-ribbon")).toBeNull();
+    expect(screen.getByLabelText("Dismiss visit summary")).toBeTruthy();
+  });
   it("captures a native read before navigation and stores only bounded IDs and timestamps", () => {
     beforeOpen({...row,id:"before"}, NOW);
     expect(previousVisit({...row, id:"before", lastReadAt: NOW+100}, NOW+150)).toBe(NOW-1000);
@@ -147,6 +167,7 @@ describe("Return summary", () => {
     fireEvent.keyDown(toggle(),{key:"Escape"});
     expect(signal.aborted).toBe(true);
     expect(document.activeElement).toBe(toggle());
+    fireEvent.click(toggle());
     fireEvent.click(screen.getByLabelText("Dismiss visit summary"));
     expect(screen.queryByText(/Since your last visit/)).toBeNull();
     act(() => returnBrief.set(false));

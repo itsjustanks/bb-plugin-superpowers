@@ -16,11 +16,11 @@ import { GenUiCompanion } from "./gen-ui-companion";
 
 type Controls = { rules: AssistantRules; change: (patch: Partial<AssistantRules>) => void };
 export type ChatOption = {
-  id: string; title: string; project: string; provider: string; pinned: boolean; role?: Role; lane: Lane | null;
+  id: string; title: string; project: string; provider: string; pinned: boolean; orchestrator?: boolean; role?: Role; lane: Lane | null;
 };
 const laneTitle = { attention: "Needs you", working: "Working", done: "Finished" };
 const describe = (chat: ChatOption) =>
-  [chat.lane && laneTitle[chat.lane], chat.role && roles[chat.role].title, chat.project, chat.provider].filter(Boolean).join(" · ");
+  [chat.lane && laneTitle[chat.lane], chat.role && roles[chat.role].title, chat.orchestrator && "Project orchestrator", chat.project, chat.provider].filter(Boolean).join(" · ");
 
 const behaviors = [
   ["checkThreads", "Check related BB chats", "Check status and ownership before starting duplicate work."],
@@ -39,7 +39,7 @@ export function Rules({ rules, change, fresh, pinned }: Controls & { fresh: bool
       }}><Icon name="Sparkles" className="size-4" />Use focused setup</button>
       <small>Enable rules, short answers and visual cards. Check this chat’s saved recap when needed. Review before saving.</small>
     </div>}
-    <fieldset><legend>Starting point</legend>
+    <fieldset><legend>Role</legend>
       <div className="sp-role-grid">
         {ROLES.map(key => <button type="button" key={key} aria-pressed={key === rules.role}
           ref={key === rules.role ? firstRole : undefined}
@@ -145,11 +145,12 @@ function Recap({ threadId, id, notes, apply, source }: {
 export function Briefing({ rules, change, choices, threadId }: Controls & { choices: ChatOption[]; threadId: string }) {
   const [search, set] = useState("");
   const [limit, more] = useState(5);
+  const [leadsOnly, filterLeads] = useState(false);
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return choices.filter(c => !rules.links.includes(c.id) &&
+    return choices.filter(c => (!leadsOnly || c.orchestrator) && !rules.links.includes(c.id) &&
       [c.title, describe(c), c.id].some(text => text.toLowerCase().includes(q)));
-  }, [search, rules.links, choices]);
+  }, [search, rules.links, choices, leadsOnly]);
   const recap = (id: string, source?: string) => <Recap threadId={threadId} id={id} source={source}
     notes={rules.notes} apply={notes => change({notes})} />;
   return <>
@@ -190,6 +191,11 @@ export function Briefing({ rules, change, choices, threadId }: Controls & { choi
       })}
     </div>
     {rules.links.length < MAX_LINKS && <div>
+      {choices.some(c => c.orchestrator) && <label className="sp-team-filter">
+        <input type="checkbox" checked={leadsOnly} onChange={e=>{filterLeads(e.currentTarget.checked);more(5);}}/>
+        Project orchestrators only
+      </label>}
+      {leadsOnly && <small>Links stay with the selected chat if its project changes orchestrators.</small>}
       <Input type="search" aria-label="Find a chat to link" placeholder="Find a chat or project" value={search}
         onKeyDown={e => {if(e.key === "Enter") e.preventDefault();}}
         onChange={e => {set(e.currentTarget.value);more(5);}} />

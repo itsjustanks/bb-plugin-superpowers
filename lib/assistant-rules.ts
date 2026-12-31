@@ -11,7 +11,7 @@ export const RULES_CHANNEL = "assistant-rules";
 export const DIRECTORY_TOOL = "superpowers_find_threads";
 export const DIRECTORY_SCOPES = ["selected", "project", "all"] as const;
 export const BRIEF_TOOL = "superpowers_thread_brief";
-export const ROLES = ["assistant", "lead", "research", "review"] as const;
+export const ROLES = ["assistant", "lead", "operations", "marketing", "research", "review"] as const;
 export const APP_MODES = ["prefer", "ask", "avoid"] as const;
 export const SOURCES = ["gateway", "claude-user", "claude-project", "mcp-json", "codex-config", "opencode", "gemini"] as const;
 export const MAX_LINKS = 4;
@@ -49,6 +49,14 @@ export const roles = {
   lead: {
     title: "Project lead", icon: "GitBranch", color: "blue",
     purpose: "Coordinate the work. Check owners and active threads before suggesting new tasks. Report blockers, dependencies and what is ready to ship.",
+  },
+  operations: {
+    title: "Ops Manager", icon: "Zap", color: "blue",
+    purpose: "Track commitments, owners, deadlines and blockers across the work I assign. Check with the project orchestrator’s linked recap when available. Propose the next action. Ask before changing systems or contacting anyone.",
+  },
+  marketing: {
+    title: "Marketing Manager", icon: "Star", color: "violet",
+    purpose: "Plan campaigns and draft on-brand copy. Use the linked project brief when available. Identify the audience, goal, evidence and next review. Ask before publishing, spending or contacting anyone.",
   },
   research: {
     title: "Researcher", icon: "Search", color: "violet",

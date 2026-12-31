@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_SHORTCUTS } from "./assistant";
 import {
   APP_MODES, DIRECTORY_SCOPES, EXTRA_LIMIT, MAX_APPS, MAX_LINKS, NOTES_LIMIT, PURPOSE_LIMIT,
   ROLES, SOURCES, routeKey,
@@ -13,6 +14,9 @@ export const routeName = z.string().trim().min(1).max(64)
   .refine(s => !/^(?:sk[-_]|ck_|gh[pousr]_|github_pat_|xox[baprs]-|eyJ[A-Za-z0-9_-]{5})/i.test(s));
 const route = z.object({ source: z.enum(SOURCES), name: routeName }).strict();
 const target = z.object({ threadId: id }).strict();
+
+export const TEAM_LINKS = "/bot-team-links";
+export const teamLinks = z.array(target.extend({links:z.array(id).max(MAX_LINKS)}).strict()).max(MAX_SHORTCUTS);
 
 export const savedRules = target.extend({
   revision: z.number().int().nonnegative(),

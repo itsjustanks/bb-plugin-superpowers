@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
-import type { AssistantProfile } from "@/lib/assistant";
+import { TeamChart, type TeamChartProps } from "./bot-team";
+import { roles } from "@/lib/assistant-rules";
 import { BotOrder } from "./sidebar-order";
-import type { Chat } from "@/lib/model";
 import { avatarBackground, colorById } from "@/lib/colors";
 import { providerLabel } from "@/lib/provider-sessions";
 import { BotCall } from "./bot-call";
@@ -21,13 +21,13 @@ export function BotTray({ count, open }: { count: number; open: (button: HTMLBut
   </button>;
 }
 
-type Bot = { chat: Chat; profile: AssistantProfile; shortcut: string };
-export function BotHome({ bots, shortcuts, counts, active, close, restore, select, edit, tasks }: {
-  bots: Bot[]; counts: Map<string, number>; active: string | null; close: () => void; restore: () => void;
-  shortcuts: string[];
-  select: (bot: Bot) => void; edit: (bot: Bot, inbox: boolean) => void;
-  tasks: (bot: Bot) => void;
+export function BotHome({ shortcuts, counts, close, restore, tasks, chart, ...team }: TeamChartProps & {
+  counts: Map<string, number>; close: () => void; restore: () => void;
+  shortcuts: string[]; chart: boolean;
+  tasks: TeamChartProps["select"];
 }) {
+  const { bots, active, select, edit, roster } = team;
+  const [showChart, setChart] = useState(chart);
   const colors = useProjectColors();
   const [ordering, arrange] = useState(false);
   const orderButton = useRef<HTMLButtonElement>(null);
@@ -38,7 +38,7 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
       onCloseAutoFocus={e => e.preventDefault()} onAfterCloseAutoFocus={restore}>
       <DialogHeader className="p-4">
         <DialogTitle>{ordering ? "Reorder bots" : "Bots and inbox"}</DialogTitle>
-        <DialogDescription className={ordering ? "sr-only" : "sp-bot-note"}>The first bot is pinned. Open another bot here or in its project.</DialogDescription>
+        <DialogDescription className={ordering || showChart ? "sr-only" : "sp-bot-note"}>Pin any top-level chat as a bot. Reorder to change your primary assistant.</DialogDescription>
       </DialogHeader>
       {ordering ? <BotOrder items={bots.map(bot => ({
         id: bot.shortcut, name: bot.profile.name || bot.chat.thread.displayTitle,
@@ -46,11 +46,17 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
         arrange(false);
         window.requestAnimationFrame?.(() => orderButton.current?.focus());
       }} /> : <div className="sp-bot-scroll">
-        {bots.length > 1 && <button ref={orderButton} type="button" className="sp-order-start"
+        <div className="sp-team-switch" role="group" aria-label="Team view">
+          <button type="button" aria-pressed={!showChart} onClick={()=>setChart(false)}>Bots</button>
+          <button type="button" aria-pressed={showChart} onClick={()=>setChart(true)}>Org chart</button>
+          {bots.length > 1 && <button ref={orderButton} type="button" className="sp-order-start"
           onClick={() => arrange(true)}>Reorder bots</button>}
+        </div>
+        {showChart ? <TeamChart {...team}/> : <>
         <ul>{bots.map(bot => {
           const { chat, profile, shortcut } = bot;
           const { thread } = chat;
+          const role = roster.get(thread.id);
           const label = profile.name || thread.displayTitle;
           const count = counts.get(shortcut) ?? 0;
           const color = profile.color ?? colors.threadColorOf(thread, chat.project?.id ?? null).id;
@@ -62,7 +68,7 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
           return <li key={thread.id}>
             <button type="button" aria-current={active === thread.id ? "page" : undefined} onClick={() => select(bot)}>
               <span style={{ background: avatarBackground(colorById(color)) }}><Icon name={profile.icon} className="size-4" /></span>
-              <span><strong>{label}</strong><small>{description}</small></span>
+              <span><strong>{label}</strong><small>{role && roles[role].title+" · "}{description}</small></span>
             </button>
             <button type="button" className="sp-tray-tasks" aria-label={"Tasks for " + label}
               onClick={() => tasks(bot)}>Tasks</button>
@@ -81,6 +87,7 @@ export function BotHome({ bots, shortcuts, counts, active, close, restore, selec
             name={lead.profile.name || primary.displayTitle} accent="var(--primary)" showLabel openChat={() => select(lead)}/>
           <button type="button" onClick={() => edit(lead,false)}><Icon name="Settings" className="size-4"/>Bot preferences</button>
         </div>}
+        </>}
       </div>}
     </DialogContent>
   </Dialog>;

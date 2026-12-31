@@ -62,7 +62,7 @@ Look above the composer for the open chat’s current step under **Now**, or the
 
 [![The Work so far card shows the latest phone layout result, earlier keyboard tests and the current step above an unsent draft.](screenshots/showcase/recap.png)](docs/guide.md#work-so-far)
 
-On desktop, read **Work so far** above the composer. Expand the card for the full summary and the current plan step. Select **Source messages** to check the original request or reply. On phones, open **Since your last visit** at the top or **Recent activity** in Chat tools. This leaves the space above the keyboard for your draft.
+On desktop, read **Work so far** above the composer. Expand the card for the full summary and the current plan step. Select **Source messages** to check the original request or reply. On phones, tap the **Catch up** sparkles for **Since your last visit** or **Recent activity** in Chat tools. This leaves the space above the keyboard for your draft.
 
 The card uses a current saved [Recap](https://getbb.app/marketplace/bb-recap) when available. Otherwise it draws on the agent’s recent replies already loaded in the chat. It never starts another model call.
 
@@ -144,7 +144,9 @@ If your agents use apps with hundreds of tools, review the optional [CLI Manager
 
 [![The Studio assistant has the Project lead role and a purpose you can edit.](screenshots/showcase/bots.png)](docs/guide.md#give-a-pinned-chat-a-job)
 
-Choose **Pin as bot** on a top-level chat. One primary shortcut stays above the tabs on desktop and scrolls with the list on phones. Its default label is **BB Bot**. The tray opens **Bots and inbox** for the other bots and **Reorder bots**. Each keeps its own identity, rules and inbox.
+Choose **Pin as bot** on a top-level chat. One primary shortcut stays above the tabs on desktop and scrolls with the list on phones. Its default label is **BB Bot**. Pin more chats to add specialists. **Team** opens an org chart with each project’s orchestrator, its assistants and independent Personal bots.
+
+Choose **Role** to set up an Ops Manager or Marketing Manager. Use **Briefing** to link specific chats for on-demand recaps. Each bot keeps its own rules and inbox. [Build a team](docs/guide.md#build-a-team)
 
 Tap the bot’s name in the composer to check priorities, prepare a swarm, explore MCP Apps or choose a model. Switching providers prepares a new conversation in BB. Review the draft before sending.
 

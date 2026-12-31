@@ -2,7 +2,7 @@ import { ProjectScreen } from "./project-screen";
 import { scrollEdges } from "@/lib/scroll-edges";
 import { DuoChrome } from "./duo-chrome";
 import { ProjectRail } from "./project-rail";
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
   experimental_useAppPanel, experimental_useSidebarThreads, experimental_useTabVisible, useBbNavigate, useSettings,
   type ExperimentalThreadHeaderRowProps, type ExperimentalThreadTabProps,
@@ -13,6 +13,7 @@ import { isDecision, reasonFor } from "@/lib/chat-activity";
 import { canLead } from "@/lib/project-leads";
 import { parseSettings } from "@/lib/settings";
 import { beforeOpen } from "@/lib/visits";
+import { VisitHeader } from "./visit-summary";
 import { ProjectPage, primaryTabs, type ProjectSection } from "./project-home";
 import { useIsCompactViewport } from "./ui/hooks/use-compact-viewport";
 import { projectOrchestratorLabel } from "./project-lead";
@@ -98,7 +99,8 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   // sidebars can leave just 250px for it. Only act on a project click,
   // never on a fold, resize, ordinary chat link or panel restore.
   useProjectOpen(threadId,projectId,eligible,()=>chatFirst ? panel.close() : open("overview"));
-  if (!eligible || !project) return null;
+  if (status!=="ready" || !current) return null;
+  if (!eligible || !project) return <VisitHeader root={current} threads={rows}/>;
   const lead=error?undefined:leads?.get(projectId)?.thread;
   const name=project.isPersonal?"Personal":project.name;
   const waiting=rows.filter(t=>isDecision(reasonFor(t))).length;
@@ -119,7 +121,7 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
   }:undefined;
   const overlay=screen && <ProjectScreen projectId={projectId} threadId={threadId} name={name}
     tab={screen.tab} select={select} close={close} opener={screen.opener}/>;
-  if(chatFirst)return <>{overlay}<div className="sp-pr-ribbon">
+  const ribbon=(visit:ReactNode)=>chatFirst ? <div className="sp-pr-ribbon">
     <div className="sp-pr-mobile-bar">
     <nav className="sp-pr-mobile" aria-label={name+" project views"}>
       {orchestrator && <button className="sp-pr-to-lead" type="button" title={orchestrator.label}
@@ -135,11 +137,11 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
       </button>)}
       </div>
     </nav>
+    {visit}
     <div className="sp-family-slot" data-sp-family-slot={threadId}/>
     <ProjectRail go={show} orchestrator={orchestrator} waiting={waiting}/>
     </div>
-  </div></>;
-  return <>{overlay}<div className="sp-pr-ribbon">
+  </div> : <div className="sp-pr-ribbon">
     <div role="group" aria-label="Project context">
       <button type="button" className="sp-pr-breadcrumb" title={"Open full "+name+" project"}
         aria-label={"Open full "+name+" project"} onClick={full}>
@@ -152,11 +154,13 @@ function ParentProject({threadId,projectId,bots}:ExperimentalThreadHeaderRowProp
         {!!waiting && <span data-needs="">{waiting} needs you</span>}
         {!!working && <span>{working} working</span>}
       </div>
+      {visit}
       <button type="button" className="sp-pr-tools" aria-label="Open project tools"
         title="Project threads, tasks, context, knowledge, skills, artifacts, storage and MCPs" onClick={()=>open()}>
         <Icon name="Layers"/><span>Project tools</span>
         {waiting>0 && <i aria-label={waiting+" needs you"}/>}
       </button>
     </div>
-  </div></>;
+  </div>;
+  return <>{overlay}<VisitHeader root={current} threads={rows}>{ribbon}</VisitHeader></>;
 }

@@ -36,7 +36,7 @@ Start in **All** for the whole tree. On mobile, tap **All chats** to switch view
 
 The sidebar reads only the status of recent eligible predictions. It checks up to 24 chats at first and up to 96 when you open **Needs you**, prioritising the active chat. It skips muted chats, old suggestions and chats with queued work. Drafts take priority over predictions. A decision or error takes priority over both. Returning to the tab within 30 seconds reuses recent results for unchanged background chats. The active chat and pending suggestions can refresh sooner. These checks leave the decision count alone.
 
-If work changed while you were away, open **Since your last visit**. See what finished, the current step if available and which children need a decision. Follow the links to a reply, file or child chat. An older saved summary appears separately under **Earlier recap**. This view checks recent messages on demand and may miss older work. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
+If work changed while you were away, select **Catch up** in the project row. On narrow screens the sparkles icon opens **Since your last visit**. Chats without a project row keep their own summary button. See what finished, the current step if available and which children need a decision. Follow the links to a reply, file or child chat. An older saved summary appears separately under **Earlier recap**. This view checks recent messages on demand and may miss older work. It never starts another agent. To check at other times, open **Chat tools → Tools → Recent activity**.
 
 ## Thread activity
 
@@ -60,7 +60,7 @@ The row stays hidden in a one-thread project without background agents or other 
 
 ## Work so far
 
-On desktop, **Work so far** uses small secondary text that follows BB’s UI Scale. It shows up to two lines of the latest summary above the composer. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible. On compact touch screens the card stays off. Use **Since your last visit** or **Recent activity** instead. A subtle outline around the composer takes no extra space.
+On desktop, **Work so far** uses the same type as BB’s Queue and follows UI Scale. It shows a one-line preview above the composer. Select the card to read the full paragraph. While the agent is working, the expanded card also checks for a live plan step about every 15 seconds while visible. On compact touch screens the card stays off. Use **Since your last visit** or **Recent activity** instead. A subtle outline around the composer takes no extra space.
 
 - **After a reply**, a current saved [Recap](https://getbb.app/marketplace/bb-recap) takes priority. Set Recap’s display mode to **On demand** if you see two banners.
 - **Without a current recap**, Superpowers uses the agent’s words from message previews already loaded in this pane. It keeps up to three distinct updates, skips link galleries and short acknowledgements, and labels older work **Earlier**. The previews may omit parts of a long answer or chat.
@@ -345,6 +345,15 @@ Open **Bots and inbox → Reorder bots**. Drag with the grips or use the arrows,
 Superpowers keeps up to 36 bot shortcuts in the menu. Secondary bots remain available in their own projects. BB keeps each chat’s parent, history, rules, inbox and regular pin order. Changing the primary shortcut preserves the others. Any pinned top-level chat can have its own rules.
 
 Give the chat a nickname, icon, color and second line. **Automatic** follows the chat’s existing color. Search finds the shortcut by nickname or actual BB title. Show it above every folder or just above All. It can open in a split on desktop and uses the current pane on small screens.
+
+### Build a team
+
+1. Open a top-level chat’s menu and choose **Pin as bot**. Repeat for each assistant. The first visible bot stays primary. With several pins, two more shortcuts sit beside **Team**. Collapse those shortcuts with the chevron on this device.
+2. Open **Team** or **Bots and inbox → Org chart**. The chart groups assistants by their home project. **Personal** assistants work independently. Select an orchestrator to open its actual chat. A bot can also be its project’s orchestrator.
+3. Choose **Role**. Try **Ops Manager** for deadlines and dependencies or **Marketing Manager** for campaigns and drafts. Edit the purpose and turn on **Use bot rules**, then save. The role applies when BB next starts that chat’s provider session. A saved role with rules off remains a draft.
+4. Choose **Briefing** to link up to four chats. Filter by **Project orchestrators only** to connect a Personal bot to a project, for example. Review the selection and save with chat checks enabled. A link stays with that exact chat when an orchestrator changes.
+
+The owner sees enabled **Recap link** entries in the chart. Opening the chart reads link IDs and visible chat metadata. Recaps load on demand. Grouping alone grants no access, sends no messages and starts no workers.
 
 ### Check a bot’s work
 

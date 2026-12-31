@@ -221,13 +221,14 @@ export function MainContext({chat}:{chat:Thread}) {
     })();
     return ()=>controller.abort();
   },[stamp]);
+  const label=sample?.high?"Hand off to a fresh chat":"Continue in a new chat";
   return <div className="sp-ho-level" data-high={sample?.high||undefined}>
     {sample && <span title={sample.used.toLocaleString()+" of "+sample.limit.toLocaleString()+" tokens"}>
       <meter min={0} max={sample.limit} value={Math.min(sample.limit,sample.used)} aria-label="Model context used"/>
       {sample.estimated?"~":""}{sample.percent}% context
     </span>}
-    <button type="button" className="sp-pr-link" onClick={e=>reviewHandoff(chat,e.currentTarget)}>
-      {sample?.high?"Hand off to a fresh chat":"Continue in a new chat"}<Icon name="ArrowUpRight"/>
+    <button type="button" className="sp-pr-link" aria-label={label} title={label} onClick={e=>reviewHandoff(chat,e.currentTarget)}>
+      <bdi>{label}</bdi><Icon name="ArrowUpRight"/>
     </button>
   </div>;
 }

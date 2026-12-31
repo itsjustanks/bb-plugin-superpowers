@@ -76,3 +76,17 @@
     margin:-.25rem; padding:.25rem; scroll-padding-block:.25rem;
   }
 }
+
+/* With no context report the handoff only needs one action, alongside Change. */
+.sp-pr-home-chat:has(.sp-ho-level > button:only-child) {
+  grid-template-columns:minmax(0,1fr) auto; align-items:center;
+}
+.sp-ho-level > button:only-child {
+  min-width:var(--pr-hit); justify-content:center; border-radius:.5rem;
+}
+.sp-ho-level > button:only-child:hover { background:var(--pr-soft); }
+.sp-ho-level > button:only-child bdi { display:none; }
+@container sp-project (min-width:44rem) {
+  .sp-ho-level > button:only-child bdi { display:block; }
+  .sp-ho-level > button:only-child { padding-inline:.5rem; }
+}

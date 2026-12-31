@@ -1,6 +1,7 @@
 import { isClaudeProvider } from "./project-documents";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { registerTeamLinks } from "./bot-team-links";
 import { createBotMail } from "./agent-mail";
 import { MAIL_TOOL } from "./agent-mail-contract";
 import { registerBotPreferences } from "./bot-preference-tool";
@@ -119,6 +120,7 @@ export function createAssistantStore(
 
   if (bb.agents) {
     registerDirectory(bb, active, pins);
+    registerTeamLinks(bb, pins, active);
     const forms=registerBotPreferences(bb, active, pins);
     bb.agents.registerTool({
       name: BRIEF_TOOL,

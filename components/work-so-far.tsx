@@ -127,9 +127,9 @@ function Summary({owner,busy,failed,attention}: {
         {awaiting && earlier.length > 0
           ? <small>{earlier.length} earlier {earlier.length === 1 ? "update" : "updates"}</small>
           : (busy || failed) && <small>{failed ? "Check error" : "Working"}</small>}
-        <Icon name={open ? "ChevronUp" : "ChevronDown"} className="size-3.5" />
       </span>
       {!open && !awaiting && <span className="sp-work-preview">{preview}</span>}
+      <Icon name={open ? "ChevronUp" : "ChevronDown"} className="size-3.5" />
     </button>
     {open && <div id={id} role="region" aria-label="Work so far" className="sp-work-details">
       <Details owner={owner} goal={goal} recent={recent} saved={!!recap}>

@@ -11,9 +11,11 @@ const glow = `${shell}:has(${stack} [data-sp-composer-glow]) ${box}`;
 // segments, intervening cards and inline editors keep BB's layout.
 const solo = '> div:first-child > [data-bb-plugin="superpowers"] > [role="group"] > [data-sp-activity-solo]';
 const activity = `${shell}:has(${box}) ${stack} > section:has(${solo})`;
+const recap = `${shell}:has(${box}) ${stack} > [data-bb-plugin="superpowers"].contents`;
 const queue = "+ section > header[data-queued-messages-mode]";
 const css = `
-${activity}:is(:last-child, :has(${queue})) {
+${activity}:is(:last-child, :has(${queue})),
+${recap}:is(:last-child, :has(${queue}), :has(+ section ${solo})) > .sp-work-so-far {
   /* Mirror Queue's padding and overlap, including the two-unit stack gap. */
   padding-bottom: calc(3 * var(--spacing));
   margin-bottom: calc(-5 * var(--spacing));

@@ -74,16 +74,17 @@ function Suggestion({child,identity,parentId,review,close}:{
   const title=child.displayTitle;
   const note=recap || "“"+title.slice(0,160)+"” finished its latest run.";
   return <div className="sp-suggestion">
-    <div><strong>Suggested update</strong><button type="button" aria-label="Dismiss suggestion" onClick={()=>{
-      if(dismissed.size>=64)dismissed.delete(dismissed.values().next().value!);
-      dismissed.add(identity);set(undefined);
-    }}><Icon name="X"/></button></div>
-    <p>{note}</p>
-    <div>
+    <div className="sp-suggestion-source">
+      <strong>Suggested update</strong>
       <button className="sp-pr-link" type="button" title={title} onClick={()=>{
         close?.();beforeOpen(child);nav.toThread(id);
-      }}><span>{recap?"Recap":"Child"} · <bdi>{title}</bdi></span><Icon name="ArrowUpRight"/></button>
-      <button className="sp-pr-link" type="button" onClick={()=>review(note)}>Review</button>
+      }}><span>{recap && "Recap · "}<bdi>{title}</bdi></span><Icon name="ArrowUpRight"/></button>
     </div>
+    <p>{note}</p>
+    <button className="sp-pr-link" type="button" onClick={()=>review(note)}>Review</button>
+    <button type="button" aria-label="Dismiss suggestion" onClick={()=>{
+      if(dismissed.size>=64)dismissed.delete(dismissed.values().next().value!);
+      dismissed.add(identity);set(undefined);
+    }}><Icon name="X"/></button>
   </div>;
 }
