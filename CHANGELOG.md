@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.39.0
+
+Follow delegated work from the chat where it started.
+
+- Expand **Working on → Run** above the composer to see nested workers. Open any thread or fold a branch without losing track of decisions.
+- In **Projects → Tasks → Delegated work**, switch between parents to see who’s working, waiting or ready for review. Collapsed branches in **Threads** keep a summary of outstanding work.
+- Open **Team → Org chart** to see what each bot delegated. Recap links stay separate.
+- Switch between **Inbox** and **Lanes** in **Live activity**. Compare active time over the last 30 minutes, filter by parent and open the chat that needs a decision.
+
+These views use BB’s existing thread activity. They add no model calls and need no new credentials.
+
 ## 0.38.1
 
 - The primary assistant fits in one sidebar row when idle. Select its name to chat, its avatar for settings or the phone to call.

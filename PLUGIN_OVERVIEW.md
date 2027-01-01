@@ -1,6 +1,6 @@
 ## Pick up a chat without reading it all again
 
-See the current step above the composer. Select a project’s thread count in the sidebar or open **Activity → Live activity** across projects. Expand a thread to check context usage.
+Expand **Working on → Run** above the composer to follow nested workers. Open **Activity → Live activity** to review requests in **Inbox** or compare active time in **Lanes**. Expand a thread for context usage.
 
 **Needs you** separates decisions, failures and optional follow-ups. The **Orchestrator inbox** under **Related** lets you add a thread to a review draft.
 
@@ -24,11 +24,11 @@ Open **Projects** in BB or **Project tools** in a parent chat. Overview fills a 
 
 ## Give each agent a clear job
 
-Use **New thread** for an independent conversation or **New subthread** for a worker that reports back. Saving the first task connects a BB Tasks board. Switch between **List** and **Board**. Open a title to update it.
+Start a **New subthread** for work that reports back. Switch parents under **Tasks → Delegated work** to review workers. The first saved task links a BB Tasks board.
 
 Choose **+ → Agent swarm** in a parent chat. **Plan only** proposes a split. **Plan and delegate** asks the parent to assign workers and reserve a slot for independent review. Edit the request before sending.
 
-Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. Open **Team → Org chart** to see project orchestrators, independent assistants and their recap links. Choose **Role** to give each bot its own job.
+Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. Open **Team → Org chart** for roles, delegated work and recap links. Personal bots can work independently.
 
 Drag chats into folders to share a brief.
 
