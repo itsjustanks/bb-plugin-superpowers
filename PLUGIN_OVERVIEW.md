@@ -12,9 +12,11 @@ Expand **Working on → Run** above the composer to follow nested workers. Open 
 
 ## Keep work organised
 
-Switch between **Threads** and **Projects** in **View options**. Tap a project for its orchestrator or expand it for other threads. Change it in **Overview**. Enable **Name and guide project orchestrators** for managed titles and agent loops.
+Swipe left on a chat to mark it read or unread, pin or unpin it, or review it for archive. Tap to confirm.
 
-Open **Projects** in BB or **Project tools** in a parent chat. Overview fills a phone screen and keeps an open tablet sidebar. Tap **Chat** to return to your draft.
+Choose **Threads** or **Projects** in **View options**. Tap a project for its orchestrator or expand it for other threads. Change the orchestrator in **Overview**.
+
+Open **Projects** in BB or **Project tools** in a parent chat. Tap **Chat** to return to your draft.
 
 - Review blockers and suggested status updates in **Overview**. Expand **Threads** and preview replies.
 - Use **Move in sidebar** to group an existing conversation under another project. To use a different checkout, choose **Continue in a project…** and review the handoff.
@@ -30,15 +32,13 @@ Choose **+ → Agent swarm** in a parent chat. **Plan only** proposes a split. *
 
 Tap **BB Bot** in its composer for a check-in, MCP Apps, agents or the model picker. Open **Team → Org chart** for roles, delegated work and recap links. Personal bots can work independently.
 
-Drag chats into folders to share a brief.
-
-Drag a pin while the rest stay alphabetical. Drag an avatar right over a parent to nest a chat or choose **Move to top level** for a child. On phones, hold the avatar first.
+Drag chats into folders to share a brief. Drag an avatar over a parent to nest a chat or choose **Move to top level** for a child. On phones, hold the avatar first.
 
 Check both names before moving a chat. BB can notify the new parent and start a turn.
 
 ## Keep the work you need
 
-Pin files and messages by reference. **Storage** uses BB’s Storage & Retention reports when available. Before archiving a chat, save important originals somewhere durable. **Handoff** prepares a short note from recent messages with links back to the conversation.
+Open **Storage** in a project or in Artifacts. Check file sizes from BB’s optional **Storage & Retention** plugin, see a chat’s checkout or measure its event data on demand. Pins link to originals, so save important files before archiving. **Handoff** prepares a short note with links to the chat.
 
 With rules and visual replies on, a bot can ask about priorities in a skippable form. Answers grant no permissions.
 

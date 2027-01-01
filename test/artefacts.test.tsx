@@ -304,6 +304,28 @@ function snapshot(sizes:unknown[]=[],deletes=false) {
 }
 const measure={threadId:id,projectId:demo.projectId,hostId:"host_demo",scannedAt:NOW,bytes:2*1024**3};
 
+it("measures event data on request, pausing and continuing from the last verified cursor",async()=>{
+  const calls:{after:number;through:number|null}[]=[];
+  vi.stubGlobal("fetch",vi.fn(async(url:string,init:RequestInit)=>{
+    if (!url.endsWith("/storage/history")) return snapshot([measure]);
+    const input=JSON.parse(String(init.body));
+    calls.push({after:input.after,through:input.through});
+    return Response.json({...input,cursor:input.after+4,through:8,events:2,bytes:1024,commandBytes:512});
+  }));
+  show({global:true,rows:[demo]});
+  await page();
+  fireEvent.click(screen.getByText("Storage"));
+  fireEvent.click(await screen.findByText("Product launch"));
+  expect(calls).toEqual([]);
+  fireEvent.click(screen.getByText("Measure history"));
+  expect(await screen.findByText(/2 events · partial/)).toBeTruthy();
+  fireEvent.click(screen.getByText("Pause"));
+  fireEvent.click(screen.getByText("Continue measuring"));
+  expect(await screen.findByText("4 events · 1 KiB in commands")).toBeTruthy();
+  expect(screen.getByText("2 KiB")).toBeTruthy();
+  expect(calls).toEqual([{after:0,through:null},{after:4,through:8}]);
+});
+
 it("central storage is opt-in, uses exact measurements, distinguishes unknown, and reads no filenames on its own",async()=>{
   const read=vi.fn(async()=>snapshot([measure,{...measure,threadId:other.id}],true));
   vi.stubGlobal("fetch",read);

@@ -3,9 +3,9 @@ import { useCallback, useId, useRef } from "react";
 import { ProjectJump, projectTabs, type ProjectSection } from "./project-home";
 import { Icon, Sparkles } from "./ui/icon";
 
-const icons:Record<Exclude<ProjectSection,"storage">,string>={
+const icons:Record<ProjectSection,string>={
   overview:"Layers",chats:"MessageSquare",tasks:"Check",context:"FileText",knowledge:"book",
-  memory:"Brain",skills:"Sparkles",files:"Folder",artifacts:"Archive",connections:"Globe",
+  memory:"Brain",skills:"Sparkles",files:"Folder",artifacts:"Archive",connections:"Globe",storage:"FolderOpen",
 };
 
 // The browser's top layer keeps the shortcuts inside BB's usable viewport

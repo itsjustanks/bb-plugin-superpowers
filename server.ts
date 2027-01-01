@@ -26,6 +26,7 @@ import { registerProjectProgress } from "./lib/project-progress-store";
 import { registerProjectMemory } from "./lib/project-memory-store";
 import { registerProjectWork } from "./lib/project-dispatch";
 import { registerArtifactStorage } from "./lib/artifact-storage";
+import { registerHistoryUsage } from "./lib/history-usage-server";
 import { createAssistantStore } from "./lib/assistant-store";
 import { userMcpServers } from "./lib/user-mcp";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
@@ -63,6 +64,7 @@ const IMAGE_PREFIX = "folder-image:";
 export default function plugin(bb: BbPluginApi) {
   registerApps(bb);
   registerArtifactStorage(bb);
+  registerHistoryUsage(bb);
   registerProjectHome(bb);
   registerProjectInfo(bb);
   registerProjectGuides(bb);

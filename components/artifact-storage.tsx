@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useBbNavigate, useComposer, useSdk } from "@get-bb/plugin-sdk/app";
 import { toast } from "sonner";
 import type { CatalogueChat } from "@/lib/artefacts";
-import { classifyWorkingFile, formatSize, storagePath, storageReview, usage, type Usage } from "@/lib/artifact-review";
+import { classifyWorkingFile, formatSize, storagePath, storageReview, usage, type Usage, type Measure } from "@/lib/artifact-review";
 import { appendToDraft } from "@/lib/composer-action";
 import { changeOutput, observeOutputs, outputNotice, readOutputs } from "@/lib/output-pins";
 import { Icon } from "./ui/icon";
 import { Input } from "./ui/input";
+import { HistoryUsage } from "./history-usage";
 import { Handoff } from "./artifact-handoff";
 
 type Props = {
@@ -157,12 +158,12 @@ function Files({chat}:{chat:CatalogueChat}) {
   </div>;
 }
 
-function StorageDetail({chat,local}:{chat:CatalogueChat; local:boolean}) {
+function StorageDetail({chat,local,size}:{chat:CatalogueChat; local:boolean; size?:Measure}) {
   const [detail,show]=useState<"files"|"handoff">();
   const review=detail==="files";
   const brief=detail==="handoff";
   return <div className="sp-art-details">
-    <p>Keep final versions with the project. Leave temporary renders and logs out of the library.</p>
+    <HistoryUsage chat={chat} size={size}/>
     <div className="sp-art-actions">
       {chat.environment && <button type="button" className="sp-art-button" aria-expanded={review}
         onClick={()=>show(review?undefined:"files")}>{review?"Close file review":"Review files"}</button>}
@@ -205,15 +206,20 @@ export function ArtifactStorage({chats,projects,threadId,projectId,archived}:Pro
   }).sort((a,b)=>(b.size?.bytes??-1)-(a.size?.bytes??-1));
   const max=rows[0]?.size?.bytes || 1;
   const measured=rows.filter(r=>r.size).length;
+  const worktrees=new Set(chats.flatMap(c=>c.environment?.isWorktree && c.environment.id ? [c.environment.id] : []));
+  const fileBytes=rows.reduce((sum,row)=>sum+(row.size?.bytes??0),0);
   return <div className="sp-art-sizes">
     <div className="sp-art-size-help">
-      <h3>{projectId ? measured ? formatSize(rows.reduce((sum,row)=>sum+(row.size?.bytes??0),0)) + " measured"
-        : "Chat storage" : threadId ? "Thread storage" : "Storage by chat"}</h3>
+      {!projectId && <h3>{threadId ? "Thread storage" : "Storage by chat"}</h3>}
       {data===undefined ? <p role="status">Checking the last BB report…</p> : data===null ?
         <p role="status">No storage report available. Check BB’s Storage &amp; Retention plugin as the owner.</p> :
-        <p>BB reports up to 20 of the largest chats per machine. {threadId?"":"Sizes available for "+measured+" of "+rows.length+" chats here. "}
-          These sizes include working files.</p>}
+        <p>BB reports working files for up to 20 of the largest chats per machine. History and checkouts are separate.</p>}
     </div>
+    {!threadId && data && !!rows.length && <dl className="sp-storage-summary">
+      <div><dt>Working files</dt><dd>{measured?formatSize(fileBytes)+" measured":"Unknown"}</dd></div>
+      <div><dt>Chats measured</dt><dd>{measured} / {rows.length}</dd></div>
+      <div><dt>Linked worktrees</dt><dd>{worktrees.size}</dd></div>
+    </dl>}
     <Policy policy={data?.policy??null}/>
     {!rows.length && <p>No chats match the filters.</p>}
     <ul className="sp-art-sizes-list">{rows.slice(0,count).map(({chat,size})=>{
@@ -233,7 +239,7 @@ export function ArtifactStorage({chats,projects,threadId,projectId,archived}:Pro
         </div>
         {!threadId && size && <div className="sp-art-bar" aria-hidden="true">
           <span style={{width:100*size.bytes/max+"%"}}/></div>}
-        {opened && <StorageDetail key={chat.environment?.id} chat={chat} local={!!threadId}/>}
+        {opened && <StorageDetail key={JSON.stringify([chat.id,chat.environment?.id,chat.projectId,archived])} chat={chat} local={!!threadId} size={size}/>}
       </li>;
     })}</ul>
     {rows.length>count && <button className="sp-art-button" type="button" onClick={()=>more(n=>n+20)}>Show more chats</button>}

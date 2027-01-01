@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { ChatProvider } from "../components/chat-context";
+import { SwipeActions } from "../components/swipe-actions";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadPluginApp, renderSlot, type TestThreadActionsResolver } from "@get-bb/plugin-sdk/testing/app";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
@@ -36,7 +39,7 @@ const projects = [project("proj_a", "Alpha"), project("proj_b", "Beta")];
 async function render(
   settings: Record<string, string | number | boolean> = {},
   threadActions?: TestThreadActionsResolver,
-  options: { threads?: PluginSidebarThread[]; search?: (query: string, signal?: AbortSignal) => Promise<unknown>; list?: (offset: number) => Promise<unknown> } = {},
+  options: { threads?: PluginSidebarThread[]; search?: (query: string, signal?: AbortSignal) => Promise<unknown>; list?: (offset: number) => Promise<unknown>; cascade?: string[] } = {},
 ) {
   const loaded = await loadPluginApp(app);
   const registration = loaded.threadLists[0];
@@ -51,6 +54,7 @@ async function render(
       threadActions,
       sdk: {
         threads: {
+          experimental_listCascade:async()=>({threads:[{threadId:"thr_one",cascadeThreadIds:options.cascade??[]}]}),
           list: async ({ offset }: { offset: number }) => options.list ? options.list(offset) : [],
           // Only "deploy logs" is in a message (of the sub-agent folded into thr_wait).
           search: async ({ query, signal }: { query: string; signal?: AbortSignal }) => options.search ? options.search(query, signal) : ({
@@ -397,4 +401,105 @@ describe("chat list", () => {
     expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe("Поиск по чатам");
     expect(screen.getByRole("button", { name: /^Внимание/ })).toBeTruthy();
   });
+});
+
+describe("touch quick actions",()=>{
+  const run=vi.fn(async (_id:string,_name:string)=>{});
+  const actions:TestThreadActionsResolver=({id})=>["read","pin","archive"].map(key=>({
+    key:"bb--core/"+key,pluginId:"bb--core",group:"state",
+    action:{label:key,icon:"Mail",run:()=>run(id,key)},
+  }));
+  async function sidebar(extra:Partial<PluginSidebarThread>={},cascade:string[]=[]) {
+    run.mockClear();
+    const first=thread("thr_one",{title:"Review",...extra});
+    const result=await render({language:"English",projects:"Off"},actions,
+      {threads:[first,thread("thr_two",{title:"Triage"})],cascade,list:async()=>[{
+        ...first,deletedAt:null,visibility:"visible",environmentId:null,workEnvironmentIds:[],
+        runtime:{displayStatus:"idle",failure:null},
+        activity:{activeWorkflowCount:0,activeBackgroundAgentCount:0,activeBackgroundCommandCount:0,activePlanModeCount:0},
+      }]});
+    const row=(id="thr_one")=>result.view.container.querySelector<HTMLElement>('[data-sidebar-thread-id="'+id+'"]')!;
+    function swipe(dx=80,dy=2,id="thr_one",x=240) {
+      const a=row(id);
+      const touch={identifier:1,clientX:x,clientY:40};
+      fireEvent.touchStart(a,{touches:[touch]});
+      fireEvent.touchMove(a,{touches:[{...touch,clientX:x-dx,clientY:40+dy}]});
+      fireEvent.touchEnd(a,{touches:[]});
+    }
+    return {...result,row,swipe};
+  }
+  it("reveals only, suppresses the release click, and requires an explicit archive review",async()=>{
+    const {swipe,row,onNavigate}=await sidebar();
+    row().focus();
+    swipe();
+    expect(screen.getByRole("group",{name:"Actions for Review"})).toBeTruthy();
+    fireEvent.click(row(),{detail:1});
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    const trigger=screen.getByLabelText("Review archive · Review");
+    trigger.focus();
+    expect(trigger.isConnected).toBe(true);
+    fireEvent.click(trigger);
+    expect(screen.getByText("Archive this chat?")).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByLabelText("Archive review")).getByRole("button",{name:"Archive"}));
+    await waitFor(()=>expect(run).toHaveBeenCalledExactlyOnceWith("thr_one","archive"));
+  });
+  it("refuses a cascade even if the current sidebar shows no children",async()=>{
+    const {swipe}=await sidebar({},["thr_related"]);
+    swipe();
+    fireEvent.click(screen.getByLabelText("Review archive · Review"));
+    fireEvent.click(within(screen.getByLabelText("Archive review")).getByRole("button",{name:"Archive"}));
+    expect(await screen.findByText(/archived on its own/)).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("withdraws the archive action when work starts during review",async()=>{
+    run.mockClear();
+    let startWork!:()=>void;
+    function Example(){
+      const [row,update]=useState(thread("thr_one",{title:"Review"}));
+      startWork=()=>update({...row,status:"active"});
+      return <ChatProvider><div><SwipeActions thread={row} close={vi.fn()} leaf/></div></ChatProvider>;
+    }
+    renderSlot({component:Example},{},{threadActions:actions});
+    fireEvent.click(screen.getByLabelText("Review archive · Review"));
+    act(()=>startWork());
+    expect(screen.getByText(/This chat changed/)).toBeTruthy();
+    const confirm=screen.getByRole("button",{name:"Archive"}) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(confirm);
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("leaves scroll, short drags, the back edge and multitouch alone",async()=>{
+    const {swipe,row}=await sidebar();
+    swipe(12,62);swipe(25);swipe(75,3,"thr_one",12);swipe(-55);
+    fireEvent.touchStart(row(),{touches:[{},{}]});
+    fireEvent.touchEnd(row(),{touches:[]});
+    expect(screen.queryByLabelText("Actions for Review")).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("honors cancellation, scroll and Escape without affecting desktop clicks",async()=>{
+    const {swipe,row}=await sidebar();
+    swipe();
+    fireEvent.click(screen.getByLabelText("Review archive · Review"));
+    fireEvent.click(screen.getByRole("button",{name:"Cancel"}));
+    expect(screen.queryByText("Archive this chat?")).toBeNull();
+    swipe();
+    fireEvent.scroll(document);
+    expect(screen.queryByLabelText("Actions for Review")).toBeNull();
+    swipe();
+    fireEvent.keyDown(document,{key:"Escape"});
+    expect(screen.queryByLabelText("Actions for Review")).toBeNull();
+    expect(run).not.toHaveBeenCalled();
+    fireEvent.doubleClick(row());
+    expect(screen.getByDisplayValue("Review")).toBeTruthy();
+  });
+  it.each([{isPinned:true},{hasPendingInteraction:true},{status:"active" as const},{queuedWork:"waiting" as const}])(
+    "keeps archive out of protected rows %o",async extra=>{
+      const {swipe}=await sidebar(extra);
+      swipe();
+      expect(screen.queryByLabelText("Review archive · Review")).toBeNull();
+      fireEvent.click(screen.getByRole("button",{name:"read"}));
+      await waitFor(()=>expect(run).toHaveBeenCalledExactlyOnceWith("thr_one","read"));
+    });
 });

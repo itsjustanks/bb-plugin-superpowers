@@ -2,6 +2,8 @@
 // two data attributes bb's thread shortcuts (⌘1…9, next/previous) look for,
 // and with bb's split-drag handler, so it behaves like bb's own row. A pinned
 // row is also sortable: its <li> takes the drag, its anchor the split.
+import { SwipeActions } from "./swipe-actions";
+import { useRowSwipe } from "@/hooks/use-row-swipe";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import {
   ThreadTitle,
@@ -338,6 +340,7 @@ export function ChatRow({
   }, [setSortable]);
   const [renameHeight, setRenameHeight] = useState<number | null>(null);
   const renaming = renameHeight !== null;
+  const swipe = useRowSwipe(thread.id, !!(renaming || assistant || sortable?.isDragging || thread.isHidden || thread.isArchived));
   // Keep neighbouring chats still when the two-line row becomes one input.
   const rename = () => setRenameHeight(item.current?.getBoundingClientRect().height || 0);
   const details = assistant?.profile.detail;
@@ -382,6 +385,7 @@ export function ChatRow({
   return (
     <li
       ref={bindItem}
+      {...swipe.bind}
       style={accent ? { ...sortable?.style, "--sp-agent": accent } as CSSProperties : sortable?.style}
       data-chat-row={thread.id}
       data-nest-target={nestTarget !== undefined || undefined}
@@ -534,6 +538,8 @@ export function ChatRow({
           <path d="M3 2v5a3 3 0 0 0 3 3h7M10 7l3 3-3 3"/>
         </svg><bdi>{nestTarget}</bdi></span>
       </span>}
+      {swipe.open && <SwipeActions thread={thread} close={swipe.close}
+        leaf={!row.children.length && !subThreads?.count && !row.mainChat}/>}
       {renaming || assistant ? null : <RowQuickActions thread={thread} onRename={rename} />}
     </li>
   );

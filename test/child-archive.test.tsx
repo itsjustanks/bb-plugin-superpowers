@@ -301,7 +301,8 @@ describe("Opening children", () => {
 });
 
 describe("Archive on an expanded subthread",()=>{
-  it("limits the button to reviewable leaves and archives only the confirmed child",async()=>{
+  afterEach(()=>localStorage.removeItem("superpowers/expanded-chats"));
+  it.each(["button","swipe"])("limits %s actions to reviewable leaves and archives only the confirmed child",async(entry)=>{
     globalThis.IntersectionObserver ??= class {
       observe() {} disconnect() {} unobserve() {}
     } as unknown as typeof IntersectionObserver;
@@ -331,7 +332,16 @@ describe("Archive on an expanded subthread",()=>{
     expect(screen.getAllByRole("button",{name:/Archive child · /})).toHaveLength(1);
     expect(metadata).toHaveBeenCalledTimes(1);
     expect(h.read).not.toHaveBeenCalled();
-    fireEvent.click(action);
+    if (entry==="swipe") {
+      const anchor=view.container.querySelector('[data-chat-id="child"]')!;
+      const finger={identifier:1,clientX:192,clientY:100};
+      fireEvent.touchStart(anchor,{touches:[finger]});
+      fireEvent.touchMove(anchor,{touches:[{...finger,clientX:90}]});
+      fireEvent.touchEnd(anchor,{touches:[]});
+      expect(h.archive).not.toHaveBeenCalled();
+      expect(h.read).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByLabelText("Review archive · child"));
+    } else fireEvent.click(action);
     const pick=await screen.findByRole("checkbox",{name:/child · Idle/});
     expect(screen.getAllByRole("checkbox")).toHaveLength(2);
     fireEvent.click(pick);

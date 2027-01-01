@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.40.0
+
+Review chat storage and manage threads from a touch screen.
+
+- Swipe left on a sidebar chat to mark it read or unread, pin or unpin it, or review it for archive. Releasing the swipe never runs an action.
+- Archive checks for activity and dependent chats before handing an eligible parent to BB. Child threads keep their existing review.
+- Open **Storage** from a project or **Artifacts** to see BB’s working file measurements, report coverage and linked worktrees.
+- Select **Measure history** inside a chat’s storage entry to count its event data. Pause and resume longer measurements. The result excludes database indexes, separate outputs and checkout files.
+
+Storage uses BB’s existing data and makes no model calls. File sizes depend on BB’s optional Storage & Retention reports. Check your retention settings before archiving.
+
 ## 0.39.0
 
 Follow delegated work from the chat where it started.

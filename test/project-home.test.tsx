@@ -297,7 +297,7 @@ it("keeps resources reachable without nesting another row of project tabs",async
     .map(b=>b.textContent)).toEqual(["Overview","Threads","Tasks","Context","Artifacts"]);
   const resources=within(screen.getByRole("group",{name:"Resources"}));
   expect(resources.getAllByRole("option").map(option=>option.textContent))
-    .toEqual(["Knowledge","Memory","Skills","Files","MCPs"]);
+    .toEqual(["Knowledge","Memory","Skills","Files","MCPs","Storage"]);
   select("Jump to project view","files");
   expect(view.inspection.navigateCalls).toEqual([
     {method:"toPluginPanel",path:"project",options:{subPath:"proj_a/files"}},

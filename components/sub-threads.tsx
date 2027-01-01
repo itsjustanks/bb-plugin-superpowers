@@ -8,6 +8,8 @@
 // chats, and children appearing would renumber them. Each has bb's own thread
 // menu (archive, delete, rename, …) plus "Make a separate chat", and the row's
 // quick actions on hover.
+import { SwipeActions } from "./swipe-actions";
+import { useRowSwipe } from "@/hooks/use-row-swipe";
 import { useMemo, useRef, useState } from "react";
 import { usePromoteChild } from "@/hooks/use-promote-child";
 import {
@@ -137,6 +139,7 @@ function ChildRow({
   const [review, setReview] = useState(false);
   const handle = useRef<HTMLButtonElement>(null);
   const drag = usePromoteChild(thread, parentId, renaming);
+  const swipe=useRowSwipe(thread.id,!!(renaming || review || drag.overlay || thread.isArchived || thread.isHidden));
   const { splitProps } = experimental_useSidebarThreadSplit(thread.id);
   const target = useMemo(() => toActionTarget(thread), [thread]);
   // Detaching clears the parent link: the thread leaves the tree, takes its
@@ -167,7 +170,7 @@ function ChildRow({
     );
   }
   return (
-    <div className="group/row relative sp-child-row" data-archive-action={onArchive ? "" : undefined}>
+    <div {...swipe.bind} className="group/row relative sp-child-row" data-archive-action={onArchive ? "" : undefined}>
       {drag.allowed && <button type="button" className="sp-child-grip" ref={handle}
         aria-label={t("row.moveChild") + " · " + thread.displayTitle}
         aria-description={t("row.gripChild")} title={t("row.gripChild")} aria-haspopup="dialog"
@@ -251,6 +254,7 @@ function ChildRow({
         onClick={event => onArchive(event.currentTarget)}>
         <Icon name="Archive" className="size-3.5" />
       </button>}
+      {swipe.open && <SwipeActions thread={thread} close={swipe.close} childReview={onArchive}/>}
       {drag.overlay}
       <RowQuickActions thread={thread} onRename={() => setRenaming(true)} />
     </div>

@@ -61,9 +61,9 @@ export function sidebarReason(parent: Parent, t: Child): string | undefined {
   if (t.experimental_workEnvironmentIds.length) return "Attached checkouts · review in BB";
 }
 
-function liveReason(parent: Parent, t: Live | undefined, child: Child, expectedEnvironment: string | null) {
-  if (!t || t.id !== child.id || t.id === parent.id || t.parentThreadId !== parent.id ||
-      t.projectId !== parent.projectId || t.updatedAt !== child.updatedAt || t.visibility !== "visible" ||
+function liveReason(parent: Parent | null, t: Live | undefined, child: Child, expectedEnvironment: string | null) {
+  if (!t || t.id !== child.id || t.id === parent?.id || t.parentThreadId !== (parent?.id ?? null) ||
+      t.projectId !== (parent?.projectId ?? child.projectId) || t.updatedAt !== child.updatedAt || t.visibility !== "visible" ||
       t.archivedAt !== null || t.deletedAt !== null) return changed;
   if (t.pinnedAt !== null) return "Pinned";
   if (t.originKind || t.originPluginId || t.lifecycleOwnerThreadId || t.sourceThreadId) return "Linked thread";
@@ -74,6 +74,23 @@ function liveReason(parent: Parent, t: Live | undefined, child: Child, expectedE
       t.activity.activeBackgroundCommandCount !== 0 || t.activity.activePlanModeCount !== 0) return running;
   // The last thread leaving a BB-managed checkout can retire its files.
   if (t.workEnvironmentIds.length || t.environmentId !== expectedEnvironment) return different;
+}
+
+// A filtered or unfolded sidebar can hide dependents. Confirm the exact
+// impact with BB before invoking its native single-chat archive action.
+export async function canArchiveRoot(sdk: Sdk, chat: Child) {
+  if (chat.parentThreadId || (chat.environment && chat.environment.isWorktree !== false)) return false;
+  try {
+    const threadIds = [chat.id];
+    const [scope, rows] = await Promise.all([
+      sdk.threads.experimental_listCascade({threadIds, action:"archive"}),
+      sdk.threads.list({threadIds, limit:1, archived:false}),
+    ]);
+    const target = scope.threads[0];
+    return scope.threads.length === 1 && target?.threadId === chat.id &&
+      target.cascadeThreadIds.every(id => id === chat.id) &&
+      !liveReason(null, rows[0], chat, chat.environment?.id ?? null);
+  } catch { return false; }
 }
 
 // Fresh per-action reads only. No message bodies, timers, subscriptions or

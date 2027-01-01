@@ -20,6 +20,10 @@ Open **Settings → Plugins → Superpowers → Setup → Sidebar setup**. Selec
 | **Sidebar thread list** | The chat tree, folders, search and bot shortcut. |
 | **Navigation** | The row of destinations above the chat list. Optional. |
 
+On a phone or tablet, swipe left from the middle of a chat row. Tap an icon to mark it read or unread, pin or unpin it, or review it for archive. Tap outside to dismiss. Long press and the screen edge keep their usual controls.
+
+Only eligible chats offer **Archive**. For an idle parent, Superpowers checks BB’s current status and whether archiving would affect another chat. Child rows use the existing child review. Save important files first. What happens to the files depends on BB’s retention settings.
+
 For the layout in the [screenshots](../README.md), return to **Settings → Plugins → Superpowers**.
 
 - Leave **Fold sub-agents into their parent chat** and **Expandable sub-agents** on to see the arrow beside a parent.
@@ -98,7 +102,9 @@ The index reads pin metadata in batches. It checks storage names for 16 chats at
 
 ### Storage and handoffs
 
-**Library** shows the outputs you chose to keep close. **Storage** shows the space used by a whole chat, including scratch work. The owner sees BB’s cached measurements for up to 20 of the largest chats per machine. **Unmeasured** means there is no matching reading. Opening Storage never starts a disk scan. If the report is missing, check BB’s **Storage & Retention** plugin.
+Open **Storage** from a project’s section menu or from **Artifacts**. The working file subtotal covers only chats with a matching BB **Storage & Retention** report, up to 20 of the largest chats per machine. **Unmeasured** means there is no matching reading. Opening Storage never starts a disk scan. A linked Git worktree or project folder is listed separately. Several chats can share it.
+
+Expand a chat and choose **Measure history** to count the UTF-8 bytes of its BB event data. The owner can pause and continue. The first pass stops after at most 10,000 events. New activity waits until **Measure again**. Commands are part of the history figure. Database indexes, separately stored outputs and working files are excluded, so the figure cannot predict disk savings. Only counts and sizes return to the view. Measurement uses no model calls.
 
 1. Open one chat in **Storage** and select **Review files**. BB lists up to 120 file paths at a time. Search for a specific name to narrow the sample. Superpowers groups likely outputs by filename and hides other working files behind a disclosure. Review the contents in BB before deciding what to keep.
 2. **Pin** adds a reference to the library. Save important originals outside temporary storage. Check **What happens on archive?** before archiving. BB’s retention policy can remove original files even if they are pinned.

@@ -38,6 +38,8 @@ Review the source in BB’s install prompt. Community plugins run with full trus
 2. New installs show children under their parent. If you turned this off, enable **Fold sub-agents into their parent chat** and **Expandable sub-agents** in **Settings → Plugins → Superpowers**.
 3. Select the number beside a parent chat. Turn on **Main chats** to keep your most-used child at the top.
 
+On a touch screen, **swipe left** from the middle of a chat row to reveal BB’s read and pin controls. Eligible chats also show **Archive**. Review the chat before confirming. A swipe alone never archives anything.
+
 Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread list too. If you’re coming from Chat Sidebar, your folders stay there. Switch back in Appearance at any time. [Match the screenshots or troubleshoot setup](docs/guide.md#first-run)
 
 ## Open a dashboard in the chat
@@ -50,7 +52,7 @@ Try **+ → Artifacts** in an existing chat. It works with BB’s usual thread l
 
 **Across chats**, open **Artifacts** in BB’s main menu. Choose tiles or a list, search by name, filter by project or switch to **Archived chats**. Older pages load in batches. The arrow on a result takes you back to the chat that made it.
 
-**Before you archive**, check **Storage** for the latest sizes BB recorded. Review a chat’s filenames and pin a final file by reference. Pins depend on the original, so save important work somewhere durable. In a chat’s Artifacts tab, **Handoff** prepares a short summary with links to the source messages. [Storage and handoffs](docs/guide.md#storage-and-handoffs)
+**Before you archive**, open **Storage** in a project or in Artifacts. Expand a chat to check its working files, identify its checkout or **Measure history** on demand. Save important originals somewhere durable. Pins depend on those files. Use **Handoff** to prepare a short summary with links to the source messages. [Storage and handoffs](docs/guide.md#storage-and-handoffs)
 
 **For a new page**, enable [Thread Pages](https://getbb.app/marketplace/thread-pages), then choose **Draft a page request** in a top-level workspace chat. Add what you need and review the draft before you send. Try this request.
 

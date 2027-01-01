@@ -45,10 +45,10 @@ export const primaryTabs = [
   ["overview","Overview"],["chats","Threads"],["tasks","Tasks"],["context","Context"],["artifacts","Artifacts"],
 ] as const;
 const resources = [
-  ["knowledge","Knowledge"],["memory","Memory"],["skills","Skills"],["files","Files"],["connections","MCPs"],
+  ["knowledge","Knowledge"],["memory","Memory"],["skills","Skills"],["files","Files"],["connections","MCPs"],["storage","Storage"],
 ] as const;
 export const projectTabs = [...primaryTabs,...resources] as const;
-export type ProjectSection = typeof projectTabs[number][0] | "storage";
+export type ProjectSection = typeof projectTabs[number][0];
 type Tab=ProjectSection;
 type Side={
   threadId:string;select:(tab:Tab)=>void;close:()=>void;paused?:boolean;fullscreen?:boolean;
@@ -65,7 +65,7 @@ function route(subPath:string) {
   if(parts.length>2)return;
   try {
     const projectId=projectKey.parse(decodeURIComponent(parts[0]??""));
-    const tab:Tab|undefined=parts[1]==="storage"?"storage":projectTabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
+    const tab:Tab|undefined=projectTabs.find(([key])=>key===(parts[1]??"overview"))?.[0];
     if (tab) return {projectId,tab};
   } catch { /* Unrecognised, stale or malformed deep link. */ }
 }
@@ -114,7 +114,7 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
   const [editingGuide,keepGuide]=useState(false);
   const [checkout,selectCheckout]=useState<string>();
   const guides=tab==="context" || tab==="skills" || tab==="files" ? tab : null;
-  const selected=requested==="storage"?"chats":requested;
+  const selected=requested;
   const [writingTask,keepTask]=useState(false);
   const [posting,keepUpdate]=useState(false);
   const [writingKnowledge,keepKnowledge]=useState(false);
@@ -237,9 +237,6 @@ export function ProjectPage({projectId,tab:requested,side,from}:{projectId:strin
           {tab==="tasks" && <ProjectChecklist threads={active} initial={side?.threadId}/>}
         </div>
       </div>
-    </div>}
-    {tab==="storage" && <div className="sp-pr-return">
-      <button type="button" className="sp-pr-link" onClick={()=>go("chats")}><Icon name="ChevronLeft"/>Back to threads</button>
     </div>}
     {draftParent && <div ref={scrollEdges} className="sp-pr-scroll" hidden={tab!=="overview"}>
       <div className="sp-pr-inner sp-pr-compose">
